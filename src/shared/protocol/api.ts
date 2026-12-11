@@ -30,6 +30,7 @@ import type { SearchApi } from './search'
 import type { SessionToolsApi } from './session-tools'
 import type { TurnApi } from './session-options'
 import type { ProviderApi, SettingsApi } from './settings'
+import type { SpeechApi } from './speech'
 import type { SmartRunApi, TerminalApi } from './terminal'
 import type { TasksWindowApi } from './tasks-window'
 import type { TimeMachineApi } from './time-machine'
@@ -80,6 +81,7 @@ export interface Api
     VcsApi,
     ReviewApi,
     SettingsApi,
+    SpeechApi,
     ProviderApi,
     ProjectConfigApi,
     McpApi,

@@ -32,6 +32,9 @@ export function settingsState(settings: AppSettings): Partial<State> {
     sessionEngineIcons: settings.sessionEngineIcons ?? 'hover',
     revealOpenedSession: settings.revealOpenedSession ?? true,
     helperModel: settings.helperModel,
-    sessionSort: settings.sessionSort
+    sessionSort: settings.sessionSort,
+    speechLanguage: settings.speechLanguage ?? 'auto',
+    speechFallbackProvider: settings.speechFallbackProvider,
+    speechDeviceId: settings.speechDeviceId ?? ''
   }
 }

@@ -46,7 +46,8 @@ module.exports = {
     files: [...APP_FILES, '!node_modules/node-pty/prebuilds/**'],
     extendInfo: {
       NSAppleEventsUsageDescription: 'Scripts run from your sessions may control other apps.',
-      NSLocalNetworkUsageDescription: 'Commands run from your sessions and the Terminal may connect to devices on your local network.'
+      NSLocalNetworkUsageDescription: 'Commands run from your sessions and the Terminal may connect to devices on your local network.',
+      NSMicrophoneUsageDescription: 'ShanFlow uses the microphone to transcribe your voice prompts.'
     }
   },
   dmg: {

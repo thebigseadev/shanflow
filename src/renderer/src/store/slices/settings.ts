@@ -11,6 +11,7 @@ import type {
   ProviderId,
   ProviderSettings,
   ProviderStatus,
+  SpeechCloudProvider,
   SessionOptions,
   SessionSort,
   SupportedModel,
@@ -103,6 +104,9 @@ export interface SettingsSlice {
   notifyOnTurnEnd: boolean
   helperModel: ModelId
   sessionSort: SessionSort
+  speechLanguage: string
+  speechFallbackProvider?: SpeechCloudProvider | undefined
+  speechDeviceId: string
   supportedModels: SupportedModel[]
   providers: ProviderStatus[]
   mcpDisabled: Record<string, string[]>
@@ -136,6 +140,9 @@ export interface SettingsSlice {
   setNotifyOnTurnEnd(on: boolean): void
   setHelperModel(m: ModelId): void
   setSessionSort(m: SessionSort): void
+  setSpeechLanguage(lang: string): void
+  setSpeechFallbackProvider(provider: SpeechCloudProvider): void
+  setSpeechDeviceId(deviceId: string): void
   setThinking(m: ThinkingMode): void
   setSessionOption(sessionId: string, patch: OptionPatch): void
   setProjectSetting(projectId: string, patch: OptionPatch): void
@@ -175,6 +182,8 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
   notifyOnTurnEnd: false,
   helperModel: 'haiku',
   sessionSort: 'time',
+  speechLanguage: 'auto',
+  speechDeviceId: '',
   supportedModels: [],
   providers: [],
   mcpDisabled: {},
@@ -336,6 +345,18 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
     if (sessionSort === 'none' && get().sessionSort !== 'none') get().seedManualOrder()
     set({ sessionSort })
     bestEffort(api.saveSettings({ sessionSort }), 'saveSettings')
+  },
+  setSpeechLanguage: (speechLanguage) => {
+    set({ speechLanguage })
+    bestEffort(api.saveSettings({ speechLanguage }), 'saveSettings')
+  },
+  setSpeechFallbackProvider: (speechFallbackProvider) => {
+    set({ speechFallbackProvider })
+    bestEffort(api.saveSettings({ speechFallbackProvider }), 'saveSettings')
+  },
+  setSpeechDeviceId: (speechDeviceId) => {
+    set({ speechDeviceId })
+    bestEffort(api.saveSettings({ speechDeviceId }), 'saveSettings')
   },
 
   setThinking: (thinking) => {

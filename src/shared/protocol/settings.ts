@@ -4,6 +4,7 @@ import type { AgentEngine } from './domain'
 import { SCHEMA_VERSION } from './domain'
 import { DEFAULT_MODEL, type ModelId, type PermissionMode, type ThinkingMode } from './models'
 import type { OptionPatch, SessionSort, ThinkingDisplay } from './session-options'
+import type { SpeechCloudProvider } from './speech'
 
 export type ThemePref = 'light' | 'dark' | 'system'
 
@@ -94,6 +95,9 @@ export interface AppSettings extends EngineSettings, DisplaySettings {
   reviewMdView: MdView
   reviewRecapMode: RecapMode
   providers: ProviderSettingsMap
+  speechLanguage?: string
+  speechFallbackProvider?: SpeechCloudProvider
+  speechDeviceId?: string
   schemaVersion?: number
 }
 
@@ -160,5 +164,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   codeFontSize: 12,
   mutedTextContrast: 0,
   providers: {},
+  speechLanguage: 'auto',
   schemaVersion: SCHEMA_VERSION
 }

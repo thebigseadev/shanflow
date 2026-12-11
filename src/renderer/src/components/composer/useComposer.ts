@@ -38,6 +38,7 @@ import { runStartFix, startFixKind } from '../newsession/StartFix'
 import { REPLY_PLACEHOLDER } from '../engines/engine-copy'
 import type { PillMenu } from './pill-menu'
 import { type RichInputHandle } from './RichInput'
+import { useVoiceInput } from './useVoiceInput'
 import { trace } from '../lib/trace'
 
 const log = trace('send')
@@ -102,6 +103,7 @@ export function useComposer(newSession?: NewSessionCtx) {
   const mode = useStore((s) => s.effectiveOptions(s.activeId).permissionMode)
   const localRunning = useStore((s) => turnRunning(s, activeId))
   const engine = useStore(pillEngine)
+  const model = useStore((s) => s.effectiveOptions(s.activeId, engine).model)
 
   const { menu, hi, setHi, updateMenu, selectItem, closeMenu, matchSessions, refreshing } = useTriggerMenu(rich, newProjectId, engine)
   const segsRef = useRef<DocSeg[]>([])
@@ -111,6 +113,7 @@ export function useComposer(newSession?: NewSessionCtx) {
     setText(textRef.current)
     return textRef.current
   }
+  const voice = useVoiceInput({ rich, sync, engine, model })
   const pushText = (v: string): void => {
     rich.current?.setValue(v)
     sync()
@@ -517,6 +520,7 @@ export function useComposer(newSession?: NewSessionCtx) {
     placeholder,
     pillMenu,
     setPillMenu,
+    voice,
     picker: { menu, hi, setHi, selectItem, refreshing },
     attach: {
       images: attachments,

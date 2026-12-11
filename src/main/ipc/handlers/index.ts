@@ -15,6 +15,7 @@ import { composerHandlers } from './composer'
 import { sessionToolHandlers } from './session-tools'
 import { changesHandlers } from './changes'
 import { settingsHandlers } from './settings'
+import { speechHandlers } from './speech'
 import { providerHandlers } from './providers'
 import { projectConfigHandlers } from './project-config'
 import { osHandlers } from './os'
@@ -53,6 +54,7 @@ export {
   sessionToolHandlers,
   changesHandlers,
   settingsHandlers,
+  speechHandlers,
   providerHandlers,
   projectConfigHandlers,
   osHandlers,
@@ -92,6 +94,7 @@ export const HANDLER_FACTORIES: ((ctx: HandlerContext) => Partial<HandlerMap>)[]
   sessionToolHandlers,
   changesHandlers,
   settingsHandlers,
+  speechHandlers,
   providerHandlers,
   projectConfigHandlers,
   osHandlers,
@@ -132,6 +135,7 @@ export function allHandlers(ctx: HandlerContext): HandlerMap {
     ...sessionToolHandlers(ctx),
     ...changesHandlers(ctx),
     ...settingsHandlers(ctx),
+    ...speechHandlers(ctx),
     ...providerHandlers(ctx),
     ...projectConfigHandlers(ctx),
     ...osHandlers(ctx),

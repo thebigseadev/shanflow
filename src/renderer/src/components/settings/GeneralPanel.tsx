@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { useEffect, useState } from 'react'
 import { useStore } from '../../store'
-import { FONT_SIZE_RANGE } from '@shared/protocol'
+import { FONT_SIZE_RANGE, type MicPermissionStatus } from '@shared/protocol'
+import { VoiceLanguageSelect } from '../lib/VoiceLanguagePicker'
 import { FS_STEPS, fsPctForStep, fsStepForPct } from '../../fontScale'
 import { MC_DEFAULT_PCT, MC_MAX_PCT, MC_SLIDER_STEP_PCT } from '../../mutedContrast'
 import { isMacPlatform } from '../lib/keyboard'
@@ -40,6 +42,20 @@ export function GeneralPanel() {
   const setRevealOpenedSession = useStore((s) => s.setRevealOpenedSession)
   const suggestNextSteps = useStore((s) => s.suggestNextSteps)
   const setSuggestNextSteps = useStore((s) => s.setSuggestNextSteps)
+  const speechLanguage = useStore((s) => s.speechLanguage)
+  const setSpeechLanguage = useStore((s) => s.setSpeechLanguage)
+  const speechFallbackProvider = useStore((s) => s.speechFallbackProvider)
+  const setSpeechFallbackProvider = useStore((s) => s.setSpeechFallbackProvider)
+  const [micStatus, setMicStatus] = useState<MicPermissionStatus>('unknown')
+
+  useEffect(() => {
+    const refresh = () => {
+      void window.api.getMicPermission().then(setMicStatus).catch(() => setMicStatus('unknown'))
+    }
+    refresh()
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [])
 
   const write = <T,>(key: string, value: T, apply: (v: T) => void): void => {
     log('write', { scope: 'app', key, value })
@@ -227,6 +243,58 @@ export function GeneralPanel() {
           on={notifyOnTurnEnd}
           onChange={(v) => write('notifyOnTurnEnd', v, setNotifyOnTurnEnd)}
         />
+      </SettingRow>
+
+      <SettingRow
+        label="Voice language"
+        teach="Default language used for speech-to-text transcription in the composer. Choose Auto-detect or pick a specific language."
+      >
+        <VoiceLanguageSelect
+          ariaLabel="Voice language"
+          value={speechLanguage}
+          onChange={(code) => write('speechLanguage', code, setSpeechLanguage)}
+        />
+      </SettingRow>
+
+      <SettingRow
+        label="Voice fallback for Claude"
+        teach="Codex uses OpenAI and Antigravity uses Google Gemini for voice transcription. Since Claude has no native audio API, choose which configured provider to use when Claude is active."
+      >
+        <Seg
+          ariaLabel="Voice fallback for Claude"
+          options={[
+            { value: 'openai' as const, label: 'OpenAI' },
+            { value: 'gemini' as const, label: 'Gemini' }
+          ]}
+          value={speechFallbackProvider ?? 'openai'}
+          onChange={(v) => write('speechFallbackProvider', v, setSpeechFallbackProvider)}
+        />
+      </SettingRow>
+
+      <SettingRow
+        label="Microphone access"
+        teach="Required for voice input in the composer. In dev builds on macOS, permission is listed under Electron or the terminal/IDE that launched the app."
+      >
+        <button
+          type="button"
+          className="btn sm"
+          onClick={() => {
+            if (micStatus === 'not-determined' || micStatus === 'unknown') {
+              void window.api.requestMicPermission().then((next) => {
+                setMicStatus(next)
+                if (next !== 'granted') void window.api.openMicPermissionSettings()
+              })
+            } else {
+              void window.api.openMicPermissionSettings()
+            }
+          }}
+        >
+          {micStatus === 'granted'
+            ? 'Granted · System Settings'
+            : micStatus === 'denied' || micStatus === 'restricted'
+              ? 'Denied · Open System Settings'
+              : 'Request access'}
+        </button>
       </SettingRow>
 
       <CascadeNote>

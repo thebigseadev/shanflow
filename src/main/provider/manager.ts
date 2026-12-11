@@ -112,6 +112,10 @@ export class ProviderManager {
     this.proxy.releaseSession(sessionId)
   }
 
+  getKey(provider: ProviderId): string | undefined {
+    return this.deps.keys.get(provider)
+  }
+
   async setKey(provider: ProviderId, key: string): Promise<ProviderStatus[]> {
     this.deps.keys.set(provider, key.trim())
     await this.ensureProxy()

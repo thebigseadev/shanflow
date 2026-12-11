@@ -178,6 +178,29 @@ export function createWindow(): void {
   })
 
   hooks.onWebContents(mainWindow.webContents)
+  const mainWebContentsId = mainWindow.webContents.id
+  const mainSession = mainWindow.webContents.session
+  mainSession.setPermissionRequestHandler((wc, permission, callback, details) => {
+    if (wc.id !== mainWebContentsId) {
+      callback(false)
+      return
+    }
+    if (permission === 'media') {
+      const types = (details as { mediaTypes?: string[] } | undefined)?.mediaTypes
+      const audioOnly = !types || (types.includes('audio') && !types.includes('video'))
+      callback(audioOnly)
+      return
+    }
+    callback(false)
+  })
+  mainSession.setPermissionCheckHandler((wc, permission, _origin, details) => {
+    if (!wc || wc.id !== mainWebContentsId) return false
+    if (permission === 'media') {
+      const mediaType = (details as { mediaType?: string } | undefined)?.mediaType
+      return !mediaType || mediaType === 'audio'
+    }
+    return false
+  })
   quitOnCtrlQ(mainWindow.webContents)
   routeAppCommands(mainWindow, (id) => emit({ type: 'menu.command', id }))
   if (e2eHeadless) {
