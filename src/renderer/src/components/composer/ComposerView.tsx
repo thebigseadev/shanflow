@@ -4,6 +4,7 @@ import { MenuPopover, menuLen } from './MenuPopover'
 import { BurnForecast } from './BurnForecast'
 import { ControlPills } from './ControlPills'
 import { TrustPill } from './TrustPill'
+import { VoiceButton } from './VoiceButton'
 import { AddMenu } from './AddMenu'
 import { RichInput } from './RichInput'
 import { PageNotesChip } from './PageNotesChip'
@@ -86,6 +87,7 @@ export function ComposerView({ cx }: { cx: ComposerVM }): React.JSX.Element {
     placeholder,
     pillMenu,
     setPillMenu,
+    voice,
     picker,
     attach,
     refPeek,
@@ -134,6 +136,24 @@ export function ComposerView({ cx }: { cx: ComposerVM }): React.JSX.Element {
             onMouseOut={refTip.onMouseOut}
           >
             {attach.error && <div className="img-error">{attach.error}</div>}
+            {voice.error && (
+              <div className="img-error voice-error" role="alert">
+                <span>{voice.error.message}</span>
+                {voice.error.action && (
+                  <button type="button" className="voice-error-act" onClick={voice.runErrorAction}>
+                    {voice.error.action === 'mic-settings' ? 'Open System Settings' : 'Open Settings'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="voice-error-rm"
+                  aria-label="Dismiss voice error"
+                  onClick={voice.clearError}
+                >
+                  ×
+                </button>
+              </div>
+            )}
             {attach.images.length > 0 && (
               <div className="attachments">
                 {attach.images.map((a) => (
@@ -217,6 +237,7 @@ export function ComposerView({ cx }: { cx: ComposerVM }): React.JSX.Element {
               <ControlPills pillMenu={pillMenu} setPillMenu={setPillMenu} />
               <div className="spacer" />
               <TrustPill pillMenu={pillMenu} setPillMenu={setPillMenu} />
+              <VoiceButton voice={voice} pillMenu={pillMenu} setPillMenu={setPillMenu} />
               <SendSeat newSession={newSession} running={localRunning} empty={nothingToSend || attach.staging} onSend={onSend} onStop={onStop} />
             </div>
           </div>

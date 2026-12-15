@@ -12,6 +12,7 @@ import {
 } from '@shared/protocol'
 import { ENGINE_IDS } from '@shared/engines'
 import { isLanguagePref } from '@shared/i18n/locales'
+import { DEFAULT_SPEECH_LANGUAGE, isSpeechLanguage } from '@shared/speech'
 import { mergeOverrides } from '@shared/options'
 import type { Persistence } from './store'
 
@@ -101,6 +102,17 @@ function validateEngineKeys(merged: AppSettings): void {
   if (merged.outputStyle !== undefined && typeof merged.outputStyle !== 'string') delete merged.outputStyle
   if (merged.computerUse !== undefined && merged.computerUse !== 'on' && merged.computerUse !== 'off') delete merged.computerUse
   if (merged.language !== undefined && !isLanguagePref(merged.language)) delete merged.language
+  if (!isSpeechLanguage(merged.speechLanguage)) merged.speechLanguage = DEFAULT_SPEECH_LANGUAGE
+  if (
+    merged.speechFallbackProvider !== undefined &&
+    merged.speechFallbackProvider !== 'openai' &&
+    merged.speechFallbackProvider !== 'gemini'
+  ) {
+    delete merged.speechFallbackProvider
+  }
+  if (merged.speechDeviceId !== undefined && typeof merged.speechDeviceId !== 'string') {
+    delete merged.speechDeviceId
+  }
 }
 
 function withoutWorkflowTiers(partial: Partial<AppSettings>): Partial<AppSettings> {

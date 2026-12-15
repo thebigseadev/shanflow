@@ -35,6 +35,9 @@ export function settingsState(settings: AppSettings): Partial<State> {
     revealOpenedSession: settings.revealOpenedSession ?? true,
     showOutsideWorktrees: settings.showOutsideWorktrees ?? false,
     helperModel: settings.helperModel,
-    sessionSort: settings.sessionSort
+    sessionSort: settings.sessionSort,
+    speechLanguage: settings.speechLanguage ?? 'auto',
+    speechFallbackProvider: settings.speechFallbackProvider,
+    speechDeviceId: settings.speechDeviceId ?? ''
   }
 }
