@@ -10,11 +10,15 @@ export interface DiscoveredSession {
   lastActiveAt: number
   createdAt: number
   renamed: boolean
+  /** Older transcripts this one replaced when the conversation was rewound or continued. */
+  supersedes?: string[] | undefined
 }
 
 export interface ExternalSession extends DiscoveredSession {
   engine: AgentEngine
   model?: string | undefined
+  /** Set when the thread is only a copy of a Claude transcript that is still on disk. */
+  copyOfClaude?: boolean | undefined
 }
 
 export type ForkFate = { kind: 'forked'; agentSessionId: string } | { kind: 'fresh' }

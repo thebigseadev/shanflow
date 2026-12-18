@@ -93,6 +93,7 @@ export type AppShellEvent =
   | { type: 'transcript.changed'; agentSessionId: string }
   | { type: 'sessions.refreshed' }
   | { type: 'project.scanned'; projectId: string }
+  | { type: 'projects.synced'; projectIds: string[] }
   | { type: 'quit.sheet'; facts: QuitFacts }
   | { type: 'settings.open'; tab: 'general' }
   | {

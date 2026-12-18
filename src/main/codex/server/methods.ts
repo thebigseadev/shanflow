@@ -6,6 +6,7 @@ import type { ServerRequest } from './protocol/ServerRequest'
 import type { AppsListResponse } from './protocol/v2/AppsListResponse'
 import type { ConfigReadResponse } from './protocol/v2/ConfigReadResponse'
 import type { ConfigWriteResponse } from './protocol/v2/ConfigWriteResponse'
+import type { ExternalAgentConfigImportHistoriesReadResponse } from './protocol/v2/ExternalAgentConfigImportHistoriesReadResponse'
 import type { ExternalAgentConfigImportResponse } from './protocol/v2/ExternalAgentConfigImportResponse'
 import type { GetAccountRateLimitsResponse } from './protocol/v2/GetAccountRateLimitsResponse'
 import type { GetAccountResponse } from './protocol/v2/GetAccountResponse'
@@ -96,6 +97,7 @@ export interface ResponseMap extends McpResponseMap, SkillsResponseMap, PluginsR
   'thread/revert': ThreadRevertResponse
   'thread/list': ThreadListResponse
   'externalAgentConfig/import': ExternalAgentConfigImportResponse
+  'externalAgentConfig/import/readHistories': ExternalAgentConfigImportHistoriesReadResponse
   'turn/start': TurnStartResponse
   'turn/interrupt': TurnInterruptResponse
   'turn/steer': TurnSteerResponse

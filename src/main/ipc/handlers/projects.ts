@@ -9,6 +9,7 @@ import { playgroundPath } from '@shared/playground'
 import { logger } from '../../platform/logger'
 import type { HandlerContext, HandlersFor } from '../handler-context'
 import { mainT } from '../../i18n/main-translator'
+import type { HistorySync } from '../../session/history-sync'
 
 const plog = logger('projects')
 
@@ -76,7 +77,17 @@ export function projectHandlers(
   | 'removeProject'
   | 'listProjectLinks'
   | 'setProjectLinks'
+  | 'checkHistorySync'
+  | 'scanHistory'
+  | 'applyHistorySync'
+  | 'getHistorySyncMode'
+  | 'setHistorySyncMode'
 > {
+  const history = (): HistorySync => {
+    const h = ctx.manager.projectAdmin.history
+    if (!h) throw new Error('history sync is not available')
+    return h
+  }
   return {
     listProjects: () => ctx.manager.projectAdmin.listProjects(),
     listProjectLinks: () => ctx.projectLinkStore.listLinks(),
@@ -88,6 +99,11 @@ export function projectHandlers(
     ensurePlayground: () => ensurePlayground(ctx),
     isFolderEmpty: async (path: string) => (await readdir(path).catch(() => [])).every((n) => n.startsWith('.')),
     renameProject: (projectId: string, name: string) => ctx.manager.projectAdmin.renameProject(projectId, name),
-    removeProject: (projectId: string) => removeProjects(ctx, [projectId])
+    removeProject: (projectId: string) => removeProjects(ctx, [projectId]),
+    checkHistorySync: () => history().check(),
+    scanHistory: () => history().scan(),
+    applyHistorySync: (paths, mode, skipped) => history().apply(paths, mode, skipped),
+    getHistorySyncMode: () => history().mode(),
+    setHistorySyncMode: (mode) => history().setMode(mode)
   }
 }

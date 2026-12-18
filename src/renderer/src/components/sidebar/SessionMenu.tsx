@@ -1,10 +1,13 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { useStore, inListedWorktree } from '../../store'
-import type { Session } from '@shared/protocol'
-import { isClaudeSession } from '@shared/engines'
+import type { NativeSessionInfo, Session } from '@shared/protocol'
+import { forkReport } from '@shared/fork-report'
+import { ENGINE_NAME, carryTargets, isClaudeSession, sessionEngine } from '@shared/engines'
 import { childrenOf, parentOf } from '../../store/nesting'
-import { IsoMark, NestUp } from '../icons'
+import { ENGINE_MARK, Folder, Fork, IsoMark, NestUp, SendNow, TerminalGlyph } from '../icons'
+import { engineAvailable } from '../composer/engine-models'
 import { RailMenu, RailSubMenu, type MenuPos } from './RailMenu'
 import { ArchiveGlyph, CompactGlyph, DeleteGlyph, RenameGlyph, ScheduleGlyph, TagGlyph, Tick } from './menu-glyphs'
 import { GroupChoices } from './GroupChoices'
@@ -68,6 +71,127 @@ function IdleCompactSetting({ session, onClose }: { session: Session; onClose: (
         {line(onOff(false), false)}
       </RailSubMenu>
     </>
+  )
+}
+
+function ForkToBand({ session, onClose }: { session: Session; onClose: () => void }) {
+  const t = useT()
+  const own = sessionEngine(session)
+  const targets = useStore(useShallow((s) => carryTargets(own).filter((e) => engineAvailable(s, e))))
+  const forkBefore = useStore((s) => s.forkBefore)
+  const forking = useStore((s) => s.forking)
+  if (!targets.length) return null
+  return (
+    <RailSubMenu className="rm-fork" icon={<Fork />} label={t('chrome.session.forkTo')}>
+      {targets.map((e) => {
+        const Mark = ENGINE_MARK[e]
+        return (
+          <button
+            key={e}
+            disabled={forking}
+            onClick={() => {
+              onClose()
+              log('rail-menu', { action: 'forkTo', sessionId: session.id, engine: e })
+              void forkBefore(session.id, null, e)
+            }}
+          >
+            <Mark className={`eng-mark ${e}`} aria-hidden="true" />
+            {ENGINE_NAME[e]}
+          </button>
+        )
+      })}
+    </RailSubMenu>
+  )
+}
+
+function NativeBand({ session, onClose }: { session: Session; onClose: () => void }) {
+  const t = useT()
+  const [info, setInfo] = useState<NativeSessionInfo | null>(null)
+  useEffect(() => {
+    let live = true
+    window.api.nativeSession(session.id).then((i) => live && setInfo(i), () => live && setInfo(null))
+    return () => {
+      live = false
+    }
+  }, [session.id])
+  if (!info || (!info.canOpen && !info.canReveal)) return null
+  const engine = ENGINE_NAME[info.engine]
+  return (
+    <>
+      {info.canOpen && (
+        <button
+          onClick={() => {
+            onClose()
+            log('rail-menu', { action: 'openNative', sessionId: session.id, engine: info.engine })
+            void window.api.openNativeSession(session.id).then((ok) => {
+              if (!ok) log.error('openNative.failed', { sessionId: session.id, message: t('chrome.session.openNativeFailed', { engine }) })
+            })
+          }}
+        >
+          <TerminalGlyph />
+          {t('chrome.session.openNative', { engine })}
+        </button>
+      )}
+      {info.canReveal && (
+        <button
+          onClick={() => {
+            onClose()
+            log('rail-menu', { action: 'revealNative', sessionId: session.id })
+            void window.api.revealNativeSession(session.id)
+          }}
+        >
+          <Folder />
+          {t('chrome.session.revealNative')}
+        </button>
+      )}
+    </>
+  )
+}
+
+function ReportBackBand({ session, onClose }: { session: Session; onClose: () => void }) {
+  const t = useT()
+  const carried = session.carried
+  const source = useStore((s) => (carried ? s.sessions.find((x) => x.id === carried.sessionId) : undefined))
+  const sendComposed = useStore((s) => s.sendComposed)
+  const openSession = useStore((s) => s.openSession)
+  const [report, setReport] = useState<string | undefined | null>(null)
+  useEffect(() => {
+    if (!source) return
+    let live = true
+    const engine = ENGINE_NAME[sessionEngine(session)]
+    window.api
+      .getHistory(session.id, { all: true })
+      .then((page) => {
+        if (!live) return
+        setReport(
+          forkReport(page.items, {
+            header: t('thread.forkReport.header', { title: session.title, engine }),
+            you: t('thread.forkReport.you'),
+            agent: engine,
+            dropped: (count) => t('thread.forkReport.dropped', { count })
+          })
+        )
+      })
+      .catch(() => live && setReport(undefined))
+    return () => {
+      live = false
+    }
+  }, [session.id, source?.id])
+  if (!source) return null
+  return (
+    <button
+      disabled={!report}
+      data-tip={report === undefined ? t('chrome.session.reportBackNone') : undefined}
+      onClick={() => {
+        if (!report) return
+        onClose()
+        log('rail-menu', { action: 'reportBack', sessionId: session.id, target: source.id, chars: report.length })
+        void openSession(source.id).then(() => sendComposed({ sessionId: source.id, text: report }))
+      }}
+    >
+      <SendNow />
+      {t('chrome.session.reportBack', { title: source.title })}
+    </button>
   )
 }
 
@@ -147,6 +271,9 @@ function MenuItems({ session, pos, onClose, onRename, openSheet }: MenuProps & {
         <ScheduleGlyph />
         {t('chrome.session.schedulePrompt')}
       </button>
+      <ForkToBand session={session} onClose={onClose} />
+      <ReportBackBand session={session} onClose={onClose} />
+      <NativeBand session={session} onClose={onClose} />
       {}
       {session.parentId && (
         <button onClick={() => { onClose(); log('rail-menu', { action: 'detach', sessionId: session.id }); openSheet({ kind: 'detach', at: pos, parentTitle: parent.title }) }}>

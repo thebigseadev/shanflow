@@ -166,6 +166,7 @@ export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppP
     planUsageCache: stores.planUsageCache,
     nearLimitLedger: stores.nearLimitLedger,
     settings: stores.settings,
+    historySync: stores.historySync,
     remoteBridge: makeBridgeAdapter(),
     agent: {
       ...engines.turns,

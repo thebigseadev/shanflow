@@ -298,12 +298,14 @@ export function useComposer(newSession?: NewSessionCtx) {
         files: stagedFiles,
         held,
         doc,
-        engine: ns.engine
+        engine: ns.engine,
+        conversations: value.conversations
       })
     } else {
       const terminals = value.terminals
       const force = intent === 'steer'
-      sendComposed({ sessionId: activeId!, text: wire, images, force, mention, files: stagedFiles, doc, terminals })
+      const conversations = value.conversations
+      sendComposed({ sessionId: activeId!, text: wire, images, force, mention, files: stagedFiles, doc, terminals, conversations })
     }
     unstageOrphans(live)
     clearComposer()

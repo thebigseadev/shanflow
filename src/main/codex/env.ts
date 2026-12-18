@@ -6,6 +6,7 @@ import { delimiter, dirname, join, resolve } from 'node:path'
 import { logger } from '../platform/logger'
 import { CodexUnavailableError } from './errors'
 import { oursOrTheirs, type OwnCodexPaths } from './own-binary'
+import { codexStoreBinaries } from './store-app'
 import type { CodexLaunchSpec } from './server/supervisor'
 import {
   CODEX_TESTED_MAX,
@@ -39,6 +40,7 @@ export interface ResolveDeps {
   exists(path: string): boolean
   probeVersion(path: string): Promise<string | undefined>
   readManifest(binaryPath: string): LayoutManifest | undefined
+  storeBinaries(): Promise<string[]>
 }
 
 export interface LaunchOverrides {
@@ -92,7 +94,7 @@ export async function resolveCodexBinary(
   const explicit = resolved.env.CCUI_CODEX_BIN
   if (explicit) return explicitBinary(explicit, 'env', policy, resolved)
   if (settingBinary) return explicitBinary(settingBinary, 'setting', policy, resolved)
-  const chosen = own.bundled ? await oursOrTheirs(own, discoveryCandidates(resolved), policy, resolved) : undefined
+  const chosen = own.bundled ? await oursOrTheirs(own, await discoveryCandidates(resolved), policy, resolved) : undefined
   if (chosen) return { ...chosen, pathDir: layoutPathDir(chosen.path, resolved) }
   return discoverBinary(policy, resolved, own.copies ?? [])
 }
@@ -145,7 +147,7 @@ async function discoverBinary(policy: VersionPolicy, deps: ResolveDeps, managed:
   const newer: CodexBinary[] = []
   let refused: CodexUnavailableError | undefined
   let refusedNewer = false
-  for (const candidate of discoveryCandidates(deps)) {
+  for (const candidate of await discoveryCandidates(deps)) {
     if (!deps.exists(candidate.path)) continue
     const version = (await deps.probeVersion(candidate.path)) ?? 'unknown'
     if (versionStanding(version) === 'tested') return { ...candidate, version, pathDir: layoutPathDir(candidate.path, deps) }
@@ -184,14 +186,15 @@ function closestToTested(found: readonly CodexBinary[]): CodexBinary | undefined
   return [...found].sort((a, b) => versionSkew(a.version) - versionSkew(b.version) || compareVersions(a.version, b.version))[0]
 }
 
-function discoveryCandidates(deps: ResolveDeps): Array<{ path: string; source: BinarySource }> {
+async function discoveryCandidates(deps: ResolveDeps): Promise<Array<{ path: string; source: BinarySource }>> {
   const app =
     deps.platform === 'darwin' ? [join('/Applications', CODEX_APP_CLI), join(deps.home, 'Applications', CODEX_APP_CLI)] : []
   const exe = deps.platform === 'win32' ? 'codex.exe' : 'codex'
   const onPath = (deps.env.PATH ?? '').split(deps.platform === 'win32' ? ';' : ':').filter(Boolean)
   const candidates = [
     ...app.map((path) => ({ path, source: 'codex-app' as const })),
-    ...onPath.map((dir) => ({ path: join(dir, exe), source: 'path' as const }))
+    ...onPath.map((dir) => ({ path: join(dir, exe), source: 'path' as const })),
+    ...(deps.platform === 'win32' ? await deps.storeBinaries() : []).map((path) => ({ path, source: 'codex-app' as const }))
   ]
   return candidates.filter((c, i) => candidates.findIndex((o) => o.path === c.path) === i)
 }
@@ -203,7 +206,8 @@ function defaultResolveDeps(): ResolveDeps {
     home: homedir(),
     exists: existsSync,
     probeVersion: probeCodexVersion,
-    readManifest: readLayoutManifest
+    readManifest: readLayoutManifest,
+    storeBinaries: () => codexStoreBinaries()
   }
 }
 

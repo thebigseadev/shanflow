@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { randomUUID } from 'crypto'
 import { realpathSync } from 'fs'
-import { basename } from 'path'
+import { homedir, tmpdir } from 'os'
+import { basename, join } from 'path'
 import {
   asProjectId,
   SCHEMA_VERSION,
@@ -20,6 +21,12 @@ import { isCodexSession } from '@shared/codex'
 import type { Ports } from '../ports'
 import { ExternalSessionImport, importProjectSessions } from '../history/session-import'
 import { logger } from '../platform/logger'
+import { claudeDirCwd, scanHistoryCatalog } from '../history/history-catalog'
+import { agyHistoryDirs } from '../antigravity/local/agy-data'
+import { projectsRoot } from '../transcript/location'
+import { codexSessionsDir } from '../codex/rollout-watch'
+import { HistorySync } from './history-sync'
+import { isWithinPath } from '../platform/path-key'
 
 const plog = logger('project-admin')
 
@@ -58,19 +65,38 @@ type ProjectAdminPorts = Pick<
   | 'transcripts'
   | 'workspaceStore'
   | 'worktreeMetaStore'
->
+> &
+  Partial<Pick<Ports, 'historySync'>>
 
 export class ProjectAdmin {
   private readonly imports: ExternalSessionImport
   private readonly checkedFolders = new Set<string>()
+  public readonly history: HistorySync | undefined
 
   public constructor(
     private ports: ProjectAdminPorts,
     private host: ProjectAdminHost
   ) {
-    this.imports = new ExternalSessionImport(ports, () => host.emit({ type: 'sessions.refreshed' }), Date.now, (cwd) =>
+    this.imports = new ExternalSessionImport(ports, () => host.emit({ type: 'sessions.refreshed' }), Date.now, (cwd) => {
+      this.noticeHistory(cwd)
       this.unknownFolder(cwd)
-    )
+    })
+    this.history =
+      ports.historySync &&
+      new HistorySync({
+        state: ports.historySync,
+        projects: ports.projectStore,
+        scan: (filter) =>
+          scanHistoryCatalog({
+            claudeProjectsRoot: projectsRoot(),
+            codexSessionsRoot: codexSessionsDir(),
+            antigravityDataDirs: agyHistoryDirs(homedir(), process.env, false),
+            excludeWithin: [tmpdir()],
+            ...filter
+          }),
+        add: (path) => this.addProject(path),
+        emit: (e) => host.emit(e)
+      })
   }
 
   public importAllSessions(): void {
@@ -117,6 +143,16 @@ export class ProjectAdmin {
     this.ports.projectStore.upsertProject(project)
     this.scanProjectSessions(project)
     return project
+  }
+
+  public unknownTranscriptDir(encodedDir: string): void {
+    this.unknownFolder(encodedDir)
+    if (this.history?.mode() !== 'auto') return
+    void claudeDirCwd(join(projectsRoot(), encodedDir)).then((cwd) => cwd && this.noticeHistory(cwd))
+  }
+
+  private noticeHistory(cwd: string): void {
+    if (!isWithinPath(cwd, tmpdir())) this.history?.noticeFolder(cwd)
   }
 
   public unknownFolder(folder: string): void {
@@ -167,6 +203,7 @@ export class ProjectAdmin {
     this.ports.folders?.projectRemoved(projectId)
     const project = this.ports.projectStore.getProject(projectId)
     if (project) {
+      this.history?.projectRemoved(project.path)
       this.ports.savedSites?.forgetProject(project.path)
       this.ports.browser
         ?.clearData(project.path)

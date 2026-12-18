@@ -1319,7 +1319,7 @@
   color: var(--text);
   margin-right: 6px;
 }
-.qt-text :is(.iref, .tref, .fref) {
+.qt-text :is(.iref, .tref, .cref, .fref) {
   pointer-events: none;
 }
 .qt-attach {
@@ -1955,10 +1955,10 @@
   font-weight: var(--fw-semibold);
   white-space: nowrap;
 }
-.ctext :is(.iref, .tref) {
+.ctext :is(.iref, .tref, .cref) {
   position: relative;
 }
-.ctext :is(.iref, .tref) .x {
+.ctext :is(.iref, .tref, .cref) .x {
   position: absolute;
   top: 0;
   right: 0;
@@ -1972,13 +1972,13 @@
   color: var(--text-3);
   cursor: pointer;
 }
-.ctext :is(.iref, .tref):hover .x {
+.ctext :is(.iref, .tref, .cref):hover .x {
   display: flex;
 }
-.ctext :is(.iref, .tref) .x:hover {
+.ctext :is(.iref, .tref, .cref) .x:hover {
   color: var(--text);
 }
-.ctext :is(.iref, .tref) .x svg {
+.ctext :is(.iref, .tref, .cref) .x svg {
   width: 9px;
   height: 9px;
   stroke: currentColor;
@@ -2327,12 +2327,18 @@
   color: var(--agent);
 }
 .at-pop .cp-opt .gi-file svg,
-.at-pop .cp-opt .gi-folder svg {
+.at-pop .cp-opt .gi-folder svg,
+.at-pop .cp-opt .gi-conv svg {
   color: var(--text-3);
 }
 .at-pop .cp-opt .ot {
   flex: 1;
   min-width: 0;
+}
+.at-pop .cp-opt .eng-mark {
+  flex: none;
+  width: 14px;
+  height: 14px;
 }
 .at-pop .cp-opt .op {
   flex: none;

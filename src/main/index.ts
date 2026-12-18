@@ -89,6 +89,7 @@ const agyQuota = limitFeed(ports, 'antigravity')
 const manager: SessionManager = new SessionManager(
   (e) => {
     sessionEvents(e)
+    if (e.type === 'projects.synced') projectsSynced(e.projectIds)
     if (e.type !== 'turn.work') return
     const engine = ports.sessionStore.getSession(e.sessionId)?.engine ?? 'claude'
     if (engine === 'antigravity') void agyQuota?.limits()
@@ -171,6 +172,11 @@ const localHistory = new LocalHistoryCapture({
 
 function reconcileLocalHistory(): void {
   for (const p of ports.projectStore.listProjects()) localHistory.start(p.id, p.path)
+}
+
+function projectsSynced(projectIds: string[]): void {
+  for (const id of projectIds) manager.mcp.primeApproval(id)
+  reconcileLocalHistory()
 }
 
 function readReviewFile(sessionId: string, relPath: string): FileContent {

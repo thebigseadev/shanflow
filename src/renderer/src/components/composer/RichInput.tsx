@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { forwardRef, useEffect, useImperativeHandle, useRef, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { serialize, type RichValue } from './mention'
-import { buildAgentChip, buildFileRef, buildHashChip, buildRef, buildTermRef, hydrateRefs, paintRef, termTagOf } from './tokens'
+import { buildAgentChip, buildConvRef, buildFileRef, buildHashChip, buildRef, buildTermRef, hydrateRefs, paintRef, termTagOf } from './tokens'
+import type { ConversationTag } from '@shared/conversation-ref'
 import { caretToEnd, fillDoc, insertLine, prependDoc, snapshotDoc, takeBackRestored, unwrapRestored } from './doc'
 import { caretOnEdge, type Edge } from './caret-line'
 import { tokenKey } from './token-keys'
@@ -35,6 +36,7 @@ export interface RichInputHandle {
   insertAgentChip(deleteCount: number, name: string): void
   insertFileRef(deleteCount: number, path: string, kind: 'file' | 'folder', root?: string): void
   insertTermRef(deleteCount: number, tag: TerminalTag): void
+  insertConvRef(deleteCount: number, tag: ConversationTag): void
   insertRef(block: ComposerBlock): void
   repaintRef(block: ComposerBlock): void
   replaceRef(id: string, text: string): boolean
@@ -213,6 +215,7 @@ export const RichInput = forwardRef<RichInputHandle, RichInputProps>(function Ri
       insertAgentChip: (deleteCount, name) => insertToken(deleteCount, buildAgentChip(name)),
       insertFileRef: (deleteCount, path, kind, root) => insertToken(deleteCount, buildFileRef(path, kind, root)),
       insertTermRef: (deleteCount, tag) => insertToken(deleteCount, buildTermRef(tag)),
+      insertConvRef: (deleteCount, tag) => insertToken(deleteCount, buildConvRef(tag)),
       insertRef: (block) => insertToken(0, buildRef(block)),
       repaintRef: (block) => {
         for (const n of elRef.current?.querySelectorAll('.iref') ?? []) {
@@ -264,10 +267,10 @@ export const RichInput = forwardRef<RichInputHandle, RichInputProps>(function Ri
         props.onInput()
       }}
       onMouseDown={(e) => {
-        if ((e.target as Element).closest?.(':is(.iref, .tref) .x')) e.preventDefault()
+        if ((e.target as Element).closest?.(':is(.iref, .tref, .cref) .x')) e.preventDefault()
       }}
       onClick={(e) => {
-        const tok = (e.target as Element).closest?.('.iref, .tref')
+        const tok = (e.target as Element).closest?.('.iref, .tref, .cref')
         if (!(tok instanceof HTMLElement)) return
         if ((e.target as Element).closest('.x')) {
           tok.remove()

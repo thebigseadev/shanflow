@@ -50,6 +50,7 @@ import { createCodeReviewWalkSlice } from './store/slices/code-review-walk'
 import { createEngineAuthSlice } from './store/slices/engine-auth'
 import { createEngineLimitsSlice } from './store/slices/engine-limits'
 import { createUpdateSlice } from './store/slices/updates'
+import { createHistorySyncSlice } from './store/slices/history-sync'
 import { createUsageAnalyticsSlice } from './store/slices/usage-analytics'
 import { createMcpRosterSlice } from './store/slices/mcp-roster'
 import { createPluginsSlice } from './store/slices/plugins'
@@ -166,6 +167,7 @@ export const useStore = create<State>((set, get, store) => ({
   ...createEngineAuthSlice(set, get, store),
   ...createEngineLimitsSlice(set, get, store),
   ...createUpdateSlice(set, get, store),
+  ...createHistorySyncSlice(set, get, store),
   ...createUsageAnalyticsSlice(set, get, store),
   ...createMcpRosterSlice(set, get, store),
   ...createPluginsSlice(set, get, store),

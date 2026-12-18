@@ -3,6 +3,7 @@ import { basename } from 'node:path'
 import { parseAttachedFilesMarker, unnamedFiles } from '@shared/attachments'
 import { stripPageNotes } from '@shared/page-notes'
 import { splitTerminalOutput } from '@shared/terminal-output'
+import { stripConversationRefs } from '@shared/conversation-ref'
 import type { HistoryItem, QuestionAnswer } from '@shared/protocol'
 import { parseInjectPrompt } from './inject-frame'
 import { reportItemId } from './item-ids'
@@ -46,6 +47,6 @@ export function userItem(text: string, images: readonly string[], at: { at?: num
   }
   const { paths, strippedText } = parseAttachedFilesMarker(text)
   const attachedFiles = unnamedFiles(strippedText, paths.map((p) => basename(p)))
-  const typed = splitTerminalOutput(stripPageNotes(typedForm(paths.length ? strippedText : text)))
+  const typed = splitTerminalOutput(stripConversationRefs(stripPageNotes(typedForm(paths.length ? strippedText : text))))
   return { ...base, ...typed, ...(attachedFiles.length ? { attachedFiles } : {}) }
 }

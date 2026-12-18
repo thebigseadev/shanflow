@@ -9,6 +9,7 @@ import { useT } from '../../i18n'
 import { trace } from '../lib/trace'
 import { THEMES } from './options'
 import { LanguageRow } from './LanguageRow'
+import { HistorySyncRow } from './HistorySyncRow'
 import { richT } from '../../i18n/rich'
 import { CascadeNote, ContrastSlider, PxField, SettingRow, TsizeSlider } from './controls'
 import { Segmented, Switch } from '../controls'
@@ -56,6 +57,8 @@ export function GeneralPanel() {
   return (
     <>
       <LanguageRow />
+
+      <HistorySyncRow />
 
       <SettingRow label={t('settings.general.theme.label')} teach={t('settings.general.theme.teach')}>
         <Segmented

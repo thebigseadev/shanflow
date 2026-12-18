@@ -19,6 +19,7 @@ import { CommandPalette } from './components/CommandPalette'
 import { Glance } from './components/Glance'
 import { ExitSheet } from './components/ExitSheet'
 import { UpdateSheet } from './components/titlebar/UpdateSheet'
+import { HistorySyncSheet } from './components/history-sync/HistorySyncSheet'
 import { SignInSheet } from './components/signin/SignInSheet'
 import { NearLimitSheet } from './components/near-limit/NearLimitSheet'
 import { useGlobalShortcuts } from './keymap'
@@ -143,6 +144,7 @@ export default function App() {
         <SignOutSheet />
       </Suspense>
       <UpdateSheet />
+      <HistorySyncSheet />
       <ExitSheet />
       <HintToast />
       <HouseTooltip />

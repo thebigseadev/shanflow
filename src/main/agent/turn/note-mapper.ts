@@ -2,6 +2,12 @@
 import type { HookNotePatch, IdentifiedNote, SysNote } from '@shared/protocol'
 import type { StartTurnParams } from '../types'
 
+/** A hook's printed output, or '' when it printed only an empty JSON reply such as `{}`. */
+export function hookText(m: { output?: string | undefined; stdout?: string | undefined }): string {
+  const text = m.output || m.stdout || ''
+  return /^\s*(\{\s*\}|\[\s*\])?\s*$/.test(text) ? '' : text
+}
+
 interface MemoryRecallFrame {
   mode: 'select' | 'synthesize'
   memories?: { path: string; scope: 'personal' | 'team' | 'organization'; content?: string }[]
@@ -126,7 +132,7 @@ export class NoteMapper {
   }
 
   private hookProgress(m: HookProgressFrame): void {
-    const text = m.output || m.stdout || ''
+    const text = hookText(m)
     this.emit({
       type: 'note.updated',
       sessionId: this.sessionId,
@@ -136,7 +142,7 @@ export class NoteMapper {
   }
 
   private hookResponse(m: HookResponseFrame): void {
-    const text = m.output || m.stdout || ''
+    const text = hookText(m)
     const patch: HookNotePatch = { phase: 'done', outcome: HOOK_OUTCOME[m.outcome], ...(text ? { text } : {}) }
     this.emit({ type: 'note.updated', sessionId: this.sessionId, noteId: m.hook_id, patch })
   }

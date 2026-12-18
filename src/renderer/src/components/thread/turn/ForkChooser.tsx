@@ -7,6 +7,7 @@ import { useStore } from '../../../store'
 import { ENGINE_MARK, Fork } from '../../icons'
 import { RailMenu, type MenuPos } from '../../sidebar/RailMenu'
 import { engineAvailable } from '../../composer/engine-models'
+import { forkChoices } from '../../composer/slash-pick'
 import { useThreadEngine, useThreadSession } from '../thread-engine'
 import { trace } from '../../lib/trace'
 import { useT } from '../../../i18n'
@@ -70,7 +71,7 @@ export function ForkButton({
       </button>
       {menu && (
         <RailMenu pos={menu} onClose={() => setMenu(null)} className="ctx-menu fork-pick" alsoInside={[btn]}>
-          {[engine, ...targets].map((e) => (
+          {forkChoices(engine, targets).map((e) => (
             <ForkRow key={e} engine={e} onPick={() => fork(e)} />
           ))}
         </RailMenu>

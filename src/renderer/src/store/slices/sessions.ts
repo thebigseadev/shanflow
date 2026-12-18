@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { ConversationTag } from '@shared/conversation-ref'
 import type {
   AgentEngine,
   AtRiskEntry,
@@ -95,6 +96,7 @@ export interface SessionsSlice {
       held?: HeldFile[] | undefined
       doc?: ComposerDoc | undefined
       engine?: AgentEngine | undefined
+      conversations?: ConversationTag[] | undefined
     }
   ): Promise<void>
   warmNewSession(projectId: string): void

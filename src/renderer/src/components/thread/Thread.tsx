@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { ForkLinks } from './turn/ForkLinks'
 import { useCallback, useEffect, useMemo } from 'react'
 import { useStore, type ThreadItem } from '../../store'
 import { turnUnderWay } from '../../store/session-status'
@@ -135,6 +136,7 @@ export function Thread({ sessionId }: { sessionId: string }) {
                       />
                     )
                   })}
+                  <ForkLinks sessionId={sessionId} />
                   <WorkingIndicator sessionId={sessionId} draining={draining} />
                   {(compacting || manualCompact) && <LiveCompactionDivider />}
                   <PlanCard sessionId={sessionId} draining={draining} />

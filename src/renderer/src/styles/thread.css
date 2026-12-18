@@ -826,3 +826,42 @@ button.compact-mark:is(:hover, .is-open) .cm-chev {
   gap: 8px;
   margin-top: 6px;
 }
+
+.fork-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 4px 0 14px;
+  color: var(--text-3);
+  font: var(--fw-regular) var(--fs-label) / 1.4 var(--font-ui);
+}
+.fork-links .fl-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  cursor: pointer;
+}
+.fork-links .fl-item:hover {
+  color: var(--text-1);
+}
+.fork-links .fl-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fork-links .fl-when {
+  color: var(--text-3);
+}
+.fork-links .eng-mark {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}

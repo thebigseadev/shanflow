@@ -149,7 +149,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   notifyOnTurnEnd: false,
   workedSections: 'collapsed',
   statusMark: 'animated',
-  sessionEngineIcons: 'hover',
+  sessionEngineIcons: 'always',
   revealOpenedSession: true,
   showOutsideWorktrees: false,
   sessionSort: 'time',

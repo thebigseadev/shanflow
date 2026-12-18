@@ -1,8 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { BridgeFn, ProjectApi, ProjectConfigApi, ProjectLinkApi } from '@shared/protocol'
+import type { BridgeFn, HistorySyncApi, ProjectApi, ProjectConfigApi, ProjectLinkApi } from '@shared/protocol'
 import { command } from './command'
 
-export const projectCommands: { [K in keyof (ProjectApi & ProjectLinkApi & ProjectConfigApi)]: BridgeFn<K> } = {
+export const projectCommands: {
+  [K in keyof (ProjectApi & ProjectLinkApi & ProjectConfigApi & HistorySyncApi)]: BridgeFn<K>
+} = {
   listProjects: command('listProjects'),
   addProject: command('addProject'),
   ensurePlayground: command('ensurePlayground'),
@@ -11,6 +13,12 @@ export const projectCommands: { [K in keyof (ProjectApi & ProjectLinkApi & Proje
   removeProject: command('removeProject'),
   listProjectLinks: command('listProjectLinks'),
   setProjectLinks: command('setProjectLinks'),
+
+  checkHistorySync: command('checkHistorySync'),
+  scanHistory: command('scanHistory'),
+  applyHistorySync: command('applyHistorySync'),
+  getHistorySyncMode: command('getHistorySyncMode'),
+  setHistorySyncMode: command('setHistorySyncMode'),
 
   getClaudeMd: command('getClaudeMd'),
   saveClaudeMd: command('saveClaudeMd'),

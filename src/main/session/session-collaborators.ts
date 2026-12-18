@@ -242,7 +242,7 @@ function buildFeatureCoordinators(
     },
     () => engine.warmSessionIds(),
     (dir) => projectsInTranscriptDir(transcriptRoots(ports), dir),
-    (dir) => projectAdmin.unknownFolder(dir)
+    (dir) => projectAdmin.unknownTranscriptDir(dir)
   )
   const mcp = buildMcpCoordinator(ports, engine, mcpOverrides, mcpApprovals)
   const timeline = new TimelineCoordinator(ports, onTimelinePush, (sessionId, pointId, checkpointUuid, gloss) =>

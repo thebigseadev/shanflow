@@ -14,6 +14,7 @@ import type { NearLimitApi } from './cost'
 import type { EngineApi } from './engines'
 import type { QuitProcess, UpdateApi } from './app-release'
 import type { FileViewerApi } from './file-viewer'
+import type { HistorySyncApi } from './history-sync'
 import type { McpApi } from './mcp-wire'
 import type { ElicitationApi } from './mcp-elicitation'
 import type { MessagingApi } from './messaging'
@@ -62,6 +63,7 @@ export interface Api
     UpdateApi,
     UsageAnalyticsApi,
     ProjectApi,
+    HistorySyncApi,
     ProjectLinkApi,
     SessionApi,
     ImageApi,

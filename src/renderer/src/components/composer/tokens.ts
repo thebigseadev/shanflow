@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { ConversationTag } from '@shared/conversation-ref'
 import type { ComposerBlock, TerminalTag } from '../../store/types'
 import { PICTURE_SVG } from '../icons/picture'
 import { encodeWire, type WirePiece } from '../lib/user-wire'
@@ -158,6 +159,28 @@ export function buildTermRef(tag: TerminalTag): HTMLElement {
   span.appendChild(removeButton())
   return span
 }
+
+export function buildConvRef(tag: ConversationTag): HTMLElement {
+  const span = document.createElement('span')
+  span.className = 'cref'
+  span.contentEditable = 'false'
+  span.dataset.sessionId = tag.sessionId
+  span.dataset.title = tag.title
+  nameToken(span, getT()('composer.token.conversation', { name: tag.title }))
+  const g = document.createElement('span')
+  g.className = 'g'
+  g.textContent = '@'
+  const nm = document.createElement('span')
+  nm.className = 'nm'
+  nm.textContent = tag.title
+  span.append(g, nm, removeButton())
+  return span
+}
+
+export const convTagOf = (el: HTMLElement): ConversationTag => ({
+  sessionId: el.dataset.sessionId ?? '',
+  title: el.dataset.title ?? ''
+})
 
 export const termTagOf = (el: HTMLElement): TerminalTag => ({
   terminalId: el.dataset.terminalId ?? '',

@@ -45,6 +45,8 @@ export interface TranscriptFrame {
   aiTitle?: unknown
   customTitle?: unknown
   forkedFrom?: { messageUuid?: unknown }
+  sessionId?: unknown
+  sessions?: unknown
   isApiErrorMessage?: unknown
   error?: unknown
   message?: FrameMessage

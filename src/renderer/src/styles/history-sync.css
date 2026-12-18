@@ -1,0 +1,56 @@
+/* Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0. */
+.hs-body {
+  padding-bottom: var(--sp-3);
+}
+.hs-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.hs-tools .hs-filter {
+  flex: 1;
+  min-width: 0;
+}
+.hs-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: min(320px, calc(42vh / var(--doc-zoom, 1)));
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-2);
+}
+.hs-list li {
+  padding: var(--sp-2) var(--sp-3);
+}
+.hs-list li + li {
+  border-top: 1px solid var(--border);
+}
+.hs-list .chk {
+  align-items: flex-start;
+}
+.hs-list .chk > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.hs-name {
+  color: var(--text);
+  font-weight: var(--fw-medium);
+}
+.hs-path {
+  font-family: var(--font-mono);
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hs-meta,
+.hs-note {
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+}
+.hs-list li.gone .hs-name {
+  color: var(--text-3);
+}

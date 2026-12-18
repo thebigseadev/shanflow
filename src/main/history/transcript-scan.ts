@@ -9,6 +9,7 @@ export interface TranscriptInfo {
   aiTitle?: string | undefined
   customTitle?: string | undefined
   firstPrompt?: string | undefined
+  rewoundFrom: string[]
   isSubAgent: boolean
   hasContent: boolean
 }
@@ -19,6 +20,7 @@ export interface ScanTotals {
   aiTitle?: string
   customTitle?: string
   firstPrompt?: string
+  rewoundFrom?: string[]
 }
 
 export interface ScanEntry {
@@ -32,18 +34,35 @@ export interface ScanEntry {
 
 export type ReadRange = (fd: number, start: number, length: number) => Buffer
 
-export const SCAN_FORMAT = 3
+export const SCAN_FORMAT = 4
 
 const MAX_ENTRIES = 4096
 const EDGE_BYTES = 256
 const NEWLINE = 0x0a
+const MAX_LINEAGE = 64
+const LINEAGE_MARK = '"derived-from"'
 
 const readRangeSync: ReadRange = (fd, start, length) => {
   const buf = Buffer.allocUnsafe(length)
   return buf.subarray(0, readSync(fd, buf, 0, length, start))
 }
 
+function lineage(obj: TranscriptFrame): string[] {
+  if (!Array.isArray(obj.sessions)) return []
+  const own = typeof obj.sessionId === 'string' ? obj.sessionId : undefined
+  return obj.sessions.flatMap((s: unknown) => {
+    if (typeof s !== 'object' || s === null) return []
+    const { id, via } = s as { id?: unknown; via?: unknown }
+    return via === 'fork' && typeof id === 'string' && id !== own ? [id] : []
+  })
+}
+
 function foldFrame(t: ScanTotals, obj: TranscriptFrame): void {
+  if (obj.type === 'derived-from') {
+    const ids = new Set([...(t.rewoundFrom ?? []), ...lineage(obj)])
+    if (ids.size) t.rewoundFrom = [...ids].slice(0, MAX_LINEAGE)
+    return
+  }
   if (obj.type === 'ai-title' && typeof obj.aiTitle === 'string') {
     t.aiTitle = obj.aiTitle.trim()
     return
@@ -71,7 +90,7 @@ function foldFrames(from: ScanTotals, bytes: Buffer): ScanTotals {
     const end = nl < 0 ? bytes.length : nl
     const line = bytes.subarray(start, end)
     start = end + 1
-    if (settled(t) && !line.includes('-title"')) continue
+    if (settled(t) && !line.includes('-title"') && !line.includes(LINEAGE_MARK)) continue
     for (const obj of transcriptFrames(line.toString('utf8'))) foldFrame(t, obj)
   }
   return t
@@ -82,6 +101,7 @@ function toInfo(t: ScanTotals): TranscriptInfo {
     aiTitle: t.aiTitle,
     customTitle: t.customTitle,
     firstPrompt: t.firstPrompt,
+    rewoundFrom: t.rewoundFrom ?? [],
     hasContent: t.convo > 0,
     isSubAgent: t.convo > 0 && t.sidechain === t.convo
   }
@@ -107,7 +127,7 @@ export class TranscriptScanner {
       this.remember(file, entry)
       return toInfo(entry.pending ?? entry.totals)
     } catch {
-      return { isSubAgent: false, hasContent: false }
+      return { rewoundFrom: [], isSubAgent: false, hasContent: false }
     } finally {
       if (fd !== undefined) closeSync(fd)
     }

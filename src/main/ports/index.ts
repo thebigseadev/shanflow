@@ -122,6 +122,7 @@ import type { TurnNotices } from './turn-notices'
 import type { EngineCarry } from './engine-carry'
 import type { UsageCounter } from './usage-counter'
 import type { CrossAgentRunner } from './cross-agent'
+import type { HistorySyncStatePort } from './history-sync-state'
 
 export interface Ports {
   sessionStore: SessionStore
@@ -175,5 +176,6 @@ export interface Ports {
   carry?: EngineCarry
   usage?: UsageCounter
   crossAgents?: Partial<Record<AgentEngine, CrossAgentRunner>>
+  historySync?: HistorySyncStatePort
 }
 export * from './tool-window-host'

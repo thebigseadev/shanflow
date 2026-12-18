@@ -31,7 +31,7 @@ export function settingsState(settings: AppSettings): Partial<State> {
     notifyOnTurnEnd: settings.notifyOnTurnEnd,
     workedSections: settings.workedSections,
     statusMark: settings.statusMark ?? 'animated',
-    sessionEngineIcons: settings.sessionEngineIcons ?? 'hover',
+    sessionEngineIcons: settings.sessionEngineIcons ?? 'always',
     revealOpenedSession: settings.revealOpenedSession ?? true,
     showOutsideWorktrees: settings.showOutsideWorktrees ?? false,
     helperModel: settings.helperModel,

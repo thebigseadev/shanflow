@@ -3,6 +3,7 @@ import { basename } from 'path'
 import { parseAttachedFilesMarker, unnamedFiles } from '@shared/attachments'
 import { stripPageNotes } from '@shared/page-notes'
 import { splitTerminalOutput } from '@shared/terminal-output'
+import { stripConversationRefs } from '@shared/conversation-ref'
 import type { MessageProvenance, TerminalOutputPart, UserNest, WakeTask } from '@shared/protocol'
 import { extractText } from '../tool-format'
 import { imageDataUrl } from './image-blocks'
@@ -158,7 +159,7 @@ function classifyString(content: string, frame: TranscriptFrame): ClassifiedUser
   if (LOCAL_COMMAND_RE.test(text)) return classified('local-command')
   if (!text || frame.isMeta || isMachineTag(text)) return classified('silent')
   const { own, ...carried } = ownText(text)
-  return classified('prompt', { ...splitTerminalOutput(stripPageNotes(typedForm(own))), ...carried })
+  return classified('prompt', { ...splitTerminalOutput(stripConversationRefs(stripPageNotes(typedForm(own)))), ...carried })
 }
 
 function ownText(entry: string): { own: string; carried?: ClassifiedUserFrame } {
@@ -196,7 +197,7 @@ function classifyBlocks(content: FrameContentBlock[], frame: TranscriptFrame): C
   const { own, ...carried } = ownText(entry)
   const { paths, strippedText } = parseAttachedFilesMarker(own)
   return classified('prompt', {
-    ...splitTerminalOutput(stripPageNotes(typedForm(paths.length ? strippedText : own))),
+    ...splitTerminalOutput(stripConversationRefs(stripPageNotes(typedForm(paths.length ? strippedText : own)))),
     attachedFiles: unnamedFiles(strippedText, paths.map((p) => basename(p))),
     namedPaths: paths.filter((p) => strippedText.includes(`[${basename(p)}]`)),
     images,

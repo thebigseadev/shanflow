@@ -1,4 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { conversationExcerpt, withConversationRefs, type ConversationRefPart, type ConversationTag } from '@shared/conversation-ref'
+import { ENGINE_NAME, sessionEngine } from '@shared/engines'
 import type {
   PageNotesPart,
   PromptFile,
@@ -36,6 +38,8 @@ export interface SendPayload {
   pageNotes?: PageNotesPart | undefined
   terminals?: TerminalTag[] | undefined
   terminalOutput?: TerminalOutputPart[] | undefined
+  conversations?: ConversationTag[] | undefined
+  conversationRefs?: ConversationRefPart[] | undefined
 }
 
 type Shown = 'row' | 'steer' | 'bubble'
@@ -68,11 +72,31 @@ async function takeTerminalOutput(payload: SendPayload): Promise<SendPayload> {
   return { ...payload, terminalOutput }
 }
 
+async function takeConversations(get: StoreGet, payload: SendPayload): Promise<SendPayload> {
+  const tags = payload.conversations ?? []
+  if (!tags.length) return payload
+  const parts = await Promise.all(
+    tags.map(async ({ sessionId, title }): Promise<ConversationRefPart | null> => {
+      const s = get().sessions.find((x) => x.id === sessionId)
+      const engine = ENGINE_NAME[s ? sessionEngine(s) : 'claude']
+      const page = await api.getHistory(sessionId, { all: true }).catch((err: unknown) => {
+        log.error('conversationRef.history', { sid: sessionId, err: err instanceof Error ? err.message : String(err) })
+        return null
+      })
+      const excerpt = page && conversationExcerpt(page.items, engine)
+      return excerpt ? { title, engine, ...excerpt } : null
+    })
+  )
+  const conversationRefs = parts.filter((p): p is ConversationRefPart => !!p)
+  log('conversationRef', { attached: conversationRefs.length, asked: tags.length, chars: conversationRefs.reduce((n, p) => n + p.text.length, 0) })
+  return conversationRefs.length ? { ...payload, conversationRefs } : payload
+}
+
 const hasExtras = (get: StoreGet, id: string, typed: SendPayload): boolean =>
-  hasMarks(get, id) || !!typed.terminals?.length
+  hasMarks(get, id) || !!typed.terminals?.length || !!typed.conversations?.length
 
 async function withExtras(get: StoreGet, id: string, typed: SendPayload): Promise<SendPayload> {
-  return takeTerminalOutput(hasMarks(get, id) ? await withPageNotes(get, id, typed) : typed)
+  return takeConversations(get, await takeTerminalOutput(hasMarks(get, id) ? await withPageNotes(get, id, typed) : typed))
 }
 
 async function withPageNotes(get: StoreGet, id: string, payload: SendPayload): Promise<SendPayload> {
@@ -194,7 +218,7 @@ async function fire(set: StoreSet, get: StoreGet, sent: Sent): Promise<void> {
   log('api.sendPrompt', { sid: id, shown: sent.shown, terminals: p.terminalOutput?.length ?? 0 })
   let receipt: SendReceipt
   try {
-    receipt = await api.sendPrompt(id, withTerminalOutput(p.text, p.terminalOutput ?? []), {
+    receipt = await api.sendPrompt(id, withConversationRefs(withTerminalOutput(p.text, p.terminalOutput ?? []), p.conversationRefs ?? []), {
       attachments: { images: p.images, files: p.files, ...(p.pageNotes ? { pageNotes: p.pageNotes } : {}) },
       ...(p.mention ? { mention: p.mention } : {}),
       clientMsgId: itemId,

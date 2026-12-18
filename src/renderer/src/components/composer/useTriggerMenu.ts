@@ -1,4 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { matchConversations, matchProjects, projectFolderRef } from '@shared/conversation-ref'
+import { sessionEngine } from '@shared/engines'
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { activeCaps } from '../../store/context-window'
 import { useStore } from '../../store'
@@ -95,6 +97,32 @@ export function useTriggerMenu(
       }))
   }
 
+  function conversationItems(query: string): AtItem[] {
+    const { projects } = useStore.getState()
+    const self = newProjectId ? undefined : (activeId ?? undefined)
+    const me = allSessions.find((s) => s.id === self)
+    return matchConversations(allSessions, self, query).map((s) => ({
+      type: 'conversation',
+      id: s.id,
+      title: s.title,
+      engine: sessionEngine(s),
+      project: s.projectId === me?.projectId ? undefined : projects.find((p) => p.id === s.projectId)?.name,
+      at: s.lastActiveAt
+    }))
+  }
+
+  function projectItems(query: string): AtItem[] {
+    const { projects } = useStore.getState()
+    const lastActive = new Map<string, number>()
+    for (const s of allSessions) lastActive.set(s.projectId, Math.max(lastActive.get(s.projectId) ?? 0, s.lastActiveAt))
+    return matchProjects(projects, newProjectId ?? activeProject, query, (id) => lastActive.get(id) ?? 0).map((p) => ({
+      type: 'project',
+      id: p.id,
+      name: p.name,
+      path: p.path
+    }))
+  }
+
   function firstSelectable(items: { disabled?: boolean }[]): number {
     const i = items.findIndex((it) => !it.disabled)
     return i < 0 ? 0 : i
@@ -114,7 +142,7 @@ export function useTriggerMenu(
 
   const fast = useStore(fastOffered)
   useEffect(() => {
-    if (menu?.kind === 'slash' && !newProjectId) updateMenu(rich.current?.textBeforeCaret() ?? '')
+    if ((menu?.kind === 'slash' || openTrigger.current === 'slash') && !newProjectId) updateMenu(rich.current?.textBeforeCaret() ?? '')
   }, [liveCommands, fast])
 
   function refreshPalette() {
@@ -134,7 +162,7 @@ export function useTriggerMenu(
       .finally(() => setRefreshing(false))
   }
 
-  function slashMenu(trigger: Extract<Trigger, { kind: 'slash' }>): Menu {
+  function slashMenu(trigger: Extract<Trigger, { kind: 'slash' }>): Menu | null {
     if (openTrigger.current !== 'slash') {
       openTrigger.current = 'slash'
       if (newProjectId) refreshPalette()
@@ -157,6 +185,10 @@ export function useTriggerMenu(
     const agents = atAgentItems(agentsRef.current, paletteRef.current, !!newProjectId, q).map(
       (a): SlashRow => ({ kind: 'agent', ...a })
     )
+    if (trigger.inline) {
+      const items = [...skills, ...agents]
+      return items.length ? { kind: 'slash', query: trigger.query, items, inline: true } : null
+    }
     return { kind: 'slash', query: trigger.query, items: [...commands, ...skills, ...agents] }
   }
 
@@ -207,11 +239,16 @@ export function useTriggerMenu(
     if (trigger?.kind === 'at' && (activeId || newProjectId)) {
       openTrigger.current = 'at'
       const q = trigger.query
-      setMenu((m) => (m && m.kind === 'at' ? { ...m, query: q } : { kind: 'at', query: q, items: [], capped: false }))
+      const convs = [...conversationItems(q), ...projectItems(q)]
+      setMenu((m) =>
+        m && m.kind === 'at'
+          ? { ...m, query: q, items: [...convs, ...m.items.filter((it) => it.type !== 'conversation' && it.type !== 'project')] }
+          : { kind: 'at', query: q, items: convs, capped: false }
+      )
       const seq = ++fileSeq.current
       atTimer.current = setTimeout(() => {
         void loadAtItems(q, newProjectId, activeId!).then(({ items, capped }) => {
-          if (seq === fileSeq.current) setMenu((m) => (m && m.kind === 'at' ? { ...m, items, capped } : m))
+          if (seq === fileSeq.current) setMenu((m) => (m && m.kind === 'at' ? { ...m, items: [...convs, ...items], capped } : m))
         })
       }, AT_DEBOUNCE_MS)
       return
@@ -237,7 +274,7 @@ export function useTriggerMenu(
     if (menu.kind === 'slash') {
       const it = menu.items[index]
       if (!it) return
-      if (runPicked(it, engine, () => (r.replaceBeforeCaret(deleteCount, ''), closeAfterPick(false)), complete)) return
+      if (!menu.inline && runPicked(it, engine, () => (r.replaceBeforeCaret(deleteCount, ''), closeAfterPick(false)), complete)) return
       if (it.kind === 'agent') {
         log('commit', { kind: 'slash', pick: 'agent', name: it.name })
         r.insertAgentChip(deleteCount, it.name)
@@ -255,6 +292,13 @@ export function useTriggerMenu(
       if (it.type === 'file' || it.type === 'folder') {
         log('commit', { kind: 'at', pick: it.type })
         r.insertFileRef(deleteCount, it.path, it.type, it.root)
+      } else if (it.type === 'project') {
+        log('commit', { kind: 'at', pick: 'project' })
+        const ref = projectFolderRef(it.path)
+        r.insertFileRef(deleteCount, ref.path, 'folder', ref.root)
+      } else if (it.type === 'conversation') {
+        log('commit', { kind: 'at', pick: 'conversation', id: it.id })
+        r.insertConvRef(deleteCount, { sessionId: it.id, title: it.title })
       }
       closeAfterPick()
       return

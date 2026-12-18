@@ -29,6 +29,7 @@ import { PlanUsageCacheStore } from './plan-usage-cache'
 import { EngineLimitHistoryStore } from './engine-limit-history-store'
 import { NearLimitLedgerStore } from './near-limit-ledger'
 import { GuidedCodexThreadsStore } from './guided-codex-threads'
+import { HistorySyncStore, type PersistedHistorySync } from './history-sync-store'
 import type { NearLimitWarned } from '../ports/near-limit-ledger'
 import { atomicWriteSync, loadJsonFileSync } from '../platform/atomic-write'
 
@@ -52,6 +53,7 @@ export interface StoreShape {
   engineLimitHistory?: Partial<Record<ExternalEngine, PlanUsageSample[]>>
   nearLimitWarned?: NearLimitWarned[]
   guidedCodexThreads?: string[]
+  historySync?: PersistedHistorySync
 }
 
 export interface Persistence {
@@ -138,6 +140,7 @@ export interface Stores {
   engineLimitHistory: EngineLimitHistoryStore
   nearLimitLedger: NearLimitLedgerStore
   guidedCodexThreads: GuidedCodexThreadsStore
+  historySync: HistorySyncStore
 }
 
 export function createStores(): Stores {
@@ -157,6 +160,7 @@ export function createStores(): Stores {
     planUsageCache: new PlanUsageCacheStore(persist),
     engineLimitHistory: new EngineLimitHistoryStore(persist),
     nearLimitLedger: new NearLimitLedgerStore(persist),
-    guidedCodexThreads: new GuidedCodexThreadsStore(persist)
+    guidedCodexThreads: new GuidedCodexThreadsStore(persist),
+    historySync: new HistorySyncStore(persist)
   }
 }

@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { ConversationTag } from '@shared/conversation-ref'
 import type {
   AgentEngine,
   IsolationSetup,
@@ -39,6 +40,7 @@ interface StartSessionArgs {
         held?: HeldFile[] | undefined
         doc?: ComposerDoc | undefined
         engine?: AgentEngine | undefined
+        conversations?: ConversationTag[] | undefined
       }
     | undefined
 }
@@ -100,7 +102,7 @@ async function create(get: StoreGet, args: StartSessionArgs): Promise<Created | 
 
 async function startOnce(set: StoreSet, get: StoreGet, args: StartSessionArgs): Promise<void> {
   const { prompt, opts } = args
-  const { images, files, held, doc } = opts ?? {}
+  const { images, files, held, doc, conversations } = opts ?? {}
   const created = await create(get, args)
   if (!created) return giveBack(set, get, args)
   const { session, projectId, mcpOff } = created
@@ -131,7 +133,8 @@ async function startOnce(set: StoreSet, get: StoreGet, args: StartSessionArgs): 
     text: prompt,
     images,
     files: all.length ? all : undefined,
-    doc: doc && withStaged(doc, staged)
+    doc: doc && withStaged(doc, staged),
+    conversations
   })
   api.gitBranch(session.id).then((b) =>
     set((s) => ({ branches: { ...s.branches, [session.id]: b } }))

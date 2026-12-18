@@ -20,6 +20,8 @@ type RawSettings = Partial<AppSettings> & {
   expandThinking?: boolean
   viewerFontScale?: number
   promptSuggest?: boolean
+  /** Set once the user picks an engine-icon mode; older builds saved their 'hover' default unasked. */
+  sessionEngineIconsChosen?: boolean
 }
 
 function migrateLegacyKeys(raw: RawSettings, merged: AppSettings): void {
@@ -56,7 +58,6 @@ function validateEnums(merged: AppSettings): void {
     merged.reviewDiffScope = 'changes'
   }
   if (merged.workedSections !== 'expanded') merged.workedSections = 'collapsed'
-  if (merged.sessionEngineIcons !== 'always') merged.sessionEngineIcons = 'hover'
   if (merged.reviewMdView !== 'code' && merged.reviewMdView !== 'preview') {
     merged.reviewMdView = 'preview'
   }
@@ -128,10 +129,11 @@ export class SettingsStore {
   }
 
   public getSettings(): AppSettings {
-    const { viewerFontScale: _retired, promptSuggest: _gone, ...raw } = this.data.settings as RawSettings
+    const { viewerFontScale: _retired, promptSuggest: _gone, sessionEngineIconsChosen: chosen, ...raw } = this.data.settings as RawSettings
     const merged = { ...DEFAULT_SETTINGS, ...raw }
     migrateLegacyKeys(raw, merged)
     validateEnums(merged)
+    if (!chosen || merged.sessionEngineIcons !== 'hover') merged.sessionEngineIcons = 'always'
     validateEngineKeys(merged)
     validateScales(merged)
     validateFontSizes(merged)
@@ -140,7 +142,8 @@ export class SettingsStore {
   }
 
   public saveSettings(partial: Partial<AppSettings>): AppSettings {
-    this.data.settings = { ...this.getSettings(), ...withoutWorkflowTiers(partial) }
+    const chosen = partial.sessionEngineIcons !== undefined || (this.data.settings as RawSettings).sessionEngineIconsChosen === true
+    this.data.settings = { ...this.getSettings(), ...withoutWorkflowTiers(partial), ...(chosen ? { sessionEngineIconsChosen: true } : {}) }
     this.persist.flush()
     return this.getSettings()
   }

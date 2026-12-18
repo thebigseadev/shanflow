@@ -43,6 +43,7 @@ import type { CodeReviewWalkSlice } from './slices/code-review-walk'
 import type { EngineAuthSlice } from './slices/engine-auth'
 import type { EngineLimitsSlice } from './slices/engine-limits'
 import type { UpdateSlice } from './slices/updates'
+import type { HistorySyncSlice } from './slices/history-sync'
 import type { UsageAnalyticsSlice } from './slices/usage-analytics'
 import type { McpRosterSlice } from './slices/mcp-roster'
 import type { PluginsSlice } from './slices/plugins'
@@ -130,6 +131,7 @@ export interface State
     EngineAuthSlice,
     EngineLimitsSlice,
     UpdateSlice,
+    HistorySyncSlice,
     UsageAnalyticsSlice,
     McpRosterSlice,
     PluginsSlice,

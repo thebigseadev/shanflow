@@ -14,6 +14,8 @@ import { renderHandoff } from './handoff-frame'
 export interface HandoffDeps extends CopyDeps {
   cache: HistoryCache
   history(agentSessionId: string): Promise<HistoryItem[]>
+  /** Copies a conversation imported from Antigravity into ShanFlow's own record, so it can be cut. */
+  adopt?: ((cid: string) => void) | undefined
 }
 
 interface Retired {
@@ -37,6 +39,7 @@ export class AcpHandoffs {
 
   public async forkBefore(agentSessionId: string, anchor: string | undefined): Promise<ForkFate> {
     const cid = agyConversationId(agentSessionId)
+    this.deps.adopt?.(cid)
     const k = anchor === undefined ? undefined : ordinalOf(this.deps.ledgers.of(cid).entries(), anchor)
     const next = await this.seed(cid, k === undefined ? undefined : anchor, k)
     return next ? { kind: 'forked', agentSessionId: agyAgentSessionId(next) } : { kind: 'fresh' }
@@ -44,6 +47,7 @@ export class AcpHandoffs {
 
   public async rewindBefore(agentSessionId: string, anchor: string): Promise<RewindFate> {
     const cid = agyConversationId(agentSessionId)
+    this.deps.adopt?.(cid)
     const k = ordinalOf(this.deps.ledgers.of(cid).entries(), anchor)
     if (k === undefined) throw new Error('That message isn’t in this thread any more.')
     const next = k === 0 ? undefined : await this.seed(cid, anchor, k)

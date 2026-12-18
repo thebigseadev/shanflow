@@ -23,11 +23,15 @@ const MAX_FILES = 4000
 
 const isDsStore = (p: string): boolean => p === '.DS_Store' || p.endsWith('/.DS_Store')
 
-function walk(root: string): string[] {
+const MAX_DIRS = 4000
+
+/** Breadth-first so shallow files and every folder seen on the way survive the caps. */
+function walk(root: string): { files: string[]; dirs: string[] } {
   const files: string[] = []
-  const stack = [root]
-  while (stack.length && files.length < MAX_FILES) {
-    const dir = stack.pop()!
+  const dirs: string[] = []
+  const queue = [root]
+  for (let head = 0; head < queue.length && files.length < MAX_FILES; head++) {
+    const dir = queue[head]!
     let entries: import('fs').Dirent[]
     try {
       entries = readdirSync(dir, { withFileTypes: true })
@@ -37,15 +41,17 @@ function walk(root: string): string[] {
     for (const e of entries) {
       if (e.name.startsWith('.') && e.name !== '.claude') continue
       const full = join(dir, e.name)
+      const rel = relative(root, full).replace(/\\/g, '/')
       if (e.isDirectory()) {
-        if (!SKIP_DIRS.has(e.name)) stack.push(full)
-      } else if (e.isFile()) {
-        files.push(relative(root, full))
-        if (files.length >= MAX_FILES) break
+        if (SKIP_DIRS.has(e.name) || dirs.length >= MAX_DIRS) continue
+        queue.push(full)
+        dirs.push(`${rel}/`)
+      } else if (e.isFile() && files.length < MAX_FILES) {
+        files.push(rel)
       }
     }
   }
-  return files
+  return { files, dirs }
 }
 
 const LS_FILES_TTL_MS = 4_000
@@ -107,7 +113,8 @@ function candidatesFor(projectPath: string): Promise<FileRef[]> {
 async function buildCandidates(projectPath: string): Promise<FileRef[]> {
   const listed = await lsFiles(projectPath)
   const inGit = listed !== null
-  let files = listed ?? walk(projectPath)
+  const walked = inGit ? null : walk(projectPath)
+  let files = listed ?? walked?.files ?? []
   let ignoredFiles: string[] = []
   if (inGit) {
     try {
@@ -128,6 +135,10 @@ async function buildCandidates(projectPath: string): Promise<FileRef[]> {
   const notIgnoredDir = new Set<string>()
   for (const f of files) addAncestorDirs(f, false, anyDir, notIgnoredDir)
   for (const f of ignoredFiles) addAncestorDirs(f, true, anyDir, notIgnoredDir)
+  for (const d of walked?.dirs ?? []) {
+    anyDir.add(d)
+    notIgnoredDir.add(d)
+  }
 
   return [
     ...files.map((path) => ({ path })),

@@ -12,9 +12,26 @@ export function agyDataDir(home: string, env: NodeJS.ProcessEnv, devOverrides: b
   return override || join(home, '.gemini', 'antigravity-cli')
 }
 
+/**
+ * Every folder that holds Antigravity conversations: the CLI's (which ShanFlow drives, so it wins on
+ * a duplicate id) and the desktop app's. A dev override replaces both.
+ */
+export function agyHistoryDirs(home: string, env: NodeJS.ProcessEnv, devOverrides: boolean): string[] {
+  const override = devOverrides ? env.CCUI_AGY_DATA : undefined
+  return override ? [override] : [join(home, '.gemini', 'antigravity-cli'), join(home, '.gemini', 'antigravity')]
+}
+
 export const summariesFile = (dataDir: string): string => join(dataDir, 'conversation_summaries.db')
 export const conversationsDir = (dataDir: string): string => join(dataDir, 'conversations')
 export const conversationFile = (dataDir: string, agyId: string): string => join(conversationsDir(dataDir), `${agyId}.db`)
+
+export function findConversationFile(dataDirs: readonly string[], agyId: string): string | undefined {
+  for (const dir of dataDirs) {
+    const file = conversationFile(dir, agyId)
+    if (existsSync(file)) return file
+  }
+  return undefined
+}
 
 function source(file: string): string | URL {
   if (existsSync(`${file}-wal`)) return file

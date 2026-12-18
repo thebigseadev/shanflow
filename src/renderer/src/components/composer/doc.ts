@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ComposerBlock, DocSeg } from '../../store/types'
-import { buildAgentChip, buildFileRef, buildHashChip, buildRef, buildTermRef, termTagOf } from './tokens'
+import { buildAgentChip, buildConvRef, buildFileRef, buildHashChip, buildRef, buildTermRef, convTagOf, termTagOf } from './tokens'
 
 function segOf(el: HTMLElement): DocSeg {
   const d = el.dataset
@@ -11,6 +11,7 @@ function segOf(el: HTMLElement): DocSeg {
   if (el.classList.contains('fref')) return { k: 'fref', path: d.path ?? '', kind: d.kind === 'folder' ? 'folder' : 'file', root: d.root }
   if (el.classList.contains('iref')) return { k: 'ref', id: d.refId ?? '' }
   if (el.classList.contains('tref')) return { k: 'term', ...termTagOf(el) }
+  if (el.classList.contains('cref')) return { k: 'conv', ...convTagOf(el) }
   return { k: 'text', text: el.textContent ?? '' }
 }
 
@@ -48,6 +49,8 @@ function nodeOf(seg: DocSeg, byId: Map<string, ComposerBlock>): Node | null {
     }
     case 'term':
       return buildTermRef(seg)
+    case 'conv':
+      return buildConvRef(seg)
   }
 }
 

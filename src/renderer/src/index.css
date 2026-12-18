@@ -56,6 +56,7 @@
 @import './styles/overlays.css';
 @import './styles/near-limit.css';
 @import './styles/sign-in.css';
+@import './styles/history-sync.css';
 @import './styles/terminals.css';
 @import './styles/terminal-bottom.css';
 @import './styles/bgtasks.css';

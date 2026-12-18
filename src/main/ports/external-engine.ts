@@ -7,6 +7,7 @@ import type { CarryText } from '../transcript'
 import type { PtyCommand, SignInTerminal } from './pty'
 import type { EngineLimitFeed } from './engine-limit-feed'
 import type { SessionRemotePort } from './session-remote'
+import type { NativeHome } from '../session/native-home'
 
 export interface ExternalEnginePort {
   readonly engine: ExternalEngine
@@ -21,6 +22,8 @@ export interface ExternalEnginePort {
   driveSignInTerminal?(run: AgyTerminalRun, term: SignInTerminal): void
   readonly limitFeed?: EngineLimitFeed | undefined
   readonly sessionRemote?: SessionRemotePort | undefined
+  /** The engine's own transcript file and resume command for a session, when it has them. */
+  nativeHome?(agentSessionId: string): NativeHome
   dropSession(sessionId: string): void
   dispose(): Promise<void> | undefined
 }

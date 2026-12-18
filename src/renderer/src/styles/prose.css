@@ -98,7 +98,8 @@
 }
 
 .iref,
-.tref {
+.tref,
+.cref {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -116,12 +117,14 @@
   cursor: pointer;
 }
 .iref:hover,
-.tref:hover {
+.tref:hover,
+.cref:hover {
   background: var(--card);
   border-color: var(--border-strong);
 }
 .iref .g,
-.tref .g {
+.tref .g,
+.cref .g {
   flex: none;
   color: var(--text-3);
   font-family: var(--font-ui);
@@ -145,7 +148,8 @@
   text-overflow: ellipsis;
 }
 .iref .nm,
-.tref .nm {
+.tref .nm,
+.cref .nm {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -153,7 +157,8 @@
   color: var(--text);
 }
 .iref :is(.prev, .nm),
-.tref .nm {
+.tref .nm,
+.cref .nm {
   padding-bottom: 3px;
   margin-bottom: -3px;
 }

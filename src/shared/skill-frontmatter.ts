@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 export function frontmatterField(text: string, key: 'name' | 'description'): string | undefined {
-  const v = new RegExp(`${key}:\\s*(.+)`).exec(/^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? '')?.[1]
+  const v = new RegExp(`${key}:\\s*(.+)`).exec(/^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? '')?.[1]
   return v?.trim().replace(/^["']|["']$/g, '')
 }
 

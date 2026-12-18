@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { realpath } from 'node:fs/promises'
+import { access, realpath } from 'node:fs/promises'
 import { codexAgentSessionId, codexModelId } from '@shared/codex'
 import type { ExternalSession } from '../ports'
+import type { ExternalAgentConfigImportHistoriesReadResponse as ImportHistories } from './server/protocol/v2/ExternalAgentConfigImportHistoriesReadResponse'
 import type { Thread } from './server/protocol/v2/Thread'
 import type { ThreadListResponse } from './server/protocol/v2/ThreadListResponse'
 import type { RpcConnection } from './server/rpc'
@@ -10,9 +11,27 @@ export type CatalogReach = (mayStart: boolean) => RpcConnection | undefined | Pr
 
 const PAGE = 100
 const TITLE_CHARS = 60
+const MAX_IMPORTS = 2000
+const IMPORTED_TURN = 'external-import-turn-'
+const VERBATIM_PATH = /^\\\\\?\\/
+
+export interface ClaudeImport {
+  source: string
+}
+
+export type SourceExists = (path: string) => Promise<boolean>
+
+const onDisk: SourceExists = (path) =>
+  access(path).then(
+    () => true,
+    () => false
+  )
 
 export class CodexThreadCatalog {
-  public constructor(private readonly reach: CatalogReach) {}
+  public constructor(
+    private readonly reach: CatalogReach,
+    private readonly exists: SourceExists = onDisk
+  ) {}
 
   public async list(projectPath: string, opts: { mayStart: boolean }): Promise<ExternalSession[] | null> {
     const rpc = await this.reach(opts.mayStart)
@@ -25,8 +44,40 @@ export class CodexThreadCatalog {
       threads.push(...page.data)
       cursor = page.data.length ? page.nextCursor : null
     } while (cursor !== null)
-    return threads.filter(isTopLevel).map(toExternal)
+    const top = threads.filter(isTopLevel)
+    const imports = top.length ? await claudeImports(rpc) : new Map<string, ClaudeImport>()
+    return Promise.all(top.map(async (t) => ({ ...toExternal(t), ...((await this.isCopy(rpc, t, imports.get(t.id))) && { copyOfClaude: true }) })))
   }
+
+  private async isCopy(rpc: RpcConnection, t: Thread, from: ClaudeImport | undefined): Promise<boolean> {
+    if (!from || !(await this.exists(from.source.replace(VERBATIM_PATH, '')))) return false
+    return onlyImportedTurns(rpc, t.id)
+  }
+}
+
+export async function claudeImports(rpc: RpcConnection): Promise<Map<string, ClaudeImport>> {
+  const read = await rpc.request('externalAgentConfig/import/readHistories', undefined).catch(() => undefined)
+  return claudeImportsOf(read)
+}
+
+export function claudeImportsOf(read: ImportHistories | undefined): Map<string, ClaudeImport> {
+  const out = new Map<string, ClaudeImport>()
+  for (const history of read?.data ?? []) {
+    for (const s of history.successes) {
+      if (out.size >= MAX_IMPORTS) return out
+      if (s.itemType !== 'SESSIONS' || !s.target || !s.source) continue
+      out.set(s.target, { source: s.source })
+    }
+  }
+  return out
+}
+
+async function onlyImportedTurns(rpc: RpcConnection, threadId: string): Promise<boolean> {
+  const latest = await rpc
+    .request('thread/turns/list', { threadId, itemsView: 'notLoaded', sortDirection: 'desc', limit: 1 })
+    .catch(() => undefined)
+  const id = latest?.data[0]?.id
+  return id !== undefined && id.startsWith(IMPORTED_TURN)
 }
 
 function isTopLevel(t: Thread): boolean {

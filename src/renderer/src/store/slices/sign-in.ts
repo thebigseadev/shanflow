@@ -99,10 +99,15 @@ const REREAD: ReadonlySet<EngineState | undefined> = new Set(['signed-out', 'rej
 
 let unwatch: (() => void) | null = null
 
+export function probeUnknownEngines(get: StoreGet): Promise<void> {
+  const unknown = EXTERNAL_ENGINES.filter((e) => (get().engineAuth[e]?.state ?? 'unknown') === 'unknown')
+  return Promise.all(unknown.map((e) => get().loadEngineAuth(undefined, e))).then(() => undefined)
+}
+
 export function watchSignIn(get: StoreGet): void {
   unwatch?.()
   void get().checkClaudeSignIn('read')
-  void get().loadEngineAuth('read')
+  void get().loadEngineAuth('read').then(() => probeUnknownEngines(get))
   const onFocus = (): void => {
     if (get().signIn?.engine === 'claude') void get().checkClaudeSignIn()
     if (EXTERNAL_ENGINES.some((e) => REREAD.has(get().engineAuth[e]?.state))) void get().loadEngineAuth('read')

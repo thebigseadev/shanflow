@@ -24,6 +24,9 @@ import type { CodexEngineDeps } from './engine-deps'
 import { EngineUpkeep } from './engine-upkeep'
 import { CodexInstalls } from './download/installs'
 import { launchVersionPolicy } from './env'
+import { codexSessionsDir } from './rollout-watch'
+import { codexThreadId, isCodexAgentSessionId } from '@shared/codex'
+import { findCodexRollout, type NativeHome } from '../session/native-home'
 import { CodexTranscripts, type CodexThreadsAccess } from './history'
 import { ItemIndex } from './item-index'
 import { KnownChildren } from './known-children'
@@ -173,6 +176,14 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
   public onAuthChanged(listener: (auth: EngineAuth) => void): () => void { return this.feeds.auth.onChange(listener) }
 
   public binaryChanged(): Promise<EngineAuth> { return this.feeds.auth.binaryChanged() }
+
+  public nativeHome(agentSessionId: string): NativeHome {
+    if (!isCodexAgentSessionId(agentSessionId)) return {}
+    const threadId = codexThreadId(agentSessionId)
+    const file = findCodexRollout(codexSessionsDir(), threadId)
+    const bin = this.supervisor.current()?.binary
+    return { ...(file ? { file } : {}), ...(bin ? { resume: { bin, args: ['resume', threadId, '--no-daemon'] } } : {}) }
+  }
 
   public releaseManifest(manifest: unknown): void { this.installs.manifestRead(manifest) }
 

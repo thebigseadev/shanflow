@@ -599,5 +599,8 @@
   "mcp.form.addVar": "Add variable",
   "mcp.form.addHeader": "Add header",
   "mcp.form.saving": "Saving…",
-  "mcp.form.addingApproved": "You’re adding it, so it’s approved. It starts with the next turn."
+  "mcp.form.addingApproved": "You’re adding it, so it’s approved. It starts with the next turn.",
+  "general.historySync.label": "Add projects from Claude Code, Codex and Antigravity",
+  "general.historySync.teach": "When on, ShanFlow adds folders you have worked in with Claude Code or Codex each time it opens. Projects you remove are not added back.",
+  "general.historySync.scan": "Find projects now"
 }

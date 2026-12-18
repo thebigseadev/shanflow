@@ -599,5 +599,8 @@
   "mcp.form.addVar": "Thêm biến",
   "mcp.form.addHeader": "Thêm header",
   "mcp.form.saving": "Đang lưu…",
-  "mcp.form.addingApproved": "Vì bạn tự thêm nên máy chủ này được duyệt sẵn và sẽ chạy từ lượt tiếp theo."
+  "mcp.form.addingApproved": "Vì bạn tự thêm nên máy chủ này được duyệt sẵn và sẽ chạy từ lượt tiếp theo.",
+  "general.historySync.label": "Thêm dự án từ Claude Code, Codex và Antigravity",
+  "general.historySync.teach": "Khi bật, mỗi lần mở ShanFlow sẽ tự thêm các thư mục bạn đã làm việc bằng Claude Code hoặc Codex. Dự án bạn đã xóa sẽ không bị thêm lại.",
+  "general.historySync.scan": "Tìm dự án ngay"
 }

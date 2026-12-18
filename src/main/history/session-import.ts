@@ -71,13 +71,43 @@ export async function importExternalSessions(ports: ImportPorts, project: Projec
   return changed
 }
 
+const settledRow = (s: Session): boolean => s.status === 'idle' || s.status === 'stopped' || s.status === 'error'
+
+function dropRow(ports: ImportPorts, known: Map<string, Session>, row: Session): void {
+  ports.sessionStore.deleteSession(row.id)
+  if (row.agentSessionId) known.delete(row.agentSessionId)
+}
+
+function foldReplaced(ports: ImportPorts, found: DiscoveredSession, known: Map<string, Session>): boolean {
+  const rows = (found.supersedes ?? []).flatMap((id) => known.get(id) ?? []).filter(settledRow)
+  if (!rows.length) return false
+  const [keep, ...rest] = known.has(found.agentSessionId) ? [undefined, ...rows] : [...rows].sort((a, b) => b.lastActiveAt - a.lastActiveAt)
+  for (const row of rest) if (row) dropRow(ports, known, row)
+  if (keep?.agentSessionId) {
+    known.delete(keep.agentSessionId)
+    keep.agentSessionId = asAgentSessionId(found.agentSessionId)
+    ports.sessionStore.upsertSession(keep)
+    known.set(found.agentSessionId, keep)
+  }
+  return true
+}
+
+function dropCopy(ports: ImportPorts, found: DiscoveredSession | ExternalSession, known: Map<string, Session>): boolean {
+  const row = known.get(found.agentSessionId)
+  if (!row || !settledRow(row)) return false
+  dropRow(ports, known, row)
+  return true
+}
+
 function upsertDiscovered(ports: ImportPorts, found: DiscoveredSession | ExternalSession, { project, known, worktree }: ImportTarget): boolean {
+  if ('copyOfClaude' in found && found.copyOfClaude) return dropCopy(ports, found, known)
   if (ports.sessionStore.isHidden(found.agentSessionId)) return false
+  const folded = foldReplaced(ports, found, known)
   const existing = known.get(found.agentSessionId)
   if (existing) {
     const nextTitle = found.renamed || !existing.customTitle ? found.title : existing.title
     const lastActiveAt = Math.max(existing.lastActiveAt, found.lastActiveAt)
-    if (existing.title === nextTitle && existing.lastActiveAt === lastActiveAt) return false
+    if (existing.title === nextTitle && existing.lastActiveAt === lastActiveAt) return folded
     existing.title = nextTitle
     existing.lastActiveAt = lastActiveAt
     ports.sessionStore.upsertSession(existing)

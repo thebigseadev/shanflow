@@ -19,6 +19,7 @@ import { engineModels, optionPatch, pillModel, upSwitchBurns } from './engine-mo
 import { rankByRelevance } from './mention'
 import type { SlashRow } from './MenuPopover'
 import { applyOption } from './useOptionCascade'
+import { pickRuns } from './slash-pick'
 
 type AppState = ReturnType<typeof useStore.getState>
 
@@ -39,6 +40,8 @@ export interface AppCommand {
   when?: (s: AppState) => boolean
   run?: (ctx: AppCommandCtx, arg: string) => void
   argToEngine?: readonly AgentEngine[]
+  /** Picking the row from the menu fills in `/name ` so the argument can be typed. */
+  pickCompletes?: boolean
 }
 
 const ALL: readonly AgentEngine[] = ENGINE_IDS
@@ -179,7 +182,7 @@ const ROWS: AppCommandRow[] = [
   { name: 'status', description: 'composer.cmd.status', engines: ALL, newView: false, run: command('rail.details') },
   { name: 'config', aliases: ['settings'], description: 'composer.cmd.config', engines: ALL, newView: true, run: command('settings') },
   { name: 'rename', aliases: ['name'], description: 'composer.cmd.rename', argumentHint: '[title]', engines: ALL, newView: false, run: rename },
-  { name: 'fork', aliases: ['branch'], description: 'composer.cmd.fork', argumentHint: '[claude|codex|antigravity]', example: '/fork codex', engines: ALL, newView: false, run: fork },
+  { name: 'fork', aliases: ['branch'], description: 'composer.cmd.fork', argumentHint: '[claude|codex|antigravity]', example: '/fork codex', engines: ALL, newView: false, pickCompletes: true, run: fork },
   { name: 'add-dir', description: 'composer.cmd.addDir', argumentHint: '[path]', engines: ALL, newView: false, run: ({ s, sessionId }, arg) => void s.addSessionDir(sessionId!, arg || undefined) },
   { name: 'rewind', aliases: ['undo', 'checkpoint'], description: 'composer.cmd.rewind', engines: ALL, newView: false, run: rewindLast },
   { name: 'export', description: 'composer.cmd.export', engines: ALL, newView: false, run: ({ s, sessionId }) => void s.exportSession(sessionId!) },
@@ -244,7 +247,7 @@ function runApp(app: AppCommand, engine: AgentEngine, arg: string): void {
 
 export function runPicked(row: SlashRow, engine: AgentEngine, clear: () => void, complete?: boolean): boolean {
   const app = row.kind === 'command' ? row.app : undefined
-  if (!app?.run || (complete && app.argumentHint)) return false
+  if (!app || !pickRuns(app, complete)) return false
   clear()
   runApp(app, engine, '')
   return true

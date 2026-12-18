@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { ConversationTag } from '@shared/conversation-ref'
 import type { PageNotesPart, PromptFile, PromptImage, SendMention, TerminalOutputPart } from '@shared/protocol'
 
 export interface QueuedPrompt {
@@ -23,6 +24,7 @@ export type DocSeg =
   | { k: 'fref'; path: string; kind: 'file' | 'folder'; root?: string | undefined }
   | { k: 'ref'; id: string }
   | ({ k: 'term' } & TerminalTag)
+  | ({ k: 'conv' } & ConversationTag)
 
 export interface ComposerDoc {
   segs: DocSeg[]

@@ -2,6 +2,7 @@
 import type { QueueItemView } from '@shared/protocol'
 import { stripPageNotes } from '@shared/page-notes'
 import { splitTerminalOutput } from '@shared/terminal-output'
+import { stripConversationRefs } from '@shared/conversation-ref'
 import type { QueuedPrompt, State } from '../types'
 import { appendItem } from '../helpers'
 import { trackSteer, userBubble } from '../steer-state'
@@ -125,7 +126,7 @@ function editQueued(get: StoreGet, sessionId: string, clientMsgId: string): void
 const ownRowIds = (items: QueueItemView[]): Set<string> =>
   new Set(items.filter((it) => it.kind === 'own').map((it) => it.id))
 
-const own = (text: string) => splitTerminalOutput(stripPageNotes(text))
+const own = (text: string) => splitTerminalOutput(stripConversationRefs(stripPageNotes(text)))
 const ownRow = (row: QueueItemView): QueueItemView => ({ ...row, text: own(row.text).text })
 
 export const queueEvents: EventHandlers<'queue.state' | 'queue.injected'> = {
