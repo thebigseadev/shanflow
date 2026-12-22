@@ -1,5 +1,5 @@
-// Launches a packaged app with a DevTools port and fails unless its window renders: the title is ShanFlow (or "ShanFlow — <pane>"), the
-// page has buttons, and no uncaught error was thrown.
+// Launches a packaged app with a DevTools port and fails unless its window renders and settles: the title is ShanFlow
+// (or "ShanFlow — <pane>"), the page has buttons, and no uncaught error was thrown.
 // Usage: node render-check.mjs <app executable>
 import { spawn, execFileSync } from 'node:child_process'
 import { mkdtempSync } from 'node:fs'
@@ -84,12 +84,23 @@ for (let i = 0; i < 60 && !rendered; i++) {
   if (!rendered) await sleep(1000)
 }
 if (!rendered) fail(`nothing rendered in #root after 60 s (${target.url})`)
-await sleep(4000)
 
-const seen = await page.evaluate(`({ title: document.title, buttons: document.querySelectorAll('button').length })`)
+// A new profile opens on "Sign in to start" while the app looks for the engines, then goes to New session when one is
+// signed in. Wait until the screen has stayed the same for three seconds with no check running.
+const look = () =>
+  page.evaluate(`({ title: document.title, buttons: document.querySelectorAll('button').length, checking: document.body.innerText.includes('Checking…') })`)
+let seen = await look()
+let still = 0
+for (let i = 0; i < 45 && still < 3; i++) {
+  await sleep(1000)
+  const now = await look()
+  still = now.title === seen.title && now.buttons === seen.buttons && !now.checking ? still + 1 : 0
+  seen = now
+}
+if (still < 3) fail(`the first screen did not settle in 45 s: ${JSON.stringify(seen)}`)
 page.close()
 quit()
-const result = { ...seen, errors: page.errors }
+const result = { title: seen.title, buttons: seen.buttons, errors: page.errors }
 console.log(JSON.stringify(result))
 const titled = seen.title === TITLE || seen.title.startsWith(`${TITLE} — `)
 if (!titled || seen.buttons === 0 || page.errors.length) fail('the app did not render as expected')
