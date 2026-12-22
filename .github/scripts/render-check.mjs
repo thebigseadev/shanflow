@@ -15,7 +15,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const profile = mkdtempSync(join(tmpdir(), 'render-check-'))
 // A mock keychain: a signed build must not stop on a prompt for the machine's real keychain items.
 const flags = [`--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, ...(process.platform === 'darwin' ? ['--use-mock-keychain'] : [])]
-const app = spawn(exe, flags, { stdio: ['ignore', 'pipe', 'pipe'] })
+const app = spawn(exe, flags, { stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform === 'darwin' })
 const output = []
 for (const s of [app.stdout, app.stderr]) s.on('data', (d) => output.push(String(d)))
 app.on('exit', (code) => output.push(`[app exited with ${code}]`))
@@ -25,7 +25,12 @@ function quit() {
     try {
       execFileSync('taskkill', ['/pid', String(app.pid), '/T', '/F'], { stdio: 'ignore' })
     } catch {}
-  } else app.kill('SIGKILL')
+  } else {
+    // Its own group, so the engines it started end too: left alone, they run on from a DMG that is gone.
+    try {
+      process.kill(-app.pid, 'SIGKILL')
+    } catch {}
+  }
 }
 
 function fail(message) {

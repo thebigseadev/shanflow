@@ -161,12 +161,14 @@ jobs:
             --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" --wait --timeout 30m
           xcrun stapler staple "dist/$FILE"
           spctl -a -vv -t open --context context:primary-signature "dist/$FILE"
-      # The file users open, after its last change; replaces the check by hand before publishing.
+      # The file users open, after its last change; replaces the check by hand before publishing. Not for an unsigned build:
+      # macOS verifies that one for a minute or more, in a window that someone at the Mac can cancel. A signed one takes 2 s.
       - name: Open the app from the finished DMG
+        if: env.SIGN == 'true'
         run: |
           mkdir -p cmp/final
           hdiutil attach "dist/$FILE" -nobrowse -readonly -noautoopen -mountpoint cmp/final -quiet
-          if [ "$SIGN" = true ]; then codesign --verify --deep --strict cmp/final/ShanFlow.app; fi
+          codesign --verify --deep --strict cmp/final/ShanFlow.app
           node .github/scripts/render-check.mjs cmp/final/ShanFlow.app/Contents/MacOS/ShanFlow
           hdiutil detach cmp/final -force -quiet
       - name: Take the update zip
