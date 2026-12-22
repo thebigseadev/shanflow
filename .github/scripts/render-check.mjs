@@ -35,8 +35,10 @@ function fail(message) {
   process.exit(1)
 }
 
+// The first launch from a DMG that was just mounted took 67 s on a busy Mac; the next one took 2 s.
 async function pageTarget() {
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 240; i++) {
+    if (app.exitCode !== null) fail('the app exited before it opened a window')
     try {
       const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()
       const page = list.find((t) => t.type === 'page' && !t.url.startsWith('devtools://') && t.webSocketDebuggerUrl)
@@ -44,7 +46,7 @@ async function pageTarget() {
     } catch {}
     await sleep(1000)
   }
-  fail(`no page on the DevTools port after 60 s`)
+  fail(`no page on the DevTools port after 4 minutes`)
 }
 
 function connect(url) {
