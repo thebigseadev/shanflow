@@ -3,12 +3,14 @@ import { useShallow } from 'zustand/react/shallow'
 import type { AgentEngine } from '@shared/protocol'
 import { ENGINE_NAME } from '@shared/codex'
 import { useStore } from '../../store'
+import { lastKnownAuth } from '../../store/engine-ready'
 import { ENGINE_MARK } from '../icons'
 import { markRule } from './mark-rule'
 import { useT } from '../../i18n'
 
 export function useEngineMarks(): boolean {
-  const [sessions, archived, auth] = useStore(useShallow((s) => [s.sessions, s.archivedSessions, s.engineAuth] as const))
+  const [sessions, archived] = useStore(useShallow((s) => [s.sessions, s.archivedSessions] as const))
+  const auth = useStore(useShallow(lastKnownAuth))
   return markRule(sessions.concat(archived), auth)
 }
 

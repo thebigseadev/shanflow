@@ -2,6 +2,7 @@
 import { realpath } from 'node:fs/promises'
 import { codexAgentSessionId, codexModelId } from '@shared/codex'
 import type { ExternalSession } from '../ports'
+import { ImportCopies } from './import-copies'
 import type { Thread } from './server/protocol/v2/Thread'
 import type { ThreadListResponse } from './server/protocol/v2/ThreadListResponse'
 import type { RpcConnection } from './server/rpc'
@@ -12,6 +13,8 @@ const PAGE = 100
 const TITLE_CHARS = 60
 
 export class CodexThreadCatalog {
+  private readonly copies = new ImportCopies()
+
   public constructor(private readonly reach: CatalogReach) {}
 
   public async list(projectPath: string, opts: { mayStart: boolean }): Promise<ExternalSession[] | null> {
@@ -25,7 +28,9 @@ export class CodexThreadCatalog {
       threads.push(...page.data)
       cursor = page.data.length ? page.nextCursor : null
     } while (cursor !== null)
-    return threads.filter(isTopLevel).map(toExternal)
+    const listed = threads.filter(isTopLevel)
+    const originals = await this.copies.originals(rpc, listed)
+    return listed.map((t) => toExternal(t, originals.get(t.id)))
   }
 }
 
@@ -33,7 +38,7 @@ function isTopLevel(t: Thread): boolean {
   return !t.ephemeral && t.parentThreadId === null && !(typeof t.source === 'object' && 'subAgent' in t.source)
 }
 
-function toExternal(t: Thread): ExternalSession {
+function toExternal(t: Thread, importedFrom: string | undefined): ExternalSession {
   return {
     agentSessionId: codexAgentSessionId(t.id),
     title: t.name ?? t.preview.slice(0, TITLE_CHARS),
@@ -41,6 +46,7 @@ function toExternal(t: Thread): ExternalSession {
     lastActiveAt: t.updatedAt * 1000,
     renamed: t.name !== null,
     engine: 'codex',
-    ...(t.model !== null && { model: codexModelId(t.model) })
+    ...(t.model !== null && { model: codexModelId(t.model) }),
+    ...(importedFrom && { importedFrom })
   }
 }

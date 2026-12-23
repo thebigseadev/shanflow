@@ -11,6 +11,7 @@ import { historyFromSteps } from '../replay'
 import type { AcpStep } from './acp-step'
 import { renderHandoff } from './handoff-frame'
 import type { AgyOwnSessions } from './own-sessions'
+import type { SourceConversation } from './handoff-copy'
 import type { AcpRecordStore } from './record'
 
 export interface AgyImportsDeps {
@@ -96,8 +97,7 @@ export class AgyImports {
   public adopt(cid: string): void {
     const agyId = this.pending(cid)
     if (!agyId) return
-    const steps = this.steps(cid, agyId)
-    if (!steps) throw new Error('its history file can’t be read right now. Try again in a moment.')
+    const steps = this.readable(cid, agyId)
     this.read.delete(cid)
     const summary = this.deps.summaries.byId(agyId)
     const cwd = summary?.folder ?? ''
@@ -108,6 +108,20 @@ export class AgyImports {
     this.deps.record.meta(cid, { ...session, cwd, dirs: [], nextIndex: steps.length })
     for (const step of steps) this.deps.record.step(cid, step)
     this.deps.ledgers.of(cid).adopt(entries, cwd)
+  }
+
+  public source(cid: string): SourceConversation | undefined {
+    const agyId = this.pending(cid)
+    if (!agyId) return undefined
+    const steps = this.readable(cid, agyId)
+    const meta = { k: 'meta' as const, acpSessionId: '', cwd: this.folderOf(agyId) ?? '', dirs: [], nextIndex: steps.length }
+    return { conv: { steps, meta, nextIndex: steps.length }, entries: importedEntries(steps) }
+  }
+
+  private readable(cid: string, agyId: string): AcpStep[] {
+    const steps = this.steps(cid, agyId)
+    if (!steps) throw new Error('its history file can’t be read right now. Try again in a moment.')
+    return steps
   }
 
   public watch(onSession: (agentSessionId: string, cwd: string) => void): () => void {

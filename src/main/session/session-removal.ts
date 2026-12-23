@@ -36,8 +36,9 @@ export class SessionRemoval {
     const made = this.madeForNested(family)
     const nestedToo = family.some((s) => family.some((parent) => parent.id === s.parentId))
     if (nestedToo) await this.stop(family)
+    const showsCopy = this.ports.sessionStore.listAllSessions().some((s) => family.some((gone) => gone.id === s.importedFrom))
     for (const s of family.toReversed()) await this.host.lifecycle.deleteSession(s.id)
-    if (nestedToo) this.host.emit({ type: 'sessions.refreshed' })
+    if (nestedToo || showsCopy) this.host.emit({ type: 'sessions.refreshed' })
     void this.settle(made, withWorktrees)
   }
 

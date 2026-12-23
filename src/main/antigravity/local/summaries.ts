@@ -51,7 +51,9 @@ export function workflowLinkOf(raw: Uint8Array | null): AgyWorkflowLink | undefi
 function folderOf(uris: string): string | undefined {
   try {
     const first: unknown = (JSON.parse(uris) as unknown[])[0]
-    return typeof first === 'string' && first.startsWith('file:') ? fileURLToPath(first) : undefined
+    if (typeof first !== 'string' || !first.startsWith('file:')) return undefined
+    const windows = process.platform === 'win32'
+    return fileURLToPath(windows ? first.replace(/%5C/gi, '/') : first, { windows })
   } catch {
     return undefined
   }

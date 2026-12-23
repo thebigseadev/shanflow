@@ -29,6 +29,7 @@ import type { ScheduleCoreRef } from './schedule/schedule-core'
 import type { WorktreeLocks } from './worktree-locks'
 import { engineDims } from '../analytics/usage-dims'
 import { dayKey } from '../analytics/usage-day'
+import { withoutImportCopies } from '../store/import-copies'
 
 const slog = logger('session-manager')
 
@@ -91,8 +92,8 @@ export class SessionLifecycle {
     this.nest = new NestLifecycle(ports, host.emit, host.onDetached)
   }
 
-  public listSessions(): Session[] {
-    return this.ports.sessionStore.listSessions()
+  public listSessions(open?: string): Session[] {
+    return this.ports.sessionStore.listSessions(open)
   }
 
   public async createSession(
@@ -190,7 +191,7 @@ export class SessionLifecycle {
   }
 
   public listArchivedSessions(): Session[] {
-    return this.ports.sessionStore.listAllSessions().filter((s) => s.archived && knownEngine(s))
+    return withoutImportCopies(this.ports.sessionStore.listAllSessions()).filter((s) => s.archived && knownEngine(s))
   }
 
   public async deleteSession(sessionId: string, worktree?: WorktreeCloseAction, keepFiles = false): Promise<void> {

@@ -198,7 +198,7 @@ export class SessionManager {
     return mineAgentIds.size === 0 ? all : all.filter((id) => !mineAgentIds.has(id))
   }
 
-  public listSessions(): Session[] { return this.lifecycle.listSessions() }
+  public listSessions(open?: string): Session[] { return this.lifecycle.listSessions(open) }
   public liveStatus(sessionId: string): SessionStatus | undefined { return this.statusAuthority.current(sessionId) }
   public createSession(projectId: string, title?: string, isolation?: IsolationSetup, setup?: SessionSetup): Promise<Session> { return this.lifecycle.createSession(projectId, title, isolation, setup) }
   public resumeSession(sessionId: string): Session { return this.lifecycle.resumeSession(sessionId) }

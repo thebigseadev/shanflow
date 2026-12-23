@@ -113,6 +113,7 @@ export interface Session {
   enteredWorktree?: EnteredWorktree
   remoteSync?: RemoteSyncLink
   carried?: CarriedFrom
+  importedFrom?: SessionId | undefined
   limitResetsAt?: number
   autoContinued?: Record<string, number>
   schemaVersion?: number

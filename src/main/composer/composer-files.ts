@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { execFile } from 'child_process'
 import { promisify } from 'util'
-import { join, relative, sep } from 'path'
+import { join } from 'path'
 import { readdirSync } from 'fs'
 import type { DirEntry, FileRef } from '@shared/protocol'
 import { gitIsStub } from '../vcs/git-available'
@@ -23,29 +23,26 @@ const MAX_FILES = 4000
 
 const isDsStore = (p: string): boolean => p === '.DS_Store' || p.endsWith('/.DS_Store')
 
-function walk(root: string): string[] {
+function walk(root: string): { files: string[]; dirs: string[] } {
   const files: string[] = []
-  const stack = [root]
-  while (stack.length && files.length < MAX_FILES) {
-    const dir = stack.pop()!
+  const dirs = ['']
+  for (const dir of dirs) {
+    if (files.length >= MAX_FILES) break
     let entries: import('fs').Dirent[]
     try {
-      entries = readdirSync(dir, { withFileTypes: true })
+      entries = readdirSync(join(root, dir), { withFileTypes: true })
     } catch {
       continue
     }
     for (const e of entries) {
       if (e.name.startsWith('.') && e.name !== '.claude') continue
-      const full = join(dir, e.name)
+      const path = dir + e.name
       if (e.isDirectory()) {
-        if (!SKIP_DIRS.has(e.name)) stack.push(full)
-      } else if (e.isFile()) {
-        files.push(relative(root, full).split(sep).join('/'))
-        if (files.length >= MAX_FILES) break
-      }
+        if (!SKIP_DIRS.has(e.name)) dirs.push(`${path}/`)
+      } else if (e.isFile() && files.length < MAX_FILES) files.push(path)
     }
   }
-  return files
+  return { files, dirs: dirs.slice(1) }
 }
 
 const LS_FILES_TTL_MS = 4_000
@@ -107,7 +104,7 @@ function candidatesFor(projectPath: string): Promise<FileRef[]> {
 async function buildCandidates(projectPath: string): Promise<FileRef[]> {
   const listed = await lsFiles(projectPath)
   const inGit = listed !== null
-  let files = listed ?? walk(projectPath)
+  const { files: found, dirs } = listed ? { files: listed, dirs: [] } : walk(projectPath)
   let ignoredFiles: string[] = []
   if (inGit) {
     try {
@@ -121,12 +118,12 @@ async function buildCandidates(projectPath: string): Promise<FileRef[]> {
     }
   }
 
-  files = files.filter((f) => !isDsStore(f))
+  const files = found.filter((f) => !isDsStore(f))
   ignoredFiles = ignoredFiles.filter((f) => !isDsStore(f))
 
   const anyDir = new Set<string>()
   const notIgnoredDir = new Set<string>()
-  for (const f of files) addAncestorDirs(f, false, anyDir, notIgnoredDir)
+  for (const f of [...files, ...dirs]) addAncestorDirs(f, false, anyDir, notIgnoredDir)
   for (const f of ignoredFiles) addAncestorDirs(f, true, anyDir, notIgnoredDir)
 
   return [

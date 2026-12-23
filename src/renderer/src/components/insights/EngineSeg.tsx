@@ -4,16 +4,17 @@ import { enginesMixed } from '@shared/codex'
 import { ENGINE_IDS, ENGINE_NAME, isExternalEngine } from '@shared/engines'
 import type { AgentEngine, UsageEngine } from '@shared/protocol'
 import { useStore } from '../../store'
+import { lastKnownAuth } from '../../store/engine-ready'
 import type { State } from '../../store/types'
 import { ENGINE_MARK } from '../icons'
 import { useT } from '../../i18n'
 
 const segEngines = (s: State): AgentEngine[] =>
-  ENGINE_IDS.filter((e) => !isExternalEngine(e) || s.engineAuth[e]?.state === 'ready' || !!s.usageStats?.engines.includes(e) || s.usageFilters.engine === e)
+  ENGINE_IDS.filter((e) => !isExternalEngine(e) || lastKnownAuth(s)[e]?.state === 'ready' || !!s.usageStats?.engines.includes(e) || s.usageFilters.engine === e)
 
 export function useEngineFilter(): { current: UsageEngine; shown: boolean } {
   const picked = useStore((s) => s.usageFilters.engine)
-  const signedIn = useStore((s) => enginesMixed(s.engineAuth))
+  const signedIn = useStore((s) => enginesMixed(lastKnownAuth(s)))
   const withData = useStore((s) => (s.usageStats?.engines.length ?? 0) > 1)
   return { current: picked ?? 'claude', shown: signedIn || withData || (picked !== undefined && picked !== 'all') }
 }

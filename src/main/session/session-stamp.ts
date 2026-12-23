@@ -9,5 +9,6 @@ export function stampSessionStatus(
 ): void {
   session.lastActiveAt = Date.now()
   session.status = status
+  if (status === 'running') delete session.importedFrom
   sessions.upsertSession(session)
 }

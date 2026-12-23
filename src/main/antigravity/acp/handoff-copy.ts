@@ -16,6 +16,11 @@ export interface CopyDeps {
   saveDir(): string
 }
 
+export interface SourceConversation {
+  conv: AcpConversation
+  entries: readonly LedgerEntry[]
+}
+
 export interface Cut {
   steps: AcpStep[]
   entries: LedgerEntry[]

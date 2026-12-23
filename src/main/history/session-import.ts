@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { randomUUID } from 'crypto'
-import { asAgentSessionId, asSessionId, SCHEMA_VERSION, type Project, type Session, type SessionWorktree } from '@shared/protocol'
+import { asAgentSessionId, asSessionId, SCHEMA_VERSION, type Project, type Session, type SessionId, type SessionWorktree } from '@shared/protocol'
 import type { DiscoveredSession, ExternalSession, Ports } from '../ports'
 import { samePath } from '../platform/path-key'
 import { listedWorktree } from '../store/worktrees-meta'
@@ -73,19 +73,26 @@ export async function importExternalSessions(ports: ImportPorts, project: Projec
   return changed
 }
 
+function originalOf(found: Partial<ExternalSession>, existing: Session | undefined, known: Map<string, Session>): SessionId | undefined {
+  if (found.importedFrom === undefined || existing?.status === 'running') return undefined
+  return known.get(found.importedFrom)?.id ?? existing?.importedFrom
+}
+
 function upsertDiscovered(ports: ImportPorts, found: DiscoveredSession | ExternalSession, { project, known, worktree }: ImportTarget): boolean {
   if (ports.sessionStore.isHidden(found.agentSessionId)) return false
+  const external: Partial<ExternalSession> = found
   const existing = known.get(found.agentSessionId)
+  const importedFrom = originalOf(external, existing, known)
   if (existing) {
     const nextTitle = found.renamed || !existing.customTitle ? found.title : existing.title
     const lastActiveAt = Math.max(existing.lastActiveAt, found.lastActiveAt)
-    if (existing.title === nextTitle && existing.lastActiveAt === lastActiveAt) return false
+    if (existing.title === nextTitle && existing.lastActiveAt === lastActiveAt && existing.importedFrom === importedFrom) return false
     existing.title = nextTitle
     existing.lastActiveAt = lastActiveAt
+    existing.importedFrom = importedFrom
     ports.sessionStore.upsertSession(existing)
     return true
   }
-  const external: Partial<ExternalSession> = found
   const session: Session = {
     id: asSessionId(randomUUID()),
     projectId: project.id,
@@ -98,6 +105,7 @@ function upsertDiscovered(ports: ImportPorts, found: DiscoveredSession | Externa
     lastActiveAt: found.lastActiveAt,
     archived: false,
     ...(worktree && { worktree }),
+    ...(importedFrom && { importedFrom }),
     ...(external.model !== undefined && { options: { model: external.model } }),
     schemaVersion: SCHEMA_VERSION
   }
@@ -156,7 +164,8 @@ export class ExternalSessionImport {
   }
 
   private listed(agentSessionId: string): boolean {
-    return this.ports.sessionStore.findByAgentSessionId(agentSessionId) !== undefined || this.ports.sessionStore.isHidden(agentSessionId)
+    const session = this.ports.sessionStore.findByAgentSessionId(agentSessionId)
+    return (session !== undefined && !session.importedFrom) || this.ports.sessionStore.isHidden(agentSessionId)
   }
 
   public onEngineAvailable(): Promise<void> {

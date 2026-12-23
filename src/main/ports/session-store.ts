@@ -2,7 +2,7 @@
 import type { Project, Session } from '@shared/protocol'
 
 export interface SessionStore {
-  listSessions(): Session[]
+  listSessions(open?: string): Session[]
   listAllSessions(): Session[]
   getSession(id: string): Session | undefined
   findByAgentSessionId(agentSessionId: string): Session | undefined

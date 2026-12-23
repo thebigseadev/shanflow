@@ -15,6 +15,7 @@ export interface DiscoveredSession {
 export interface ExternalSession extends DiscoveredSession {
   engine: AgentEngine
   model?: string | undefined
+  importedFrom?: string | undefined
 }
 
 export type ForkFate = { kind: 'forked'; agentSessionId: string } | { kind: 'fresh' }

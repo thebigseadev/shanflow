@@ -4,7 +4,7 @@ import { COMPACT_CONTINUATION_PREFIX, parseCarryFrame } from '../transcript'
 import type { ThreadItem } from './server/protocol/v2/ThreadItem'
 import type { Turn } from './server/protocol/v2/Turn'
 
-const IMPORTED_TURN = 'external-import-turn-'
+export const IMPORTED_TURN = 'external-import-turn-'
 const IMPORT_MARKER = '<EXTERNAL SESSION IMPORTED>'
 const TOOL_RESULT = '[external_agent_tool_result'
 const TOOL_CALL = /^\[external_agent_tool_call: (.+)\]$/

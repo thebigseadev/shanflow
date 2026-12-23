@@ -2,6 +2,7 @@
 import { asAgentSessionId, type AppSettings, type Project, type Session } from '@shared/protocol'
 import { knownEngine, sessionEngine } from '@shared/engines'
 import { STAMPED_OPTIONS, stampedOptions } from '@shared/options'
+import { withoutImportCopies } from './import-copies'
 import type { Persistence } from './store'
 
 export class SessionsStore {
@@ -33,8 +34,8 @@ export class SessionsStore {
     return this.persist.withBatch(fn)
   }
 
-  public listSessions(): Session[] {
-    return [...this.data.sessions]
+  public listSessions(open?: string): Session[] {
+    return withoutImportCopies(this.data.sessions, open)
       .filter((s) => !s.archived && knownEngine(s))
       .sort((a, b) => b.lastActiveAt - a.lastActiveAt)
   }

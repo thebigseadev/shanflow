@@ -197,7 +197,7 @@ export function adoptTitleFromPromptImpl(set: StoreSet, id: string, text: string
 
 export async function refreshSessionsImpl(set: StoreSet, get: StoreGet): Promise<void> {
   const before = get().sessions.map((x) => x.id)
-  const fresh = await api.listSessions()
+  const fresh = await api.listSessions(get().activeId ?? undefined)
   const listed = new Set(fresh.map((x) => x.id))
   const gone = new Set(before.filter((id) => !listed.has(id)))
   forgetSessions(set, get, gone)

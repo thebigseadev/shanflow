@@ -46,7 +46,7 @@ export function sessionHandlers(
   | 'moveSession'
 > {
   return {
-    listSessions: () => ctx.manager.listSessions(),
+    listSessions: (open?: string) => ctx.manager.listSessions(open),
     listRunning: () => ctx.manager.listRunning(),
     createSession: (projectId: string, title?: string, isolation?: IsolationSetup, setup?: SessionSetup) =>
       ctx.manager.createSession(projectId, title, isolation, setup),

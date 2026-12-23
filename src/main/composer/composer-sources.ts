@@ -33,13 +33,8 @@ function readCommandsFrom(dir: string, source: 'project' | 'user'): SlashCommand
 }
 
 function descriptionFromMarkdown(text: string): string {
-  const fm = /^---\n([\s\S]*?)\n---/.exec(text)
-  const front = fm?.[1]
-  if (front !== undefined) {
-    const m = /description:\s*(.+)/.exec(front)
-    const val = m?.[1]
-    if (val !== undefined) return val.trim().replace(/^["']|["']$/g, '')
-  }
+  const described = frontmatterField(text, 'description')
+  if (described !== undefined) return described
   for (const line of text.split('\n')) {
     const t = line.trim()
     if (t && !t.startsWith('#') && !t.startsWith('---')) return t.slice(0, 100)

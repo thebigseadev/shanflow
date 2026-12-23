@@ -10,6 +10,7 @@ import {
 } from '../../store'
 import type { Project, Session } from '@shared/protocol'
 import { enginesMixed } from '@shared/codex'
+import { lastKnownAuth } from '../../store/engine-ready'
 import { nestedIds } from '../../store/nesting'
 import { Plus, Folder, FolderOpen, Viewfinder } from '../icons'
 import type { MenuPos } from './RailMenu'
@@ -90,7 +91,7 @@ export function ProjectRow({ project, filter = '' }: { project: Project; filter?
   const top = topLevel(bands, ungrouped, project.groupOrder, manual)
   const topIds = manual ? topLevel(bandsAll, ungroupedAll, project.groupOrder, true).map((t) => t.id) : bandsAll.map((b) => b.id)
   const needsYou = useStore((s) => needsYouCount(s, project.id))
-  const mixed = useStore((s) => enginesMixed(s.engineAuth))
+  const mixed = useStore((s) => enginesMixed(lastKnownAuth(s)))
   const activeId = useStore((s) => s.activeId)
   const nestFolded = useStore((s) => s.nestFolded)
   const t = useT()

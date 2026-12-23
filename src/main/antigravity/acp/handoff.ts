@@ -8,12 +8,13 @@ import type { HistoryCache } from '../history-cache'
 import { ordinalOf } from '../item-ids'
 import { newConversationId } from '../conversation'
 import type { AcpStep } from './acp-step'
-import { copyConversation, cutOf, type CopyDeps } from './handoff-copy'
+import { copyConversation, cutOf, type CopyDeps, type SourceConversation } from './handoff-copy'
 import { renderHandoff } from './handoff-frame'
 
 export interface HandoffDeps extends CopyDeps {
   cache: HistoryCache
   history(agentSessionId: string): Promise<HistoryItem[]>
+  imported?: ((cid: string) => SourceConversation | undefined) | undefined
 }
 
 interface Retired {
@@ -37,16 +38,18 @@ export class AcpHandoffs {
 
   public async forkBefore(agentSessionId: string, anchor: string | undefined): Promise<ForkFate> {
     const cid = agyConversationId(agentSessionId)
-    const k = anchor === undefined ? undefined : ordinalOf(this.deps.ledgers.of(cid).entries(), anchor)
-    const next = await this.seed(cid, k === undefined ? undefined : anchor, k)
+    const source = this.sourceOf(cid)
+    const k = anchor === undefined ? undefined : ordinalOf(source.entries, anchor)
+    const next = await this.seed(cid, source, k === undefined ? undefined : anchor, k)
     return next ? { kind: 'forked', agentSessionId: agyAgentSessionId(next) } : { kind: 'fresh' }
   }
 
   public async rewindBefore(agentSessionId: string, anchor: string): Promise<RewindFate> {
     const cid = agyConversationId(agentSessionId)
-    const k = ordinalOf(this.deps.ledgers.of(cid).entries(), anchor)
+    const source = this.sourceOf(cid)
+    const k = ordinalOf(source.entries, anchor)
     if (k === undefined) throw new Error('That message isn’t in this thread any more.')
-    const next = k === 0 ? undefined : await this.seed(cid, anchor, k)
+    const next = k === 0 ? undefined : await this.seed(cid, source, anchor, k)
     if (!next) return { kind: 'fresh' }
     this.deps.ledgers.of(next).addEarlier(cid)
     this.retired.set(next, { old: cid, next })
@@ -71,13 +74,18 @@ export class AcpHandoffs {
     return { agentSessionId: agyAgentSessionId(cid), turns: frame.turns, summary: false, omitted: frame.omitted }
   }
 
-  private async seed(cid: string, anchor: string | undefined, k: number | undefined): Promise<string | undefined> {
+  private async seed(cid: string, source: SourceConversation, anchor: string | undefined, k: number | undefined): Promise<string | undefined> {
     const { deps } = this
-    const cut = cutOf(deps.record.load(cid), deps.ledgers.of(cid).entries(), k)
+    const cut = cutOf(source.conv, source.entries, k)
     if (!cut.steps.length) return undefined
     const next = newCid()
     copyConversation(deps, { from: cid, next }, cut, await this.frameOf(cid, anchor))
     return next
+  }
+
+  private sourceOf(cid: string): SourceConversation {
+    const { imported, record, ledgers } = this.deps
+    return imported?.(cid) ?? { conv: record.load(cid), entries: ledgers.of(cid).entries() }
   }
 
   public async frameOf(cid: string, anchor: string | undefined): Promise<string | undefined> {

@@ -34,7 +34,7 @@ export interface SessionSetup {
 }
 
 export interface SessionApi {
-  listSessions(): Promise<Session[]>
+  listSessions(open?: string): Promise<Session[]>
   listRunning(): Promise<string[]>
   createSession(
     projectId: string,

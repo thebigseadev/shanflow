@@ -74,6 +74,7 @@ import { createThreadSnapSlice } from './store/slices/thread-snap'
 import { carryFoldDefault } from './store/fold-carry'
 import { seedStatuses } from './store/session-status'
 import { intakeEvents } from './store/event-intake'
+import { relistOnLeavingCopy } from './store/left-import-copy'
 
 export type { View, SessionUsage, ThreadItem, ThreadNotice, CompactMeta, SessionTask, WorkflowPlan, WfLogLine, GlancePic } from './store/types'
 export {
@@ -276,6 +277,8 @@ export const useStore = create<State>((set, get, store) => ({
   handleEvent: createHandleEvent(set, get),
   handleEvents: createHandleEvents(set, get)
 }))
+
+relistOnLeavingCopy(useStore)
 
 bindBrowserStore(useStore, {
   overlayAbove: () => overlayAbove(useStore.getState()),

@@ -46,6 +46,11 @@ const HOOK_OUTCOME: Record<HookResponseFrame['outcome'], 'ok' | 'blocked' | 'fai
   error: 'failed'
 }
 
+const EMPTY_JSON = /^\s*(\{\}|\[\])\s*$/
+
+const hookText = (m: { output?: string; stdout?: string }): string | undefined =>
+  [m.output, m.stdout].find((text) => text && !EMPTY_JSON.test(text))
+
 const SYS_NOTE_SUBTYPES = new Set([
   'memory_recall',
   'informational',
@@ -126,7 +131,7 @@ export class NoteMapper {
   }
 
   private hookProgress(m: HookProgressFrame): void {
-    const text = m.output || m.stdout || ''
+    const text = hookText(m)
     this.emit({
       type: 'note.updated',
       sessionId: this.sessionId,
@@ -136,7 +141,7 @@ export class NoteMapper {
   }
 
   private hookResponse(m: HookResponseFrame): void {
-    const text = m.output || m.stdout || ''
+    const text = hookText(m)
     const patch: HookNotePatch = { phase: 'done', outcome: HOOK_OUTCOME[m.outcome], ...(text ? { text } : {}) }
     this.emit({ type: 'note.updated', sessionId: this.sessionId, noteId: m.hook_id, patch })
   }

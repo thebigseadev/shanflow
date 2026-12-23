@@ -2,6 +2,7 @@
 import type { EngineAuth, EngineRecheck, ExternalEngine, UsageDimValue } from '@shared/protocol'
 import { EXTERNAL_ENGINES, modelEngine } from '@shared/engines'
 import type { EventHandlers, Slice, StoreGet, StoreSet } from './kit'
+import { readRecord } from '../saved-record'
 import { trace } from '../../components/lib/trace'
 import { usage } from '../../usage'
 
@@ -11,6 +12,7 @@ const log = trace('store')
 
 export interface EngineAuthSlice {
   engineAuth: Partial<Record<ExternalEngine, EngineAuth>>
+  engineWasReady: Partial<Record<ExternalEngine, boolean>>
   engineChecking: Partial<Record<ExternalEngine, true>>
   loadEngineAuth(recheck?: EngineRecheck, engine?: ExternalEngine): Promise<void>
   checkEngineAgain(recheck: EngineRecheck, engine?: ExternalEngine): Promise<void>
@@ -23,6 +25,8 @@ const downloadResult = (auth: EngineAuth | undefined): UsageDimValue<'result'> =
   if (auth?.download?.error) return 'failed'
   return auth?.state === 'missing' || auth?.state === 'unsupported' ? 'cancelled' : 'ok'
 }
+
+const WAS_READY = 'engineWasReady'
 
 const quietLoads = new Map<string, Promise<void>>()
 
@@ -47,7 +51,15 @@ const storeAuth = (set: StoreSet, get: StoreGet, auth: EngineAuth | undefined): 
   if (!auth) return
   const before = get().engineAuth[auth.engine]
   set((s) => ({ engineAuth: { ...s.engineAuth, [auth.engine]: auth } }))
+  rememberReady(set, get, auth)
   refetchModels(get, auth, before)
+}
+
+const rememberReady = (set: StoreSet, get: StoreGet, { engine, state }: EngineAuth): void => {
+  const ready = state === 'ready'
+  if (state === 'unknown' || !!get().engineWasReady[engine] === ready) return
+  set((s) => ({ engineWasReady: { ...s.engineWasReady, [engine]: ready } }))
+  localStorage.setItem(WAS_READY, JSON.stringify(get().engineWasReady))
 }
 
 const fetchOne = async (set: StoreSet, get: StoreGet, engine: ExternalEngine, recheck: EngineRecheck | undefined): Promise<void> => {
@@ -64,6 +76,7 @@ const fetchAuth = async (set: StoreSet, get: StoreGet, recheck: EngineRecheck | 
 
 export const createEngineAuthSlice: Slice<EngineAuthSlice> = (set, get) => ({
   engineAuth: {},
+  engineWasReady: readRecord(WAS_READY),
   engineChecking: {},
 
   loadEngineAuth: (recheck, engine) => {

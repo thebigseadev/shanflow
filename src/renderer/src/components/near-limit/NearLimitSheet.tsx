@@ -5,6 +5,7 @@ import type { AgentEngine, NearLimitWarning } from '@shared/protocol'
 import { namedNearLimitEngine, nearLimitTitle } from '@shared/near-limit'
 import { ENGINE_NAME } from '@shared/codex'
 import { useStore } from '../../store'
+import { lastKnownAuth } from '../../store/engine-ready'
 import { shownStatuses } from '../../store/session-status'
 import { focusComposer } from '../lib/composerRecovery'
 import { nearLimitArrival, nearLimitLive, nearLimitRunningCount } from '../lib/near-limit'
@@ -34,7 +35,7 @@ export function NearLimitSheet() {
       )
     )
   )
-  const named = useStore(useShallow((s) => ENGINE_ORDER.map((e) => namedNearLimitEngine(e, s.engineAuth))))
+  const named = useStore(useShallow((s) => ENGINE_ORDER.map((e) => namedNearLimitEngine(e, lastKnownAuth(s)))))
   const now = useNow(warnings.length > 0)
   const [say, setSay] = useState(() => ENGINE_ORDER.map(() => ''))
   const [arrival, setArrival] = useState({ n: 0, shown: ENGINE_ORDER.map(() => false) })

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { EngineLimits, ExternalEngine } from '@shared/protocol'
 import type { EventHandlers, Slice, StoreSet } from './kit'
+import { readRecord } from '../saved-record'
 import { trace } from '../../components/lib/trace'
 
 const api = window.api
@@ -16,23 +17,14 @@ type Saved = EngineLimitsSlice['engineLimits']
 
 const KEY = 'engineLimits'
 
-function readSaved(): Saved {
-  try {
-    const v: unknown = JSON.parse(localStorage.getItem(KEY) ?? '{}')
-    return v && typeof v === 'object' ? (v as Saved) : {}
-  } catch {
-    return {}
-  }
-}
-
 const storeLimits = (set: StoreSet, engine: ExternalEngine, limits: EngineLimits | null | undefined): void => {
   if (limits === undefined) return
   set((s) => ({ engineLimits: { ...s.engineLimits, [engine]: limits } }))
-  localStorage.setItem(KEY, JSON.stringify({ ...readSaved(), [engine]: limits }))
+  localStorage.setItem(KEY, JSON.stringify({ ...readRecord<Saved>(KEY), [engine]: limits }))
 }
 
 export const createEngineLimitsSlice: Slice<EngineLimitsSlice> = (set) => ({
-  engineLimits: readSaved(),
+  engineLimits: readRecord<Saved>(KEY),
 
   loadEngineLimits: async (engine) => {
     try {

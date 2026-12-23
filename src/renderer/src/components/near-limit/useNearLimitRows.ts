@@ -3,13 +3,14 @@ import { useEffect, useState } from 'react'
 import type { AgentEngine } from '@shared/protocol'
 import { namedNearLimitEngine } from '@shared/near-limit'
 import { useStore } from '../../store'
+import { lastKnownAuth } from '../../store/engine-ready'
 import { shownStatuses } from '../../store/session-status'
 import { nearLimitOrder, nearLimitRow, type NearLimitListing } from '../lib/near-limit'
 
 const LIST_REFRESH_MS = 30_000
 
 export function useNamedEngine(engine: AgentEngine): AgentEngine | undefined {
-  return useStore((s) => namedNearLimitEngine(engine, s.engineAuth))
+  return useStore((s) => namedNearLimitEngine(engine, lastKnownAuth(s)))
 }
 
 export function useNearLimitRoster(): void {

@@ -3,6 +3,7 @@ import { codexModelId } from '@shared/codex'
 import type { HistoryItem, SubAgentMeta } from '@shared/protocol'
 import { logger } from '../platform/logger'
 import type { ItemCompletion } from './cards'
+import { pooled } from './pooled'
 import { historyFromTurns } from './replay'
 import type { Thread } from './server/protocol/v2/Thread'
 import type { Turn } from './server/protocol/v2/Turn'
@@ -26,7 +27,6 @@ interface ChildRead {
 
 export const MAX_CHILD_DEPTH = 4
 export const MAX_CHILDREN = 64
-export const READ_POOL = 8
 
 const log = logger('codex/history')
 
@@ -73,16 +73,6 @@ async function safely<T>(id: string, what: string, read: () => Promise<T>): Prom
     log.warn(`sub-agent ${id}: ${what} unread: ${errorText(err)}`)
     return undefined
   }
-}
-
-async function pooled<T, R>(items: T[], run: (item: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = []
-  let next = 0
-  const worker = async (): Promise<void> => {
-    for (let i = next++; i < items.length; i = next++) out[i] = await run(items[i] as T)
-  }
-  await Promise.all(Array.from({ length: Math.min(READ_POOL, items.length) }, worker))
-  return out
 }
 
 const working = (actionId: string): ItemCompletion => ({ actionId, status: 'running', output: '' })

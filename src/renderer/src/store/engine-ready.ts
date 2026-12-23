@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { AgentEngine, ExternalEngine } from '@shared/protocol'
+import type { AgentEngine, EngineAuth, ExternalEngine } from '@shared/protocol'
 import { ENGINE_IDS, EXTERNAL_ENGINES, modelEngine } from '@shared/engines'
 import type { State } from './types'
 import { claudeKeySaved, claudeLoggedIn, claudeSignedOut } from './sign-in-state'
@@ -11,6 +11,16 @@ const claudeReady = (s: ReadyState): boolean => claudeKeySaved(s) || claudeLogge
 
 export function readyEngines(s: ReadyState): AgentEngine[] {
   return [...(claudeReady(s) ? (['claude'] as const) : []), ...EXTERNAL_ENGINES.filter((e) => s.engineAuth[e]?.state === 'ready')]
+}
+
+export type KnownAuth = Partial<Record<ExternalEngine, Pick<EngineAuth, 'state'>>>
+
+const READY: Pick<EngineAuth, 'state'> = { state: 'ready' }
+
+export function lastKnownAuth(s: Pick<State, 'engineAuth' | 'engineWasReady'>): KnownAuth {
+  const known: KnownAuth = { ...s.engineAuth }
+  for (const e of EXTERNAL_ENGINES) if (s.engineWasReady[e] && (known[e]?.state ?? 'unknown') === 'unknown') known[e] = READY
+  return known
 }
 
 export type EngineNeed = 'add' | 'sign-in'
