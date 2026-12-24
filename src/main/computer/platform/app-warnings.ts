@@ -51,7 +51,7 @@ const RULES: WarningRule[] = [
       'org.bitcoinfoundation.bitcoin-qt',
       'com.sparrowwallet.sparrow',
       'org.monero-project.monero-wallet-gui',
-      'cc.nault',
+      'cc.nault', // Nault, the Nano (XNO) wallet
       'com.binance.binancedesktop',
       'exodus.exe',
       'ledger live.exe',
