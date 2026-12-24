@@ -82,7 +82,10 @@ export function useDictation(cx: Composer) {
     turnOn,
     closeCard: () => setCard(null),
     retry: turnOn,
-    cancelDownload: () => void useStore.getState().cancelDictationDownload(),
+    cancelDownload: () => {
+      callOff()
+      void useStore.getState().cancelDictationDownload()
+    },
     openSettings: () => void api.openMicrophoneSettings(),
     ...guardedComposer(cx, run.latest, run.phaseRef, () => run.stop())
   }

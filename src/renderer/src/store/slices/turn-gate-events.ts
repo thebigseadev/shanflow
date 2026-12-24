@@ -46,7 +46,7 @@ export const gateEvents: EventHandlers<
     const sid = e.sessionId
     evlog('plan.decided', { sid, resolution: e.record.resolution, mode: e.record.mode })
     set((s) => ({
-      threads: filterThread(s.threads, sid, (it) => !(it.role === 'permission' && it.request.kind === 'plan'))
+      threads: filterThread(s.threads, sid, (it) => !(it.role === 'permission' && it.request.kind === 'plan' && it.status !== 'pending'))
     }))
     appendItem(set, sid, { id: nextId(), role: 'planRecord', record: e.record })
   },

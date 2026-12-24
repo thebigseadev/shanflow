@@ -2,7 +2,7 @@
 import { app } from 'electron'
 import { join } from 'path'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'fs'
-import type { AnsweredQuestionEntry } from './ports'
+import type { AnsweredQuestionEntry, LateSendEntry } from './ports'
 
 let dirReady = false
 
@@ -26,8 +26,8 @@ function file(agentSessionId: string): string {
   return p
 }
 
-export function recordAnsweredQuestion(agentSessionId: string, entry: AnsweredQuestionEntry): void {
-  if (!agentSessionId || !entry.toolUseId) return
+export function recordAnsweredQuestion(agentSessionId: string, entry: AnsweredQuestionEntry | LateSendEntry): void {
+  if (!agentSessionId || ('questions' in entry && !entry.toolUseId)) return
   try {
     appendFileSync(file(agentSessionId), JSON.stringify(entry) + '\n', 'utf8')
   } catch {}
@@ -39,16 +39,25 @@ const isEntry = (e: Partial<AnsweredQuestionEntry> | null): e is AnsweredQuestio
   Array.isArray(e.questions) &&
   (e.answers === null || Array.isArray(e.answers))
 
-export function getAnsweredQuestions(agentSessionId: string): AnsweredQuestionEntry[] {
+type Entry = AnsweredQuestionEntry | LateSendEntry
+
+const isLateSend = (e: Partial<Entry> | null): e is LateSendEntry => !!e && 'sendId' in e
+
+export const getAnsweredQuestions = (agentSessionId: string): AnsweredQuestionEntry[] =>
+  readEntries(agentSessionId).filter((e) => 'questions' in e)
+
+export const getLateSends = (agentSessionId: string): LateSendEntry[] => readEntries(agentSessionId).filter(isLateSend)
+
+function readEntries(agentSessionId: string): Entry[] {
   if (!agentSessionId) return []
   const f = file(agentSessionId)
   if (!existsSync(f)) return []
-  const out: AnsweredQuestionEntry[] = []
+  const out: Entry[] = []
   for (const line of readFileSync(f, 'utf8').split('\n')) {
     if (!line.trim()) continue
     try {
-      const e = JSON.parse(line) as Partial<AnsweredQuestionEntry> | null
-      if (isEntry(e)) out.push(e)
+      const e = JSON.parse(line) as Partial<Entry> | null
+      if (isEntry(e as Partial<AnsweredQuestionEntry> | null) || isLateSend(e)) out.push(e as Entry)
     } catch {
     }
   }
@@ -56,7 +65,7 @@ export function getAnsweredQuestions(agentSessionId: string): AnsweredQuestionEn
 }
 
 export function copyAnsweredQuestions(fromAgentSessionId: string, toAgentSessionId: string): void {
-  for (const entry of getAnsweredQuestions(fromAgentSessionId)) recordAnsweredQuestion(toAgentSessionId, entry)
+  for (const entry of readEntries(fromAgentSessionId)) recordAnsweredQuestion(toAgentSessionId, entry)
 }
 
 export function deleteAnsweredQuestions(agentSessionId: string): void {

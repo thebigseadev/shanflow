@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useState } from 'react'
 import type { NextStep, NextStepButton } from '@shared/protocol'
-import { nextStepReplyText } from '@shared/next-step'
+import { nextStepReplyLabel, nextStepReplyText } from '@shared/next-step'
 import { useStore } from '../../../store'
 import { vcsOf } from '../../../store/slices/review-vcs'
 import { useThreadSession } from '../thread-engine'
@@ -81,6 +81,7 @@ export function NextStepForm({
   const [done, setDone] = useState(() => stored(CLICKED_KEY).includes(id))
   const [closed, setClosed] = useState(() => stored(CLOSED_KEY).includes(id))
   const [replied, setReplied] = useState(false)
+  const queued = useStore((s) => !!s.queueView[sessionId]?.items.some((q) => nextStepReplyLabel(step, q.text)))
   const suggest = useStore((s) => s.suggestNextSteps)
   const setSuggest = useStore((s) => s.setSuggestNextSteps)
   const buttons = done ? [] : step.buttons.filter((b) => 'label' in b || canPr)
@@ -103,7 +104,7 @@ export function NextStepForm({
     setClosed(true)
   }
 
-  if (replied || closed || (settled && !done)) return null
+  if (replied || queued || closed || (settled && !done)) return null
   if (!suggest && !done)
     return (
       <div className={`nx-gone${hold ? ' drain-hold' : ''}`}>
@@ -117,7 +118,7 @@ export function NextStepForm({
 
   return (
     <div
-      className={`dc next${settled ? ' settled' : ''}${hold ? ' drain-hold' : ''}`}
+      className={`dc next${hold ? ' drain-hold' : ''}`}
       role="group"
       aria-label={t('thread.next.label')}
     >

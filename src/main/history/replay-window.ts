@@ -6,7 +6,7 @@ import { loadRewindRoots } from '../transcript/rewind-sidecar'
 import { collectSteps, runYielding } from '../transcript/stream'
 import { loadPlanDecisions } from '../transcript/plan-decision-sidecar'
 import { loadThinkingSidecar } from '../transcript/thinking-sidecar'
-import type { AnsweredQuestionEntry, HistoryReadOpts } from '../ports'
+import type { AnsweredQuestionEntry, HistoryReadOpts, LateSendEntry } from '../ports'
 import { logger } from '../platform/logger'
 import { MAX_HISTORY, replaySteps, type ParseHistoryOpts } from './parse-history'
 
@@ -51,6 +51,7 @@ export async function readReplayWindow(file: string, opts: ReplayWindowOpts = {}
 export interface HistorySidecars {
   partials?: Record<string, string>
   answered?: AnsweredQuestionEntry[]
+  lateSends?: LateSendEntry[]
 }
 
 export async function getHistory(
@@ -68,6 +69,7 @@ export async function getHistory(
     const page = await readReplayWindow(file, {
       partials: sidecars.partials ?? {},
       answered: new Map(sidecars.answered?.map((e) => [e.toolUseId, e])),
+      lateSends: new Map(sidecars.lateSends?.map((e) => [e.sendId, e])),
       sidecar: loadThinkingSidecar(agentSessionId),
       deadRoots,
       planDecisions: loadPlanDecisions(agentSessionId),

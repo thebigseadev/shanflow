@@ -32,7 +32,7 @@ import { CompactBanner } from './turn/CompactBanner'
 import { AccountWalls } from './banners/AccountWalls'
 import { TurnSticky } from './turn/TurnSticky'
 import { SHOW_TURN_STICKY } from './hooks/useStickyTurn'
-import { nextReply } from './turn/next-step'
+import { lastSettling, nextReply } from './turn/next-step'
 import { trace } from '../lib/trace'
 import { useT } from '../../i18n'
 import { TEST_IDS } from '../../testids'
@@ -83,7 +83,7 @@ export function Thread({ sessionId }: { sessionId: string }) {
 
   const metas = turnMeta(view.blocks)
   const last = view.blocks.length - 1
-  const lastUser = view.blocks.findLastIndex((b) => b.kind === 'user')
+  const settling = lastSettling(view.blocks)
 
   return (
     <ThreadEngineContext.Provider value={scope}>
@@ -132,8 +132,8 @@ export function Thread({ sessionId }: { sessionId: string }) {
                         draining={latest && draining}
                         running={running}
                         folded={foldedRepeats.has(blockKey(b))}
-                        followed={i < lastUser}
-                        reply={nextReply(view.blocks[i - 1], b)}
+                        followed={i < settling}
+                        reply={b.kind === 'user' ? nextReply(line.shown, b.item) : undefined}
                       />
                     )
                   })}

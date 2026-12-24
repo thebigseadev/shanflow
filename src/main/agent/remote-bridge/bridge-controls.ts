@@ -1,13 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type {
-  PermissionMode as SdkPermissionMode,
   SDKControlRequest,
   SDKControlResponse,
   SDKMessage
 } from '@anthropic-ai/claude-agent-sdk'
 import type { AttachBridgeSessionOptions } from '@anthropic-ai/claude-agent-sdk/bridge'
 import { randomUUID } from 'crypto'
-import { DEFAULT_MODEL, type ModelId, type PermissionDecision, type PermissionMode } from '@shared/protocol'
+import { DEFAULT_MODEL, type ModelId, type PermissionDecision } from '@shared/protocol'
 import type { BridgeClose, BridgeInboundSink, BridgePermissionMirror } from '../../ports'
 
 const CLOSE_VERDICTS: Readonly<Record<number, BridgeClose>> = {
@@ -110,18 +109,6 @@ export function shuttingDownFrame(cseId: string): SDKMessage {
   }
 }
 
-const APP_MODES: Readonly<Partial<Record<SdkPermissionMode, PermissionMode>>> = {
-  default: 'default',
-  acceptEdits: 'acceptEdits',
-  plan: 'plan',
-  auto: 'auto',
-  bypassPermissions: 'bypass'
-}
-
-export function appPermissionMode(mode: SdkPermissionMode): PermissionMode | undefined {
-  return APP_MODES[mode]
-}
-
 export interface BridgeCallbackParams {
   readonly sessionId: string
   readonly sink: BridgeInboundSink
@@ -160,12 +147,7 @@ export function bridgeCallbacks(p: BridgeCallbackParams): BridgeCallbacks {
       sink.onSetModel(sessionId, id)
       return { ok: true }
     },
-    onSetPermissionMode: (mode) => {
-      const app = appPermissionMode(mode)
-      if (!app) return { ok: false, error: `unsupported permission mode: ${mode}` }
-      sink.onSetPermissionMode(sessionId, app)
-      return { ok: true }
-    },
+    onSetPermissionMode: () => ({ ok: false, error: 'Change the permission mode on the computer.' }),
     onSetMaxThinkingTokens: () => sink.onUnsupportedControl(sessionId, 'set-max-thinking-tokens'),
     onClose: (code) => {
       const close = classifyClose(code)

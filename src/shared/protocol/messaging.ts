@@ -122,6 +122,7 @@ export type MessagingEvent =
       title?: string
       trusted?: boolean
       relation?: FamilyRelation
+      late?: true
     })
   | (BaseEvent & { type: 'message.blocked'; targetTitle: string; body: string })
   | (BaseEvent & { type: 'message.declined'; sendId: string })

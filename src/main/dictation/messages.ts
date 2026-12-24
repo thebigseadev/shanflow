@@ -2,6 +2,7 @@
 import type { DictationLang } from '@shared/protocol'
 
 export type WorkerInput =
+  | { type: 'load'; dir: string }
   | { type: 'start'; lang: DictationLang; dir: string }
   | { type: 'audio'; samples: Float32Array }
   | { type: 'stop' }

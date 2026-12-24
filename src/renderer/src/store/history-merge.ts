@@ -46,7 +46,10 @@ export function reconcile(prev: ThreadItem[], read: ThreadItem[]): ThreadItem[] 
   while (tailStart > 0 && isLiveOnly(prev[tailStart - 1]!)) tailStart--
   const kept = keepShownIds(prev, read, isLiveOnly)
   const shown = new Set(kept.map(roleId))
-  const carriedTail = prev.slice(tailStart).filter((it) => !shown.has(roleId(it)))
+  const recorded = new Set(kept.flatMap((it) => (it.role === 'action' && it.sent?.sendId) || []))
+  const carriedTail = prev
+    .slice(tailStart)
+    .filter((it) => !shown.has(roleId(it)) && !(it.role === 'sent' && recorded.has(it.sendId)))
   return keepUnchanged([...carryOpenCards(prev, kept, tailStart), ...carriedTail], prev)
 }
 

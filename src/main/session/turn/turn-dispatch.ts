@@ -49,6 +49,7 @@ export interface SendExtras {
   delivery?: 'steer' | 'fresh' | 'auto' | 'queue' | undefined
   origin?: 'remote' | undefined
   auto?: true | undefined
+  keepHeldCards?: true | undefined
   now?: boolean | undefined
 }
 
@@ -162,7 +163,7 @@ export class TurnDispatcher {
     countAttachments(this.ports.usage, extras.attachments)
     const steering = extras.delivery === 'fresh' ? undefined : liveSteering(this.registry, sessionId)
     this.seams.events.publish('userPrompted', sessionId, extras.auto)
-    this.seams.gates.dropHeldGates(sessionId)
+    if (!extras.keepHeldCards) this.seams.gates.dropHeldGates(sessionId)
     if (mention?.id) this.registry.setTarget(sessionId, mention.id)
     const attachMarker = buildAttachedFilesMarker(
       (extras.attachments?.files ?? [])

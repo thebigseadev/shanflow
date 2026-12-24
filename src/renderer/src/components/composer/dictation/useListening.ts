@@ -12,8 +12,6 @@ const api = window.api
 export type DictPhase = 'off' | 'listening' | 'settling'
 export type ListenOutcome = 'listening' | 'denied' | 'nomic' | 'cantrun' | 'calledoff'
 
-const SETTLE_MS = 30_000
-
 export interface Composer {
   rich: RefObject<RichInputHandle | null>
   cbarRef: RefObject<HTMLDivElement | null>
@@ -45,11 +43,11 @@ export function useListening(cx: Composer, onFailed: () => void) {
     mic.current?.close()
     mic.current = null
   }
-  const end = (words: 'keep' | 'drop'): void => {
+  const end = (words: 'keep' | 'drop', allHeard = false): void => {
     latest.current.rich.current?.dictate({ end: words })
     latest.current.sync()
     setPhase('off')
-    settled.current?.()
+    if (allHeard) settled.current?.()
     settled.current = null
   }
 
@@ -62,9 +60,6 @@ export function useListening(cx: Composer, onFailed: () => void) {
       closeMic()
       setPhase('settling')
       void api.stopDictation()
-      const cap = setTimeout(() => end('keep'), SETTLE_MS)
-      const done = settled.current
-      settled.current = () => (clearTimeout(cap), done())
     })
   }
 
@@ -106,12 +101,13 @@ export function useListening(cx: Composer, onFailed: () => void) {
     () =>
       onDictationFeed((e) => {
         if (e.type === 'dictation.text') {
+          if (phaseRef.current === 'off') return
           if (e.text) heard.current = true
           latest.current.rich.current?.dictate({ text: e.text, final: e.final })
           return latest.current.sync()
         }
         if (e.type === 'dictation.ready') return setReady(true)
-        if (e.type === 'dictation.settled') return void (phaseRef.current === 'settling' && end('keep'))
+        if (e.type === 'dictation.settled') return void (phaseRef.current === 'settling' && end('keep', !e.unheard))
         if (phaseRef.current === 'off') return
         cancel()
         failed.current()

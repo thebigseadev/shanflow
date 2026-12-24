@@ -10,7 +10,7 @@ export type DictationEvent =
   | { type: 'dictation.model'; model: DictationModel }
   | { type: 'dictation.ready' }
   | { type: 'dictation.text'; text: string; final: boolean }
-  | { type: 'dictation.settled' }
+  | { type: 'dictation.settled'; unheard?: boolean }
   | { type: 'dictation.failed' }
 
 export interface DictationApi {

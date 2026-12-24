@@ -4,7 +4,6 @@ import type {
   AgentEvent,
   ModelId,
   PermissionDecision,
-  PermissionMode,
   PermissionRequest,
   RemoteSyncReason,
   RemoteSyncStatus,
@@ -39,7 +38,6 @@ export interface RemoteSyncHost {
   answerPermission(sessionId: string, requestId: string, decision: PermissionDecision): void
   interrupt(sessionId: string): void
   setModel(sessionId: string, model: ModelId): void
-  setPermissionMode(sessionId: string, mode: PermissionMode): void
 }
 
 export class RemoteSyncCoordinator implements BridgeInboundSink {
@@ -147,10 +145,6 @@ export class RemoteSyncCoordinator implements BridgeInboundSink {
 
   public onSetModel(sessionId: string, model: ModelId): void {
     this.host.setModel(sessionId, model)
-  }
-
-  public onSetPermissionMode(sessionId: string, mode: PermissionMode): void {
-    this.host.setPermissionMode(sessionId, mode)
   }
 
   public onUnsupportedControl(_sessionId: string, _control: 'set-max-thinking-tokens'): void {}

@@ -27,7 +27,11 @@ export function parseNextStep(args: unknown): NextStep | undefined {
   return ask ? { recap, ask, buttons } : { recap, buttons }
 }
 
-const replyHead = (step: NextStep): string => `${step.ask ?? ''}\n${step.recap}\n→ `
+const ARROW = '\n→ '
+
+const replyHead = (step: NextStep): string => `${step.ask ?? ''}\n${step.recap}${ARROW}`
+
+export const mayBeNextStepReply = (text: string): boolean => text.includes(ARROW)
 
 export function nextStepReplyText(step: NextStep, label: string): string {
   return replyHead(step) + label

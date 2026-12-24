@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { AgentQuestion } from '@shared/protocol'
+import type { AgentQuestion, SendOutcome } from '@shared/protocol'
 
 export interface QuestionAnchor {
   turnId: string
@@ -20,8 +20,14 @@ export interface AnsweredQuestionEntry {
   afterItemId?: string | undefined
 }
 
+export interface LateSendEntry {
+  sendId: string
+  outcome: SendOutcome
+  at: number
+}
+
 export interface AnsweredQuestionStore {
-  record(agentSessionId: string, entry: AnsweredQuestionEntry): void
+  record(agentSessionId: string, entry: AnsweredQuestionEntry | LateSendEntry): void
   delete(agentSessionId: string): void
   copy(fromAgentSessionId: string, toAgentSessionId: string): void
 }

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { ModelId, PermissionDecision, PermissionMode, RemoteSyncLink } from '@shared/protocol'
+import type { ModelId, PermissionDecision, RemoteSyncLink } from '@shared/protocol'
 
 export type BridgeCloseReason =
   | 'jwt-expired'
@@ -60,7 +60,6 @@ export interface BridgeInboundSink {
   onPermissionAnswer(sessionId: string, requestId: string, decision: PermissionDecision): void
   onInterrupt(sessionId: string): void
   onSetModel(sessionId: string, model: ModelId): void
-  onSetPermissionMode(sessionId: string, mode: PermissionMode): void
   onUnsupportedControl(sessionId: string, control: 'set-max-thinking-tokens'): void
   onClose(sessionId: string, close: BridgeClose): void
 }

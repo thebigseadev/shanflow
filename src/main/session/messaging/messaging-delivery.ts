@@ -52,7 +52,7 @@ export interface TurnStarter {
   mirrorPrompt(sessionId: string, text: string, ids: string[]): void
 }
 
-type MessageHubPorts = Pick<Ports, 'sessionStore' | 'chatStore' | 'projectStore' | 'remoteBridge' | 'settings'>
+type MessageHubPorts = Pick<Ports, 'sessionStore' | 'chatStore' | 'answeredQuestions' | 'projectStore' | 'remoteBridge' | 'settings'>
 
 export class MessageHub {
   private readonly queue: UnifiedQueue

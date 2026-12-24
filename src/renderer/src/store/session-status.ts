@@ -19,6 +19,8 @@ export function sessionStatus(s: StatusState, sid: string): SessionStatus | unde
 
 const WAITING = new Set<SessionStatus | undefined>(['awaiting-input', 'awaiting-permission'])
 
+export const sessionWaits = (s: StatusState, sid: string): boolean => WAITING.has(sessionStatus(s, sid))
+
 export function turnUnderWay(s: StatusState, sid: string): boolean {
   const status = sessionStatus(s, sid)
   return status === 'running' || (WAITING.has(status) && turnRunning(s, sid) && !s.runPhase[sid]?.turnDone)

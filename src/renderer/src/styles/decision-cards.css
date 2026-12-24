@@ -754,7 +754,7 @@
   margin: var(--sp-2) 0 0;
   transition: opacity 0.25s var(--ease);
 }
-.turn.assist .content > .dc.next.settled {
+.turn.assist:has(+ :is(.turn:not(.woken), .answer-turn)) > .content > :is(.dc.next, .nx-gone):last-child {
   margin-bottom: var(--tail-reserve);
 }
 .dc.next.drain-hold,

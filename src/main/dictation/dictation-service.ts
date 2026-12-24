@@ -21,16 +21,28 @@ export interface DictationServiceDeps {
 const log = logger('dictation')
 
 const IDLE_MS = 5 * 60_000
+const LOADING_MS = 2_000
+const LAST_WORDS_MS = 8_000
 
 export class DictationService {
   private worker: DictationWorker | null = null
-  private idle: ReturnType<typeof setTimeout> | undefined
+  private ready = false
+  private stopping = false
+  private timer: ReturnType<typeof setTimeout> | undefined
+  private loaded: (() => void) | undefined
 
   public constructor(private readonly deps: DictationServiceDeps) {}
 
+  public load(): Promise<void> {
+    this.ensureWorker().post({ type: 'load', dir: this.deps.models.dir() })
+    this.parkIdle()
+    return new Promise((resolve) => (this.loaded = resolve))
+  }
+
   public async start(lang: DictationLang): Promise<void> {
     if (this.deps.models.model().state !== 'ready') throw new Error('The speech model is not downloaded.')
-    clearTimeout(this.idle)
+    this.stopping = false
+    clearTimeout(this.timer)
     this.ensureWorker().post({ type: 'start', lang, dir: this.deps.models.dir() })
     this.deps.count('dictation.used')
   }
@@ -42,6 +54,8 @@ export class DictationService {
   public async stop(): Promise<void> {
     if (!this.worker) return this.deps.emit({ type: 'dictation.settled' })
     this.worker.post({ type: 'stop' })
+    this.stopping = true
+    this.awaitLastWords()
   }
 
   public cancel(): void {
@@ -50,19 +64,24 @@ export class DictationService {
   }
 
   public dispose(): void {
-    clearTimeout(this.idle)
     this.worker?.kill()
-    this.worker = null
+    this.letGo()
   }
 
   private ensureWorker(): DictationWorker {
     if (this.worker) return this.worker
     const worker = this.deps.spawn()
     worker.onMessage((m) => {
-      if (m.type === 'heard') this.deps.emit({ type: 'dictation.text', text: m.text, final: m.final })
-      else if (m.type === 'ready') {
+      if (this.worker !== worker) return
+      if (m.type === 'heard') {
+        this.deps.emit({ type: 'dictation.text', text: m.text, final: m.final })
+        this.awaitLastWords()
+      } else if (m.type === 'ready') {
         log.info(`speech model ready on ${m.backend}`)
+        this.ready = true
+        this.loaded?.()
         this.deps.emit({ type: 'dictation.ready' })
+        this.awaitLastWords()
       } else if (m.type === 'settled') {
         this.deps.emit({ type: 'dictation.settled' })
         this.parkIdle()
@@ -74,15 +93,37 @@ export class DictationService {
     })
     worker.onExit(() => {
       if (this.worker !== worker) return
-      this.worker = null
+      this.letGo()
       this.deps.emit({ type: 'dictation.failed' })
     })
     this.worker = worker
     return worker
   }
 
+  private letGo(): void {
+    clearTimeout(this.timer)
+    this.worker = null
+    this.ready = false
+    this.stopping = false
+    this.loaded?.()
+  }
+
+  private awaitLastWords(): void {
+    if (!this.stopping) return
+    clearTimeout(this.timer)
+    this.timer = setTimeout(() => this.giveUp(), this.ready ? LAST_WORDS_MS : LOADING_MS)
+  }
+
+  private giveUp(): void {
+    log.warn(this.ready ? 'no last words in time' : 'stopped before the speech model was ready')
+    this.deps.emit({ type: 'dictation.settled', unheard: !this.ready })
+    if (this.ready) this.dispose()
+    else this.cancel()
+  }
+
   private parkIdle(): void {
-    clearTimeout(this.idle)
-    this.idle = setTimeout(() => this.dispose(), IDLE_MS)
+    this.stopping = false
+    clearTimeout(this.timer)
+    this.timer = setTimeout(() => this.dispose(), IDLE_MS)
   }
 }

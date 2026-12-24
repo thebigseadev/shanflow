@@ -24,15 +24,12 @@ import { outcomeSaid } from './send-outcome'
 import { offeredFor, pickTarget } from './target-match'
 import { liveSteering } from '../turn/live-steering'
 import { messageTitle } from '../../transcript'
-import { FAMILY_NOTE, TRUSTED_NOTE } from '../../message-card'
+import { FAMILY_NOTE, sendHeld, TRUSTED_NOTE } from '../../message-card'
 import { logger } from '../../platform/logger'
 
 const dlog = logger('send-resolver')
 
 const SEND_ABORTED = 'Cancelled: the call ended before the send was confirmed — nothing was sent.'
-
-const SEND_HELD =
-  "Not sent yet — the user hasn't confirmed it and may be away. It goes out if they approve it, so don't send it again; say in your reply that it's waiting for them."
 
 interface ConfirmedSend {
   from: Session
@@ -41,6 +38,7 @@ interface ConfirmedSend {
   title: string | undefined
   needsResponse: boolean | undefined
   delivery: SendDelivery
+  heldId?: string | undefined
 }
 
 const skipMark = (auto: boolean, relation: FamilyRelation | undefined): { relation?: FamilyRelation; trusted?: true } =>
@@ -49,7 +47,7 @@ const skipMark = (auto: boolean, relation: FamilyRelation | undefined): { relati
 const skipNote = (auto: boolean, relation: FamilyRelation | undefined): string =>
   !auto ? '' : relation ? FAMILY_NOTE[relation] : TRUSTED_NOTE
 
-type SendResolverPorts = Pick<Ports, 'sessionStore' | 'projectStore' | 'projectLinks' | 'chatStore' | 'usage'>
+type SendResolverPorts = Pick<Ports, 'sessionStore' | 'projectStore' | 'projectLinks' | 'chatStore' | 'usage' | 'answeredQuestions'>
 
 export interface SendResolverDeps {
   ports: SendResolverPorts
@@ -148,10 +146,11 @@ export class SendResolver {
     const verdict = await this.confirmSend(from, targetSession, { body, title, needsResponse, mentioned, delivery }, signal)
     const send = { from, target: targetSession, body, title, needsResponse, delivery }
     if (verdict.held) {
+      const heldId = randomUUID()
       void verdict.held.then(async (later) => {
-        if (later.ok) await this.complete(send, later.editedBody, false)
+        if (later.ok) await this.complete({ ...send, heldId }, later.editedBody, false)
       })
-      return SEND_HELD
+      return sendHeld(heldId)
     }
     if (!verdict.ok) return 'Send cancelled by the user.'
     return this.complete(send, verdict.editedBody, verdict.auto)
@@ -171,7 +170,7 @@ export class SendResolver {
     const msg: Omit<QueuedMessage, 'seq'> = {
       from: { title: from.title, project: project?.name ?? '' },
       fromId: from.id,
-      sendId: randomUUID(),
+      sendId: send.heldId ?? randomUUID(),
       text: outBody,
       ...titled,
       ...reply,
@@ -179,17 +178,25 @@ export class SendResolver {
     }
     this.deps.bumpInbox(target.id, from.id)
     const outcome = await this.deliver(target, msg, send.delivery)
-    this.deps.ports.usage?.count('message.sent')
+    this.announce(send, msg.sendId, outcome, skipMark(auto, relation))
+    return outcomeSaid(outcome, target.title, this.deps.queue.isPaused(target.id)) + skipNote(auto, relation)
+  }
+
+  private announce({ from, target, title, heldId }: ConfirmedSend, sendId: string, outcome: SendOutcome, skipped: ReturnType<typeof skipMark>): void {
+    const { usage, sessionStore, answeredQuestions } = this.deps.ports
+    usage?.count('message.sent')
+    const agentSessionId = heldId && sessionStore.getSession(from.id)?.agentSessionId
+    if (agentSessionId) answeredQuestions?.record(agentSessionId, { sendId, outcome, at: Date.now() })
     this.deps.emit({
       type: 'message.sent',
       sessionId: from.id,
       targetTitle: target.title,
       outcome,
-      sendId: msg.sendId,
-      ...titled,
-      ...skipMark(auto, relation)
+      sendId,
+      ...(title && { title }),
+      ...skipped,
+      ...(heldId && { late: true })
     })
-    return outcomeSaid(outcome, target.title, this.deps.queue.isPaused(target.id)) + skipNote(auto, relation)
   }
 
   private reportToParent(send: ConfirmedSend, body: string, auto: boolean): string {
@@ -204,8 +211,7 @@ export class SendResolver {
     }
     const { queued } = this.deps.reportSend(target.id, row, this.deps.host.isMidTurn(from.id))
     const outcome = queued ? this.waiting(target.id, 'queue') : 'started'
-    this.deps.ports.usage?.count('message.sent')
-    this.deps.emit({ type: 'message.sent', sessionId: from.id, targetTitle: target.title, outcome, sendId: randomUUID(), ...(title && { title }), ...skipMark(auto, 'parent') })
+    this.announce(send, send.heldId ?? randomUUID(), outcome, skipMark(auto, 'parent'))
     const said = queued ? outcomeSaid(outcome, target.title, this.deps.queue.isPaused(target.id)) : `Delivered to "${target.title}".`
     return said + skipNote(auto, 'parent')
   }

@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AgentEvent, PermissionDecision } from '@shared/protocol'
-import { applySessionMode } from '../session-mode'
 import { DEFAULT_MODEL } from '@shared/protocol'
 import { logger } from '../../platform/logger'
 import type { Ports } from '../../ports'
@@ -39,8 +38,7 @@ export function buildRemoteSync(wiring: RemoteSyncWiring): RemoteSyncCoordinator
     },
     answerPermission: (id, requestId, decision) => answerFromPhone(gates, plans, { id, requestId, decision }),
     interrupt: (id) => void engine.interrupt(id),
-    setModel: (id, model) => ports.settings.saveSessionOptions(id, { model }),
-    setPermissionMode: (id, mode) => applySessionMode(ports, (s) => engine.liveRun(s), id, mode)
+    setModel: (id, model) => ports.settings.saveSessionOptions(id, { model })
   }
   return new RemoteSyncCoordinator(emit, ports, host)
 }

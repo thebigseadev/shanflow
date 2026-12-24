@@ -36,7 +36,11 @@ export function dictationHandlers(
   }
   return {
     getDictationModel: () => models.model(),
-    downloadDictationModel: async () => announce(await models.download((model) => ctx.emit({ type: 'dictation.model', model }))),
+    downloadDictationModel: async () => {
+      const model = await models.download((m) => ctx.emit({ type: 'dictation.model', model: m }))
+      if (model.state === 'ready') await service.load()
+      return announce(model)
+    },
     cancelDictationDownload: () => models.cancelDownload(),
     removeDictationModel: async () => {
       service.dispose()

@@ -153,7 +153,7 @@ function buildTurnCore(deps: SessionCollaboratorDeps): TurnCore {
     answeredQuestions: ports.answeredQuestions,
     usage: ports.usage,
     deadlineMs: Number(process.env.SHANFLOW_UNATTENDED_DEADLINE_MS) || undefined,
-    sendPrompt: (id, prompt) => engine.sendPrompt(id, prompt),
+    sendPrompt: (id, prompt) => engine.sendPrompt(id, prompt, {}, { keepHeldCards: true }),
     sendOwnPrompt: (id, text, answer) => messages.sendOwnNow(id, text, answer),
     acceptEdits: (id) => applySessionMode(ports, (s) => engine.liveRun(s), id, 'acceptEdits')
   })
@@ -293,6 +293,6 @@ function buildPlanCoordinator(deps: SessionCollaboratorDeps, core: TurnCore): Pl
     agentSessionId: (id) => ports.sessionStore.getSession(id)?.agentSessionId,
     recordDecision: recordPlanDecision,
     emit,
-    sendPrompt: (id, prompt) => engine.sendPrompt(id, prompt)
+    sendPrompt: (id, prompt) => engine.sendPrompt(id, prompt, {}, { keepHeldCards: true })
   })
 }

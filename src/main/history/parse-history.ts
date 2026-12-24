@@ -4,7 +4,7 @@ import { isSessionStart } from '@shared/tool-kind'
 import { AgentNames } from '../agent-names'
 import { extractText, isToolDenial } from '../tool-format'
 import { toolCard, toolResult } from '../tool-card'
-import { sentMark } from '../message-card'
+import { heldSendId, sentMark } from '../message-card'
 import {
   TaskPlanAccumulator,
   MessageBlocks,
@@ -27,7 +27,7 @@ import {
 } from '../transcript'
 import type { PlanDecisionEntry } from '../transcript/plan-decision-sidecar'
 import type { FrameContentBlock, TranscriptFrame } from './transcript-frame'
-import type { AnsweredQuestionEntry } from '../ports'
+import type { AnsweredQuestionEntry, LateSendEntry } from '../ports'
 import { diffFromToolUse } from './history-diff'
 import { ReplayEnds } from './replay-ends'
 import { HeldPrompts } from './held-prompts'
@@ -45,6 +45,7 @@ export interface ParseHistoryOpts {
   deadRoots?: string[]
   planDecisions?: Map<string, PlanDecisionEntry>
   answered?: Map<string, AnsweredQuestionEntry>
+  lateSends?: Map<string, LateSendEntry>
   cwd?: string
 }
 
@@ -67,7 +68,8 @@ export function* replaySteps(frames: TranscriptFrame[], opts: ParseHistoryOpts):
       partials: opts.partials ?? {},
       sidecar: opts.sidecar ?? new Map(),
       planDecisions: opts.planDecisions ?? new Map(),
-      answered: opts.answered ?? new Map()
+      answered: opts.answered ?? new Map(),
+      lateSends: opts.lateSends ?? new Map()
     },
     opts.cwd
   )
@@ -273,8 +275,15 @@ class ReplayState {
       return
     }
     if (item.card.kind !== 'message') return
+    const text = extractText(block.content)
+    const late = this.sidecars.lateSends.get(heldSendId(text) ?? '')
+    if (late) {
+      item.card.resultLabel = 'sent'
+      item.sent = { ...late }
+      return
+    }
     if (item.card.resultLabel !== 'sent' && item.card.resultLabel !== 'queued') return
-    item.sent = { ...(at !== undefined ? { at } : {}), ...sentMark(extractText(block.content)) }
+    item.sent = { ...(at !== undefined ? { at } : {}), ...sentMark(text) }
   }
 
   private pushPrompt(

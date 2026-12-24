@@ -129,8 +129,9 @@ function Switching(c: Ctx) {
   )
 }
 
-function SignIn({ row, l, read, roster, signIn }: Ctx) {
-  if (signIn?.kind !== 'needs' || !isOn(row, l) || localDetail({ row, l, roster } as Ctx)) return null
+function SignIn(c: Ctx) {
+  const { row, l, read, roster, signIn } = c
+  if (signIn?.kind !== 'needs' || !isOn(row, l) || localDetail(c)) return null
   const name = pluginOf(row).name
   return <SignInButton row={row} label={name} kind={read.capabilities.connectorKind} retry={signIn.retry} viaTerminal={roster.signIns.viaTerminal(row.name)} onSignIn={() => roster.signIns.start(row)} />
 }

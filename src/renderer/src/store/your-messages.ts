@@ -3,5 +3,7 @@ import type { ThreadItem } from './thread-types'
 
 type Sent = Extract<ThreadItem, { role: 'user' }>
 
+export const sentByYou = (i: Sent): boolean => !i.from && !i.nest
+
 export const yourMessages = (items: readonly ThreadItem[]): Sent[] =>
-  items.filter((i): i is Sent => i.role === 'user' && !i.from && !i.answer && !i.nest)
+  items.filter((i): i is Sent => i.role === 'user' && sentByYou(i) && !i.answer)

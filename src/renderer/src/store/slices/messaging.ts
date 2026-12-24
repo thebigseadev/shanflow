@@ -187,7 +187,7 @@ export const messagingEvents: EventHandlers<
       relation: e.relation
     }
     const items = get().threads[sid] ?? []
-    const card = openSendCard(items, e.title)
+    const card = e.late ? undefined : openSendCard(items, e.title)
     const record: ThreadItem = card ? { ...card, send } : { id: nextId(), role: 'sent', ...send, title: e.title }
     const rest = card ? items.filter((it) => it !== card) : items
     set((s) => ({ threads: { ...s.threads, [sid]: placeSendRecord(rest, record, e.targetTitle) } }))

@@ -1,12 +1,16 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { NextStep } from '@shared/protocol'
 import { isWrapUp } from '@shared/tool-kind'
-import { nextStepReplyLabel } from '@shared/next-step'
+import { mayBeNextStepReply, nextStepReplyLabel } from '@shared/next-step'
 import type { ThreadItem } from '../../../store'
+import { sentByYou } from '../../../store/your-messages'
 import type { Block } from '../blocks'
 
-const isWrapUpItem = (it: ThreadItem): it is Extract<ThreadItem, { role: 'action' }> =>
-  it.role === 'action' && isWrapUp(it.card.tool)
+type ActionItem = Extract<ThreadItem, { role: 'action' }>
+type AskItem = ActionItem & { card: { nextStep: NextStep } }
+
+const isWrapUpItem = (it: ThreadItem): it is ActionItem => it.role === 'action' && isWrapUp(it.card.tool)
+const asksNextStep = (it: ThreadItem): it is AskItem => isWrapUpItem(it) && !!it.card.nextStep?.ask
 
 export type NextForm = { id: string; step: NextStep } | undefined
 export type NextReply = { step: NextStep; label: string }
@@ -14,13 +18,19 @@ export type NextReply = { step: NextStep; label: string }
 export function withoutWrapUp(items: ThreadItem[]): { items: ThreadItem[]; next?: NextForm } {
   if (!items.some(isWrapUpItem)) return { items }
   let next: NextForm
-  for (const it of items) if (isWrapUpItem(it) && it.card.nextStep?.ask) next = { id: it.id, step: it.card.nextStep }
+  for (const it of items) if (asksNextStep(it)) next = { id: it.id, step: it.card.nextStep }
   return { items: items.filter((it) => !isWrapUpItem(it)), next }
 }
 
-export function nextReply(prev: Block | undefined, cur: Block): NextReply | undefined {
-  if (cur.kind !== 'user' || prev?.kind !== 'assist') return undefined
-  const step = withoutWrapUp(prev.items).next?.step
-  const label = step && nextStepReplyLabel(step, cur.item.text)
-  return label ? { step: step!, label } : undefined
+export const lastSettling = (blocks: Block[]): number =>
+  blocks.findLastIndex((b) => (b.kind === 'user' ? sentByYou(b.item) : b.items.some(asksNextStep)))
+
+export function nextReply(items: ThreadItem[], sent: ThreadItem): NextReply | undefined {
+  if (sent.role !== 'user' || !mayBeNextStepReply(sent.text)) return undefined
+  for (let i = items.lastIndexOf(sent) - 1; i >= 0; i--) {
+    const it = items[i]!
+    const label = asksNextStep(it) && nextStepReplyLabel(it.card.nextStep, sent.text)
+    if (label) return { step: it.card.nextStep, label }
+  }
+  return undefined
 }

@@ -79,7 +79,7 @@ import {
 } from './history/history'
 import { getWorkflowAgentHistory, subAgentDroppedTokens, subAgentEffort } from './history/workflow-agent-transcript'
 import { recordInterruptedPartial, getInterruptedPartials, deleteInterruptedPartials, copyInterruptedPartials } from './interrupted'
-import { recordAnsweredQuestion, getAnsweredQuestions, deleteAnsweredQuestions, copyAnsweredQuestions } from './answered-questions'
+import { recordAnsweredQuestion, getAnsweredQuestions, getLateSends, deleteAnsweredQuestions, copyAnsweredQuestions } from './answered-questions'
 import { getChanges, getBranchChanges } from './changes/changes-service'
 import { gitBranch, initRepo, listBranches } from './changes/git-exec'
 import { branchTipChanges, commitChanges, commitsNamed, fileLog, gitLog } from './changes/git-history'
@@ -136,7 +136,7 @@ export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppP
       getHistory(
         projectPath,
         agentSessionId,
-        { partials: getInterruptedPartials(agentSessionId), answered: getAnsweredQuestions(agentSessionId) },
+        { partials: getInterruptedPartials(agentSessionId), answered: getAnsweredQuestions(agentSessionId), lateSends: getLateSends(agentSessionId) },
         opts
       ),
     getWorkflowAgentHistory,

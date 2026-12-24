@@ -28,30 +28,30 @@ function messageStart(top: ThreadItem[], end: number, isNotice: (it: ThreadItem)
 
 const hasStep = (items: ThreadItem[]): boolean => items.some((it) => !NOT_A_STEP.has(it.role))
 
-const waitsOnUser = (it: ThreadItem): boolean =>
-  (it.role === 'permission' || it.role === 'elicitation' || (it.role === 'question' && !it.async)) && it.status === 'pending'
+export const waitsOnUser = (it: ThreadItem): boolean =>
+  'status' in it && it.status === 'pending' && !(it.role === 'question' && it.async)
 
 export function foldPoints(
   items: ThreadItem[],
   trailing: ThreadItem[],
   isNotice: (it: ThreadItem) => boolean,
-  running = false
+  waiting = false
 ): FoldPoint[] {
   const top = items.filter((it) => !subAgentParentId(it))
   const cuts = top.flatMap((it, i) => (isAnswerCard(it) ? [i] : [])).slice(0, MAX_CUTS)
   const points: FoldPoint[] = []
+  const folds = (work: ThreadItem[]): boolean => hasStep(work) && !(waiting && work.some(waitsOnUser))
   let from = 0
   let after: string | undefined
   cuts.forEach((cut, seg) => {
     const start = messageStart(top, cut, isNotice)
-    if (hasStep(top.slice(from, start))) points.push({ id: top[start]!.id, seg, after, last: false })
+    if (folds(top.slice(from, start))) points.push({ id: top[start]!.id, seg, after, last: false })
     from = cut + 1
     after = top[cut]!.id
   })
   if (trailing.length > 0) return points
   const start = messageStart(top, top.length, isNotice)
-  const work = top.slice(from, start)
-  if (start < top.length && hasStep(work) && !(running && work.some(waitsOnUser)))
+  if (start < top.length && folds(top.slice(from, start)))
     points.push({ id: top[start]!.id, seg: cuts.length, after, last: true })
   return points
 }

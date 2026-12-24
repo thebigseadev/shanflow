@@ -13,13 +13,15 @@ export function serveRecognizer(load: (dir: string) => Promise<Engine>, port: Wo
   let engine: Promise<Engine> | null = null
   let run: Transcriber | null = null
 
+  const ready = ({ backend }: Engine): void => port.post({ type: 'ready', backend })
+  const failed = (err: unknown): void => port.post({ type: 'failed', reason: err instanceof Error ? err.message : String(err) })
   const start = (lang: DictationLang, dir: string): void => {
     run?.cancel()
     engine ??= load(dir)
-    engine.then(({ backend }) => port.post({ type: 'ready', backend }), () => undefined)
+    engine.then(ready, () => undefined)
     run = new Transcriber(engine, lang, {
       heard: (words) => port.post({ type: 'heard', ...words }),
-      failed: (err) => port.post({ type: 'failed', reason: err instanceof Error ? err.message : String(err) })
+      failed
     })
   }
   const stop = async (): Promise<void> => {
@@ -30,6 +32,7 @@ export function serveRecognizer(load: (dir: string) => Promise<Engine>, port: Wo
     port.post({ type: 'settled' })
   }
   port.on((m) => {
+    if (m.type === 'load') return void (engine ??= load(m.dir)).then(ready, failed)
     if (m.type === 'start') start(m.lang, m.dir)
     else if (m.type === 'audio') run?.accept(m.samples)
     else if (m.type === 'stop') void stop()

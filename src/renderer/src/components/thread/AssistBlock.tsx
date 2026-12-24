@@ -13,9 +13,9 @@ import { renderItems } from './renderItems'
 import { sameItems, type StretchEnd } from './units'
 import { withoutUndrawn } from './undrawn'
 import { isCompaction, isNoticeItem } from './NoticeRow'
-import { foldPoints } from './answer-line'
+import { foldPoints, waitsOnUser } from './answer-line'
 import { useThreadSession } from './thread-engine'
-import { turnRunning } from '../../store/session-status'
+import { sessionWaits, turnRunning } from '../../store/session-status'
 import { withFoldLines } from './turn/TurnFold'
 import { withTurnImages } from './turn/TurnImages'
 import { TurnPicsContext, useTurnPics } from './actions/ToolPics'
@@ -102,14 +102,15 @@ export const AssistBlock = memo(function AssistBlock({
   )
   const anchorId = rawItems[0]!.id
   const sid = useThreadSession()
-  const inFlight = useStore((s) => !!latest && turnRunning(s, sid))
+  const hasOpenCard = allItems.some(waitsOnUser)
+  const waiting = useStore((s) => hasOpenCard && ((!!latest && turnRunning(s, sid)) || sessionWaits(s, sid)))
   const magnify = useMagnify('assistant', () => assistantText(items), () => anchorId)
   const foot = useSettleReveal(streaming, !!draining)
   const reveal = useRevealDrain()
   const pics = useTurnPics(items)
 
   const { body, trailing } = splitTrailing(items, isNoticeItem)
-  const points = foot.show ? foldPoints(allItems, trailing, isNoticeItem, inFlight) : []
+  const points = foot.show ? foldPoints(allItems, trailing, isNoticeItem, waiting) : []
   const [shut, setShut] = useState(0)
   const report = (seg: number, on: boolean): void => setShut((m) => (on ? m | (1 << seg) : m & ~(1 << seg)))
   const settled = streaming ? null : withFoldLines(renderItems(body, { end: stretchEnd(trailing), tucked }), points, { anchorId, fading: foot.fade, report })

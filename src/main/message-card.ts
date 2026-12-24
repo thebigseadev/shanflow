@@ -3,9 +3,14 @@ import type { FamilyRelation, SendOutcome, SentMark } from '@shared/protocol'
 import type { AgentResolver } from './tool-format'
 import { messageTitle } from './transcript/inject-frame'
 
-const UNSENT = /^(Cancelled|Send cancelled|Failed|Cannot|Error|Only the main conversation|The message bus is not available)\b/
+const UNSENT = /^(Cancelled|Send cancelled|Not sent yet|Failed|Cannot|Error|Only the main conversation|The message bus is not available)\b/
 
 const nonBlank = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v : undefined)
+
+export const sendHeld = (sendId: string): string =>
+  `Not sent yet — the user hasn't confirmed it and may be away. It goes out if they approve it, so don't send it again; say in your reply that it's waiting for them. (Send id: ${sendId})`
+
+export const heldSendId = (text: string): string | undefined => /^Not sent yet\b.*\(Send id: ([\w-]+)\)$/s.exec(text)?.[1]
 
 export const TRUSTED_NOTE = ' (Sent on trust — no confirm.)'
 

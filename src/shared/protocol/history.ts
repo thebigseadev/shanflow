@@ -78,6 +78,7 @@ export interface SentMark {
   trusted?: true
   relation?: FamilyRelation
   outcome?: SendOutcome
+  sendId?: string
 }
 
 export interface SubAgentMeta {
