@@ -5,8 +5,13 @@ except for these parts, which keep their own licences:
 
 - `src/main/codex/server/protocol/` — types generated from OpenAI Codex, Apache License 2.0.
 - Third-party artwork listed in `build/THIRD-PARTY-NOTICES.txt`, under the licences given there.
-- The Claude and Codex logos in `src/renderer/src/components/icons/engine.tsx` — trademarks of Anthropic PBC and
-  OpenAI. They are not licensed here.
+- The Claude, Codex and Antigravity logos in `src/renderer/src/components/icons/engine.tsx` — trademarks of Anthropic
+  PBC, OpenAI and Google. They are not licensed here.
+
+In addition to the rights the PolyForm Strict License gives you, you may use and modify the software for personal use,
+and for internal use within your organisation. This permission does not allow you to distribute the software or any
+modified version of it, and it does not cover the parts listed above or the ShanFlow name and logo. The other terms of
+the PolyForm Strict License apply to this permission too.
 
 The licences grant no rights to the ShanFlow name or logo.
 

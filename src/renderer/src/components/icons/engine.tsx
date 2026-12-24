@@ -1,4 +1,4 @@
-// The Claude logo is a trademark of Anthropic PBC and the Codex logo of OpenAI; neither is licensed here.
+// The Claude logo is a trademark of Anthropic PBC, the Codex logo of OpenAI and the Antigravity logo of Google; none is licensed here.
 import { useId, type SVGProps } from 'react'
 import type { AgentEngine } from '@shared/protocol'
 
