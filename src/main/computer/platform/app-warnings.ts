@@ -51,6 +51,7 @@ const RULES: WarningRule[] = [
       'org.bitcoinfoundation.bitcoin-qt',
       'com.sparrowwallet.sparrow',
       'org.monero-project.monero-wallet-gui',
+      'cc.nault', // Nault, the Nano (XNO) wallet
       'com.binance.binancedesktop',
       'exodus.exe',
       'ledger live.exe',
@@ -60,11 +61,12 @@ const RULES: WarningRule[] = [
       'bitcoin-qt.exe',
       'sparrow.exe',
       'monero-wallet-gui.exe',
+      'nault.exe',
       'binance.exe',
       'okx.exe'
     ],
     idPrefixes: ['electrum-'],
-    names: ['exodus', 'ledger live', 'ledger wallet', 'trezor suite', 'atomic wallet', 'bitcoin core', 'bitcoin-qt', 'sparrow', 'electrum', 'monero-wallet-gui', 'binance', 'coinbase', 'okx', 'kraken', 'kraken desktop']
+    names: ['exodus', 'ledger live', 'ledger wallet', 'trezor suite', 'atomic wallet', 'bitcoin core', 'bitcoin-qt', 'sparrow', 'electrum', 'monero-wallet-gui', 'nault', 'binance', 'coinbase', 'okx', 'kraken', 'kraken desktop']
   },
   {
     warning: 'sign-in-codes',
