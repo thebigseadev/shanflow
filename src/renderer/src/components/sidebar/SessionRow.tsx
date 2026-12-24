@@ -27,6 +27,9 @@ const isoTip = (s: Session, iso: { branch?: string }, t: T): string => {
   return iso.branch ? t('chrome.session.isolatedOn', { branch: iso.branch }) : t('chrome.session.isolated')
 }
 
+const nameTip = (name: string, s: Session, iso: { branch?: string } | undefined, t: T): string =>
+  iso ? `${name} · ${isoTip(s, iso, t)}` : name
+
 export interface Reorder {
   manual: boolean
   dropClass: '' | ' dragging' | ' drop-before' | ' drop-after'
@@ -39,7 +42,7 @@ export interface Reorder {
 export interface RowDnd {
   manual: boolean
   start: (s: Session) => void
-  over: (e: React.DragEvent, s: Session) => void
+  over: (e: React.DragEvent, s: Session, onKid?: boolean) => void
   drop: (e: React.DragEvent, s: Session) => void
   end: () => void
 }
@@ -50,7 +53,8 @@ export function SessionRow({
   reorder,
   engine,
   nest,
-  level
+  level,
+  project
 }: {
   session: Session
   active: boolean
@@ -58,10 +62,12 @@ export function SessionRow({
   level: number
   engine?: AgentEngine | undefined
   nest?: RowNest | undefined
+  project?: string | undefined
 }) {
   const { status, unseen, offline, ask, inbox, listed, runName, repeat, picked } = useRowFacts(session)
   const verb = statusVerb(status, unseen, offline, ask)
   const iso = listed ? undefined : isolatedIn(session)
+  const name = runName ? `${session.title} · ${runName}` : session.title
   const t = useT()
   const [editing, setEditing] = useState(false)
   const [menu, setMenu] = useState<MenuPos | null>(null)
@@ -75,7 +81,7 @@ export function SessionRow({
 
   return (
     <div
-      className={`s-item${active ? ' active' : ''}${picked ? ' ms-sel' : ''}${session.archived ? ' archived' : ''}${nestClass(nest)}${reorder.dropClass}`}
+      className={`s-item${active ? ' active' : ''}${picked ? ' ms-sel' : ''}${session.archived ? ' archived' : ''}${menu ? ' menu-on' : ''}${nestClass(nest)}${reorder.dropClass}`}
       data-testid={TEST_IDS.sessionRow}
       data-tip={rowTitle(nest, session.title, status, verb)}
       role="treeitem"
@@ -88,7 +94,7 @@ export function SessionRow({
       tabIndex={-1}
       onKeyDown={rowKeys({ rename: () => setEditing(true), menu: openMenu })}
       onClick={(e) => {
-        if (editing || selectClick(e, session, nest?.role === 'child')) return
+        if (editing || selectClick(e, session)) return
         endSelection()
         log('session-select', { sessionId: session.id })
         void useStore.getState().openSession(session.id)
@@ -98,7 +104,7 @@ export function SessionRow({
         e.stopPropagation()
         if (!editing) openMenu({ x: e.clientX, y: e.clientY })
       }}
-      draggable={!editing && nest?.role !== 'child'}
+      draggable={!editing}
       onMouseDown={(e) => {
         if (e.shiftKey) e.preventDefault()
         grabbedGrip.current = !!(e.target as HTMLElement).closest('.s-title')
@@ -108,7 +114,8 @@ export function SessionRow({
           e.preventDefault()
           return
         }
-        startSessionDrag(e, session, listed ? session.worktree!.path : MAIN_CHECKOUT)
+        const place = listed ? session.worktree!.path : MAIN_CHECKOUT
+        startSessionDrag(e, session, nest?.role === 'child' ? null : place)
         reorder.onDragStart()
       }}
       onDragOver={reorder.onDragOver}
@@ -129,28 +136,22 @@ export function SessionRow({
           <span
             id={`srow-${session.id}`}
             className="s-title"
-            data-tip={runName ? `${session.title} · ${runName}` : session.title}
+            data-tip={nameTip(project ? `${name} · ${project}` : name, session, iso, t)}
             onDoubleClick={(e) => { e.stopPropagation(); setEditing(true) }}
           >
-            {runName ? `${session.title} · ${runName}` : session.title}
+            {name}
           </span>
           <FamilyMarks sessionId={session.id} nest={nest} />
           {inbox > 0 && <span className="inbox">{inbox}</span>}
-          {iso && (
-            <span
-              className="iso"
-              data-tip={isoTip(session, iso, t)}
-            >
-              <IsoMark />
-            </span>
-          )}
           <RepeatMark repeat={repeat} />
+          {project && <span className="s-from">{project}</span>}
           {}
           {engine && <EngineMark engine={engine} className="s-eng" />}
           <RowMore onOpen={openMenu} />
         </>
       )}
       <StatusGlyph glyph={rosterGlyph(status, unseen, offline)} />
+      {iso && <span className="iso"><IsoMark /></span>}
       <SessionMenu
         session={session}
         pos={menu}

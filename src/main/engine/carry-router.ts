@@ -25,7 +25,7 @@ export class CarryRouter implements EngineCarry {
 
   public into(target: AgentEngine, req: CarryRequest): Promise<CarriedConversation | undefined> {
     if (target === 'claude') return this.toClaude(req)
-    if (target === 'codex') return req.source.engine === 'claude' ? carryToCodex(this.deps, req.source) : this.twoHopToCodex(req)
+    if (target === 'codex') return req.source.engine === 'claude' ? carryToCodex(this.deps, req.source, req.seed.cwd) : this.twoHopToCodex(req)
     return this.toSeeded(target, req)
   }
 
@@ -34,11 +34,11 @@ export class CarryRouter implements EngineCarry {
   }
 
   private async twoHopToCodex(req: CarryRequest): Promise<CarriedConversation | undefined> {
-    const scratch: CarrySeedParams = { ...req.seed, model: DEFAULT_MODEL, cwd: req.source.cwd }
+    const scratch: CarrySeedParams = { ...req.seed, model: DEFAULT_MODEL }
     const budget = carryBudget(windowOf(req.seed.model))
     const seeded = await this.deps.seedClaude(await this.history(req), req.source.anchor, scratch, { engine: req.source.engine, budget })
     if (!seeded) return undefined
-    const imported = await importClaudeCopy(this.deps, seeded.agentSessionId, req.source.cwd)
+    const imported = await importClaudeCopy(this.deps, seeded.agentSessionId, req.seed.cwd)
     return { ...imported, turns: seeded.turns, summary: false, omitted: seeded.omitted }
   }
 
@@ -47,7 +47,7 @@ export class CarryRouter implements EngineCarry {
     if (!port?.seedCarry) throw new Error(`Forking onto ${ENGINE_NAME[target]} isn’t available.`)
     const items = cutBeforePrompt((await this.history(req)).items, req.source.anchor)
     const frame = renderCarry(items, req.source.engine, carryBudget(windowOf(req.seed.model)), port.carryBytes)
-    return frame && port.seedCarry(frame, req.source.cwd)
+    return frame && port.seedCarry(frame, req.seed.cwd)
   }
 
   private async history(req: CarryRequest): Promise<HistoryPage> {

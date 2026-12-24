@@ -72,6 +72,12 @@ function DictCards({ d, t }: { d: DictationVM; t: T }) {
   return null
 }
 
+function wait({ received, bytes }: Extract<DictationModel, { state: 'downloading' }>, t: T): { text: string; tip: string } {
+  if (received === bytes) return { text: t('composer.dictation.getting'), tip: t('composer.dictation.gettingTip') }
+  const progress = t('composer.dictation.progress', { done: megabytes(received), size: modelSize(bytes) })
+  return { text: progress, tip: t('composer.dictation.downloading', { progress }) }
+}
+
 function Ring({ model }: { model: DictationModel }) {
   const share = model.state === 'downloading' ? model.received / model.bytes : 0
   return (
@@ -85,16 +91,15 @@ function Ring({ model }: { model: DictationModel }) {
 export function DictationSeat({ d }: { d: DictationVM }) {
   const t = useT()
   const downloading = d.model?.state === 'downloading' ? d.model : null
-  const progress = downloading && t('composer.dictation.progress', { done: megabytes(downloading.received), size: modelSize(downloading.bytes) })
-  const note = progress ? t('composer.dictation.downloading', { progress }) : undefined
+  const waiting = downloading && wait(downloading, t)
   const blocked = d.card === 'denied' || d.card === 'cantrun'
   return (
     <span className="dict-seat">
       <DictCards d={d} t={t} />
-      {downloading ? (
+      {waiting ? (
         <>
-          <span className="dict-note" role="progressbar" aria-label={note} data-tip={note}>
-            {progress}
+          <span className="dict-note" role="progressbar" aria-label={waiting.tip} data-tip={waiting.tip}>
+            {waiting.text}
           </span>
           <button type="button" className="dict-cancel" onClick={d.cancelDownload}>
             {t('composer.dictation.cancel')}
@@ -107,7 +112,7 @@ export function DictationSeat({ d }: { d: DictationVM }) {
         type="button"
         className={`dict-mic${downloading ? ' loading' : ''}`}
         aria-label={t('composer.dictation.mic')}
-        {...(downloading ? { 'data-tip': note } : { 'data-tip': t('composer.dictation.mic'), ...keyTip('dictate') })}
+        {...(waiting ? { 'data-tip': waiting.tip } : { 'data-tip': t('composer.dictation.mic'), ...keyTip('dictate') })}
         {...tipOnceMoved}
         onClick={d.toggle}
       >

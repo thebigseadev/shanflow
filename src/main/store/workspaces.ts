@@ -5,6 +5,7 @@ import {
   DEFAULT_WORKSPACE_ID,
   SCHEMA_VERSION,
   WORKSPACE_COLORS,
+  type ProjectId,
   type Workspace,
   type WorkspaceColor,
   type WorkspaceId,
@@ -65,6 +66,13 @@ export class WorkspacesStore {
     this.persist.flush()
   }
 
+  public saveProjectOrder(workspaceId: string, projectIds: ProjectId[]): void {
+    const ws = this.data.workspaces.find((w) => w.id === workspaceId)
+    if (!ws) return
+    ws.projectOrder = projectIds
+    this.persist.flush()
+  }
+
   public removeWorkspace(workspaceId: string): WorkspaceTabs {
     if (workspaceId === DEFAULT_WORKSPACE_ID) return this.getWorkspaceTabs()
     this.data.workspaces = this.data.workspaces.filter((w) => w.id !== workspaceId)
@@ -83,6 +91,8 @@ export class WorkspacesStore {
     const project = this.data.projects.find((p) => p.id === projectId)
     if (!project || !this.data.workspaces.some((w) => w.id === workspaceId)) return
     if (project.workspaceId === workspaceId) return
+    const left = this.data.workspaces.find((w) => w.id === project.workspaceId)
+    if (left?.projectOrder) left.projectOrder = left.projectOrder.filter((id) => id !== projectId)
     project.workspaceId = asWorkspaceId(workspaceId)
     this.data.projectLinks = this.data.projectLinks.filter(
       (l) => l.a !== projectId && l.b !== projectId

@@ -100,7 +100,10 @@ export function ReaderPane({
       onLayout()
     }
     measure()
-    const ro = new ResizeObserver(measure)
+    const ro = new ResizeObserver(() => {
+      measure()
+      el.classList.add('laid-out')
+    })
     ro.observe(el)
     return () => ro.disconnect()
   }, [arith, rows, ctx, below])

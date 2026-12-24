@@ -50,7 +50,7 @@ export interface FreshWarm {
 }
 
 export type OpenerParams = TurnRequestInput &
-  Pick<StartTurnParams, 'sessionId' | 'resume' | 'model' | 'compactAt' | 'nextStepsOff' | 'chromeExtension' | 'board' | 'codexSkillsOff' | 'emit' | 'onAgentSessionId'>
+  Pick<StartTurnParams, 'sessionId' | 'resume' | 'model' | 'compactAt' | 'forkedFolderNote' | 'nextStepsOff' | 'chromeExtension' | 'board' | 'codexSkillsOff' | 'emit' | 'onAgentSessionId'>
 
 type ThreadRef = Pick<OpenedThread, 'threadId' | 'fresh'>
 
@@ -190,6 +190,7 @@ export class ThreadOpener {
     this.deps.configLayers.keep(opened.threadId, layers)
     this.sent = opened.resolvedModel
     if (opened.adopted) await this.deps.adopted.guide(handle.rpc, opened.threadId, this.params)
+    if (this.params.forkedFolderNote) await this.deps.adopted.tellFolder(handle.rpc, opened.threadId, this.params.forkedFolderNote)
     pluginsOn(handle.rpc, cwd).then(
       (on) => this.params.emit({ type: 'session.plugins', sessionId, on }),
       () => undefined

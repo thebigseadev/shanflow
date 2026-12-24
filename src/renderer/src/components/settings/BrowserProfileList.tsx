@@ -5,13 +5,14 @@ import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import { Button } from '../controls'
 import { onEscape } from '../lib/overlay/escape'
-import { profileName } from '../lib/profile-name'
+import { useShownProfiles, type ShownProfile } from '../lib/profile-name'
 import { storesToAdd } from '../lib/stores-to-add'
 import { ExtensionStoreButtons } from '../browser/ExtensionStoreButtons'
 import { RenameInput } from '../sidebar/RenameInput'
 import { InfoDot } from './controls'
 import { ExtGroup } from './ext/ExtParts'
 import { ExtItem, type ExtItemProps, type ExtMenuEntry } from './ext/ExtItem'
+import { reopenLine } from './reopen-line'
 
 const api = window.api
 
@@ -20,6 +21,7 @@ type Editing = { draft: string; tries: number }
 export function BrowserProfileList({ status }: { status: ChromeExtensionStatus }) {
   const t = useT()
   const add = storesToAdd(status)
+  const shown = useShownProfiles()
   return (
     <div className="sx-pane">
       <ExtGroup
@@ -32,14 +34,14 @@ export function BrowserProfileList({ status }: { status: ChromeExtensionStatus }
         }
       >
         {status.profiles.map((p) => (
-          <ProfileItem key={p.id} profile={p} />
+          <ProfileItem key={p.id} profile={p} shown={shown(p)} />
         ))}
         {status.turnedAway.map((browser) => (
           <ExtItem
             key={browser}
             name={browser ? t('settings.browser.ext.another', { browser }) : t('settings.browser.ext.anotherAny')}
             status="off"
-            detail={t('settings.browser.ext.needsUpdate')}
+            detail={reopenLine(t, browser)}
             state={t('settings.browser.ext.notConnected')}
           />
         ))}
@@ -48,12 +50,12 @@ export function BrowserProfileList({ status }: { status: ChromeExtensionStatus }
   )
 }
 
-function ProfileItem({ profile }: { profile: BrowserProfile }) {
+function ProfileItem({ profile, shown }: { profile: BrowserProfile; shown: ShownProfile }) {
   const t = useT()
   const [editing, setEditing] = useState<Editing | null>(null)
   const forget = useStore((s) => s.forgetBrowserProfile)
   const [forgetting, setForgetting] = useState(false)
-  const { name, inline } = profileName(profile)
+  const { name, inline } = shown
   const taken = !!editing?.tries
   const asking = forgetting && !profile.connected
 
@@ -75,7 +77,7 @@ function ProfileItem({ profile }: { profile: BrowserProfile }) {
     ? { detail: t('settings.browser.ext.taken'), detailTone: 'err' }
     : asking
       ? { detail: t('settings.browser.ext.forgetAsk') }
-      : { detail: profile.needsUpdate && t('settings.browser.ext.updateToRename') }
+      : { detail: profile.outdated && reopenLine(t, profile.browser) }
 
   return (
     <ExtItem

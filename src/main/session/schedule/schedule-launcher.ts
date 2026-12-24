@@ -105,7 +105,8 @@ export class SessionScheduleLauncher implements ScheduleLauncher {
     const runNumber = logged < RUN_LOG_CAP ? logged + 1 : undefined
     const prompt = sendsUnframed(task.prompt) ? task.prompt.trim() : buildRepeatFrame(task, run, runNumber)
     this.announce(sessionId, task, run, true)
-    await this.deps.engine.sendPrompt(sessionId, prompt, {}, { delivery: 'fresh' })
+    const byUser = attended || run.reason === 'run-now'
+    await this.deps.engine.sendPrompt(sessionId, prompt, {}, { delivery: 'fresh', keepHeldCards: byUser ? undefined : true })
     this.deps.ports.usage?.count('schedule.ran')
     if (!attended) this.deps.unattended.mark(sessionId)
   }

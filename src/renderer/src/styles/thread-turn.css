@@ -80,12 +80,12 @@
 .user-bubble.is-next {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2);
+  gap: 2px;
 }
 .user-bubble.is-next .nq {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--sp-2);
   font-size: var(--fs-read-sm);
   line-height: var(--lh-ui);
   color: var(--text-3);

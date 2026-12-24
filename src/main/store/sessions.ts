@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { asAgentSessionId, type AppSettings, type Project, type Session } from '@shared/protocol'
+import { asAgentSessionId, type AppSettings, type Project, type Session, type SessionId } from '@shared/protocol'
 import { knownEngine, sessionEngine } from '@shared/engines'
 import { STAMPED_OPTIONS, stampedOptions } from '@shared/options'
+import { nextPinRank, ranksInOrder } from '@shared/pins'
 import { withoutImportCopies } from './import-copies'
 import type { Persistence } from './store'
 
@@ -133,6 +134,20 @@ export class SessionsStore {
     if (!session) return
     if (targets.length) session.trustedSendTargets = [...targets]
     else delete session.trustedSendTargets
+    this.persist.flush()
+  }
+
+  public pinSession(sessionId: string, pinned: boolean): void {
+    const session = this.data.sessions.find((s) => s.id === sessionId)
+    if (!session || session.archived || session.parentId) return
+    if (pinned) session.pinRank ??= nextPinRank(this.data.sessions)
+    else delete session.pinRank
+    this.persist.flush()
+  }
+
+  public savePinOrder(sessionIds: SessionId[]): void {
+    const ranks = ranksInOrder(this.data.sessions, sessionIds)
+    for (const s of this.data.sessions) if (ranks.has(s.id)) s.pinRank = ranks.get(s.id)
     this.persist.flush()
   }
 }

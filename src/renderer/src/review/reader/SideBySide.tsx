@@ -1,10 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useEffect, useEffectEvent, useMemo, useRef } from 'react'
+import { useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef } from 'react'
 import { ReaderPane } from './ReaderPane'
 import { rowKey, splitRows } from './rows'
 import { anchors, mapY, spanY, type Tops } from './geometry'
 import { drawSeam, drawStrip, type DrawChange } from './draw'
-import { scrollPaneTo, stripClick, useFindingMarks, useFrame, type ViewProps } from './views'
+import { scrollPaneTo, stripClick, useFindingMarks, useFrame, useKeepPlace, type ViewProps } from './views'
 import { useRowHeights } from './useRowHeights'
 import type { RowCtx } from './PaneRow'
 
@@ -21,6 +21,8 @@ export function SideBySide({
   onFold,
   marks,
   navRef,
+  placeRef,
+  wentRef,
   findings
 }: ViewProps & { sync: boolean }): React.JSX.Element {
   const { l, r } = useMemo(() => splitRows(model.segs, model.changes.length), [model])
@@ -42,7 +44,7 @@ export function SideBySide({
   const geo = (s: Side) =>
     s === 'l' ? { tops: topsL.current, spans: l.spans } : { tops: topsR.current, spans: r.spans }
 
-  const { hits, ticks, below } = useFindingMarks(r.rows, findings, (row) => navRef.current?.toRow(rowKey(1, row)))
+  const { hits, ticks, below } = useFindingMarks(r.rows, findings, (row) => navRef.current?.toRow(rowKey(1, row)), wentRef)
   const draw = useFrame(() => {
     const pl = paneL.current
     const pr = paneR.current
@@ -73,6 +75,12 @@ export function SideBySide({
     draw()
   }
   useEffect(draw, [draws, cur, ticks])
+  const { keepPlace, holdPlace } = useKeepPlace({ placeRef, wrap }, r.rows, topsR, paneR)
+  const lineUp = useEffectEvent(() => {
+    leader.current = 'r'
+    follow('r')
+  })
+  useLayoutEffect(() => lineUp(), [wrap])
   const layout = useEffectEvent(onLayout)
   useEffect(() => {
     const ro = new ResizeObserver(() => layout())
@@ -80,7 +88,8 @@ export function SideBySide({
     return () => ro.disconnect()
   }, [])
 
-  navRef.current = {
+  useImperativeHandle(navRef, () => ({
+    keepPlace,
     toChange: (b) => {
       const c = model.changes[b]
       if (!c) return
@@ -100,7 +109,7 @@ export function SideBySide({
       const row = key % 1e7
       p.scrollTop = Math.max(0, (t[row] ?? 0) - p.clientHeight * 0.4)
     }
-  }
+  }))
 
   const base = { tok, cur, onFold, onPick: onCur }
   const ctxL: RowCtx = useMemo(() => ({ ...base, side: 'l' }), [tok, cur, onFold, onCur])
@@ -152,7 +161,7 @@ export function SideBySide({
         topsRef={topsR}
         onScroll={() => onScroll('r')}
         onLead={() => (leader.current = 'r')}
-        onLayout={onLayout}
+        onLayout={() => (holdPlace(), onLayout())}
         className="pr"
       />
       <div

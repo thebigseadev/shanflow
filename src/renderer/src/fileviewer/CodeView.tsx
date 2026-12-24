@@ -12,6 +12,7 @@ import { useT } from '../i18n'
 
 const log = trace('fileviewer')
 const MAX_HIGHLIGHT_CHARS = 300_000
+const RUN_ROWS = 40
 
 export function CodeView({
   content,
@@ -71,7 +72,22 @@ export function CodeView({
     scrollToLine(el, focusLine, rowHeight, wrap)
   }, [scrollRef, focusLine, rowHeight, wrap])
 
-  const visible = lines.slice(first, end)
+  const rows = lines.slice(first, end).map((tokens, i) => {
+    const n = first + i + 1
+    const hl = target === n
+    const marks = matchesByLine?.get(n)
+    return (
+      <div key={n} data-n={n} className={`fv-line${hl ? ' hl' : ''}${markers?.has(n) ? ' conflict-mark' : ''}`}>
+        <span className="fv-gut">
+          {n}
+          {git && <GutterMarks n={n} git={git} />}
+        </span>
+        <span className="fv-txt" style={wrap ? ({ '--indent': indentOf(tokens) } as CSSProperties) : undefined}>
+          {marks ? markLine(tokens, marks) : tokens.map(plainToken)}
+        </span>
+      </div>
+    )
+  })
 
   return (
     <div className="fv-pane show">
@@ -94,22 +110,7 @@ export function CodeView({
           <span className="fv-txt"> </span>
         </div>
         {padTop > 0 && <div style={{ height: padTop }} aria-hidden="true" />}
-        {visible.map((tokens, i) => {
-          const n = first + i + 1
-          const hl = target === n
-          const marks = matchesByLine?.get(n)
-          return (
-            <div key={n} data-n={n} className={`fv-line${hl ? ' hl' : ''}${markers?.has(n) ? ' conflict-mark' : ''}`}>
-              <span className="fv-gut">
-                {n}
-                {git && <GutterMarks n={n} git={git} />}
-              </span>
-              <span className="fv-txt" style={wrap ? ({ '--indent': indentOf(tokens) } as CSSProperties) : undefined}>
-                {marks ? markLine(tokens, marks) : tokens.map(plainToken)}
-              </span>
-            </div>
-          )
-        })}
+        {wrap ? inRuns(rows) : rows}
         {padBottom > 0 && <div style={{ height: padBottom }} aria-hidden="true" />}
       </div>
     </div>
@@ -122,6 +123,14 @@ function scrollToLine(el: HTMLElement, n: number, rowHeight: number, wrap: boole
   } else if (rowHeight > 0) {
     el.scrollTop = Math.max(0, (n - 1) * rowHeight - el.clientHeight / 2)
   }
+}
+
+function inRuns(rows: ReactNode[]): ReactNode[] {
+  return Array.from({ length: Math.ceil(rows.length / RUN_ROWS) }, (_, i) => (
+    <div key={i} className="fv-run">
+      {rows.slice(i * RUN_ROWS, (i + 1) * RUN_ROWS)}
+    </div>
+  ))
 }
 
 function plainToken(t: Line[number], j: number): ReactNode {

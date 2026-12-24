@@ -3,6 +3,8 @@ export const NATIVE_HOST_NAME = 'dev.shanflow.browser'
 const LOAD_MS = 15_000
 const RECONNECT_ALARM = 'shanflow-reconnect'
 const GROUP_COLOR = 'orange'
+const QUIET_MS = 30_000
+const CARRY_MS = 60_000
 
 function view(tab) {
   return { id: tab.id, title: tab.title ?? '', url: tab.url || tab.pendingUrl || '', active: tab.active === true }
@@ -11,19 +13,26 @@ function view(tab) {
 const NOT_THEIRS = "That tab isn't one of this session's."
 
 export class BridgeWorker {
-  constructor({ chrome, navigator = globalThis.navigator }) {
+  constructor({ chrome, navigator = globalThis.navigator, now = Date.now }) {
     this.chrome = chrome
     this.navigator = navigator
+    this.now = now
     this.port = null
     this.ready = false
     this.attached = new Set()
+    this.calls = 0
+    this.lastCall = 0
+    this.restored = Promise.resolve()
   }
 
   start() {
     const c = this.chrome
     c.alarms.onAlarm.addListener((alarm) => {
-      if (alarm.name === RECONNECT_ALARM) this.connect()
+      if (alarm.name !== RECONNECT_ALARM) return
+      this.connect()
+      void this.applyUpdate()
     })
+    c.runtime.onUpdateAvailable.addListener(() => c.storage.session.set({ updateWaiting: true }))
     c.runtime.onStartup.addListener(() => this.connect())
     c.runtime.onInstalled.addListener(() => this.connect())
     c.runtime.onMessage.addListener((msg) => {
@@ -41,8 +50,26 @@ export class BridgeWorker {
       this.send({ t: 'detached', tabId })
     })
     c.alarms.create(RECONNECT_ALARM, { periodInMinutes: 0.5 })
+    this.restored = this.restoreGroups()
     void this.setStatus('disconnected')
     this.connect()
+  }
+
+  async applyUpdate() {
+    const { session, local } = this.chrome.storage
+    const { updateWaiting } = await session.get('updateWaiting')
+    const { groups = {} } = await session.get('groups')
+    if (!updateWaiting || this.calls > 0 || this.attached.size > 0 || this.now() - this.lastCall < QUIET_MS) return
+    await local.set({ carried: { groups, at: this.now() } })
+    this.chrome.runtime.reload()
+  }
+
+  async restoreGroups() {
+    const { session, local } = this.chrome.storage
+    const { carried } = await local.get('carried')
+    if (!carried) return
+    await local.remove('carried')
+    if (this.now() - carried.at < CARRY_MS) await session.set({ groups: carried.groups })
   }
 
   connect() {
@@ -78,7 +105,8 @@ export class BridgeWorker {
 
   async hello(port) {
     const [browser, profileId] = await Promise.all([this.browserName(), this.profileId()])
-    if (this.port === port) port.postMessage({ t: 'hello', browser, profileId })
+    const { version } = this.chrome.runtime.getManifest()
+    if (this.port === port) port.postMessage({ t: 'hello', browser, profileId, version })
   }
 
   async profileId() {
@@ -101,11 +129,14 @@ export class BridgeWorker {
 
   async serve(port, { id, method, params }) {
     let reply
+    this.calls++
     try {
       reply = { t: 'res', id, result: (await this.call(method, params ?? {})) ?? null }
     } catch (err) {
       reply = { t: 'res', id, error: err instanceof Error ? err.message : String(err) }
     }
+    this.calls--
+    this.lastCall = this.now()
     if (this.port === port) port.postMessage(reply)
   }
 
@@ -139,6 +170,7 @@ export class BridgeWorker {
   }
 
   async groupOf(key) {
+    await this.restored
     const { groups = {} } = await this.chrome.storage.session.get('groups')
     const id = groups[key]
     if (id === undefined) return null

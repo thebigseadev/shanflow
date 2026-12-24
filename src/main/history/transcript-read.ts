@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import {
   chainFrames,
+  classifyUserFrame,
   dedupeTranscriptFrames,
   pruneDeadBranches,
   readTranscript,
@@ -89,6 +90,11 @@ function trimToCap(frames: TranscriptFrame[]): TranscriptFrame[] {
   return firstPrompt > 0 ? tail.slice(firstPrompt) : tail
 }
 
+function isAllowance(frame: TranscriptFrame): boolean {
+  const sent = classifyUserFrame(frame)
+  return sent?.kind === 'approval' && !sent.lateAnswers
+}
+
 function mainChainFrames(projectPath: string, agentSessionId: string): TranscriptFrame[] {
   const file = transcriptPath(projectPath, agentSessionId)
   try {
@@ -100,7 +106,7 @@ function mainChainFrames(projectPath: string, agentSessionId: string): Transcrip
 }
 
 export function replayFrames(projectPath: string, agentSessionId: string): ReadonlyArray<unknown> {
-  return trimToCap(mainChainFrames(projectPath, agentSessionId))
+  return trimToCap(mainChainFrames(projectPath, agentSessionId).filter((f) => !isAllowance(f)))
 }
 
 export function replayPromptFrames(projectPath: string, agentSessionId: string): ReadonlyArray<unknown> {

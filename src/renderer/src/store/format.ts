@@ -7,14 +7,7 @@ export { relTime, relAgo, isJustNow } from '../components/lib/rel-time'
 
 export function relShort(ts: number, now = Date.now()): string {
   const s = Math.floor((now - ts) / 1000)
-  const t = getT()
-  if (s < 60) return t('chrome.time.seconds', { n: Math.max(1, s) })
-  if (s < 3600) {
-    const r = s % 60
-    const m = Math.floor(s / 60)
-    return r ? t('chrome.time.minutesSeconds', { m, s: r }) : t('chrome.time.minutes', { n: m })
-  }
-  return relTime(ts, now)
+  return s < 60 ? getT()('chrome.time.seconds', { n: Math.max(1, s) }) : relTime(ts, now)
 }
 
 export function absoluteTime(ts: number): string {

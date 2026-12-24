@@ -163,7 +163,7 @@ export const messagingEvents: EventHandlers<
     log('message.injected', { sid, from: e.from, steer: !!e.steer })
     const cid = e.steer ? e.clientMsgId : undefined
     appendItem(set, sid, {
-      ...userBubble(cid ?? nextId(), { text: e.body }, !!cid),
+      ...userBubble(e.clientMsgId ?? nextId(), { text: e.body }, !!cid),
       from: e.from,
       ...(e.title ? { title: e.title } : {}),
       ...(e.needsResponse !== undefined ? { needsResponse: e.needsResponse } : {}),
@@ -197,12 +197,8 @@ export const messagingEvents: EventHandlers<
   'message.blocked': (set, _get, e) => {
     const sid = e.sessionId
     log.warn('message.blocked', { sid, targetTitle: e.targetTitle })
-    appendItem(set, sid, {
-      id: nextId(),
-      role: 'blocked',
-      targetTitle: e.targetTitle,
-      body: e.body
-    })
+    const record: ThreadItem = { id: nextId(), role: 'blocked', targetTitle: e.targetTitle, body: e.body }
+    set((s) => ({ threads: { ...s.threads, [sid]: placeSendRecord(s.threads[sid] ?? [], record, e.targetTitle) } }))
   },
 
   'message.declined': (set, get, e) => {

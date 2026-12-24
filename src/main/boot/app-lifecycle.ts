@@ -2,6 +2,7 @@
 import { app, powerMonitor } from 'electron'
 import type { AgentEvent, QuitFacts } from '@shared/protocol'
 import { createWindow, reopenMainWindow } from '../windows/main-window'
+import { wireCrashMessage } from '../windows/crash-message'
 import { keepAppWindowsUnzoomed } from '../windows/window-shared'
 import { logger } from '../platform/logger'
 
@@ -40,8 +41,7 @@ export interface ShutdownTargets {
 
 export type QuitDecision = 'proceed' | 'sheet' | 'reopen'
 export function decideQuit(facts: QuitFacts, hasLiveWindow: boolean): QuitDecision {
-  const nothingAtStake =
-    facts.running === 0 && facts.queued === 0 && facts.large === 0 && !facts.scheduled && !facts.processes
+  const nothingAtStake = facts.running === 0 && facts.large === 0 && !facts.scheduled && !facts.processes
   if (nothingAtStake) return 'proceed'
   if (hasLiveWindow) return 'sheet'
   return facts.scheduled ? 'reopen' : 'proceed'
@@ -56,8 +56,9 @@ export interface AppLifecycleDeps {
   ensureProxy(): void | Promise<void>
   reconcileLocalHistory(): void
   importSessions(): void
-  quitting(via: 'user' | 'shutdown', busy: boolean): Promise<void> | undefined
+  quitting(via: 'user' | 'shutdown', running: boolean): Promise<void> | undefined
   installUpdate(): boolean
+  restartIntoUpdate(): boolean
   shutdown: ShutdownTargets
 }
 
@@ -72,6 +73,22 @@ export function registerAppLifecycle(deps: AppLifecycleDeps): AppLifecycle {
     ending = true
   }
   keepAppWindowsUnzoomed()
+  wireCrashMessage({
+    workRunning: () => {
+      const { running, processes = 0 } = deps.quitFacts()
+      return running + processes > 0
+    },
+    restart: () => {
+      deps.quit.confirm()
+      if (deps.restartIntoUpdate()) return
+      deps.quit.reopenAfter()
+      app.quit()
+    },
+    quit: () => {
+      deps.quit.confirm()
+      app.quit()
+    }
+  })
   app.whenReady().then(() => {
     createWindow()
     powerMonitor.on('shutdown', machineEnding)
@@ -115,8 +132,7 @@ export function registerAppLifecycle(deps: AppLifecycleDeps): AppLifecycle {
     if (draining) return
     log.info(`[${process.pid}] will-quit: shutting down${deps.quit.reopens ? ', then reopening' : ''}`)
     if (deps.quit.reopens) app.relaunch()
-    const facts = deps.quitFacts()
-    const usageSent = deps.quitting(ending ? 'shutdown' : 'user', facts.running + facts.queued > 0)
+    const usageSent = deps.quitting(ending ? 'shutdown' : 'user', deps.quitFacts().running > 0)
     const t = deps.shutdown
     const codexGone = step('disposeManager', () => t.disposeManager())
     step('closeAppTools', () => t.closeAppTools())

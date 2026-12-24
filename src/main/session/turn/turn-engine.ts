@@ -100,7 +100,7 @@ export class TurnEngine {
     return this.status.runningIds()
   }
 
-  public runCount(): number { return this.status.runCount() }
+  public midTurnIds(): string[] { return this.status.midTurnIds() }
 
   public parkedSessionIds(): string[] {
     return this.status.parkedSessionIds()

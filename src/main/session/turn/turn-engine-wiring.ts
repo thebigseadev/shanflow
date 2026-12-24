@@ -23,6 +23,7 @@ import { EnteredWorktrees } from '../entered-worktree'
 import { EngineWorkflows } from '../workflows/engine-workflows'
 import { CallCards, WORKFLOW_CARDS } from '../cross-agent/call-cards'
 import { CrossAgents, type CrossAgentHost } from '../cross-agent/cross-agents'
+import { AppWork } from '../cross-agent/app-work'
 import { wakeWithResult } from '../cross-agent/result-wake'
 import { EngineGate } from '../lineage/engine-gate'
 import { logger } from '../../platform/logger'
@@ -40,6 +41,7 @@ export interface TurnEngineState {
   registry: RunRegistry
   warmPark: WarmParkManager
   status: RunStatus
+  appWork: AppWork
 }
 
 export interface TurnEngineParts {
@@ -62,8 +64,12 @@ export function buildTurnEngineState(ports: Ports, config: TurnConfigResolver, e
     clearTurnCtx: (id) => registry.deleteCtx(id),
     notifyWarmth: () => events.publish('warmthChanged')
   })
-  const status = new RunStatus(registry, warmPark, (id) => externalEngines(ports).reduce((sum, e) => sum + (e.backgroundAgents?.(id) ?? 0), 0))
-  return { compaction, registry, warmPark, status }
+  const appWork = new AppWork((id) => {
+    if (!status.isMidTurn(id)) events.publish('backgroundAgentsEnded', id)
+  })
+  const engineAgents = (id?: string): number => externalEngines(ports).reduce((sum, e) => sum + (e.backgroundAgents?.(id) ?? 0), 0)
+  const status = new RunStatus(registry, warmPark, engineAgents, (id) => appWork.count(id))
+  return { compaction, registry, warmPark, status, appWork }
 }
 
 export function buildTurnEngineCollaborators(
@@ -81,7 +87,8 @@ export function buildTurnEngineCollaborators(
     permissionMode: (session) => config.effectiveOptions(session, registry.ctx(session.id)?.perCall).permissionMode,
     emit: seams.emit,
     wake: (id, prompt, wake) =>
-      wakeWithResult({ runs: registry, pushSteer: (s, p) => dispatch.pushSteer(s, p), runTurn: (req) => runner.runTurn(req) }, id, prompt, wake)
+      wakeWithResult({ runs: registry, pushSteer: (s, p) => dispatch.pushSteer(s, p), runTurn: (req) => runner.runTurn(req) }, id, prompt, wake),
+    track: (id, work) => state.appWork.track(id, work)
   }
   const crossAgents = new CrossAgents(ports, engines, host)
   const workflows = new EngineWorkflows(ports, engines, host, new CallCards(WORKFLOW_CARDS))

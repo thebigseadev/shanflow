@@ -22,7 +22,7 @@ export interface StopDeps {
   abort: AbortController
   generations: GenerationTracker
   router: Pick<MessageRouter, 'suspend' | 'streamingPartial' | 'openingPrompt'>
-  bgTasks: Pick<BackgroundTaskTracker, 'agents'>
+  bgTasks: Pick<BackgroundTaskTracker, 'planWork'>
   notices: Pick<HeldNotices, 'expect'>
   onInterruptedPartial: StartTurnParams['onInterruptedPartial']
 }
@@ -94,7 +94,7 @@ export class StopSurface {
   }
 
   public endBackgroundAgents(): Promise<void> {
-    const ids = this.deps.bgTasks.agents()
+    const ids = this.deps.bgTasks.planWork()
     this.deps.notices.expect(ids)
     return this.stopTasks(ids)
   }

@@ -2,13 +2,13 @@
 import type { ActionCard, HistoryItem, QuestionAnswer } from '@shared/protocol'
 import { isSessionStart } from '@shared/tool-kind'
 import {
-  answeredQuestionItem,
+  settledItem,
   isTaskNotification,
   promptItems,
   wakeTasksFromText,
   type UserHistoryItem
 } from '../transcript'
-import type { AnsweredQuestionEntry } from '../ports'
+import type { AnsweredQuestionEntry, SettledEntry } from '../ports'
 import { isAsyncQuestion, RepliedQuestions } from './async-questions'
 import { foldCarried } from './carry-fold'
 import { cardsFor, completionsFor, type ItemCompletion } from './cards'
@@ -28,12 +28,12 @@ export interface ReplayCtx {
   child?: true | undefined
   childOutcomes?: ReadonlyMap<string, ItemCompletion> | undefined
   work?: Readonly<Record<string, TurnWorkRecord>> | undefined
-  answered?: ReadonlyMap<string, AnsweredQuestionEntry[]> | undefined
+  answered?: ReadonlyMap<string, SettledEntry[]> | undefined
   asyncSettled?: ReadonlyMap<string, AnsweredQuestionEntry> | undefined
 }
 
-export function answeredByTurn(entries: AnsweredQuestionEntry[]): Map<string, AnsweredQuestionEntry[]> {
-  const out = new Map<string, AnsweredQuestionEntry[]>()
+export function answeredByTurn(entries: SettledEntry[]): Map<string, SettledEntry[]> {
+  const out = new Map<string, SettledEntry[]>()
   for (const e of entries) if (e.turnId !== undefined) out.set(e.turnId, [...(out.get(e.turnId) ?? []), e])
   return out
 }
@@ -167,9 +167,9 @@ class TurnReplay {
     })
   }
 
-  private answered(asked: AnsweredQuestionEntry[], afterItemId?: string): AnsweredQuestionEntry[] {
-    const due = (e: AnsweredQuestionEntry): boolean => afterItemId === undefined || e.afterItemId === afterItemId
-    for (const e of asked) if (due(e)) this.push(answeredQuestionItem(e))
+  private answered(asked: SettledEntry[], afterItemId?: string): SettledEntry[] {
+    const due = (e: SettledEntry): boolean => afterItemId === undefined || e.afterItemId === afterItemId
+    for (const e of asked) if (due(e)) this.push(settledItem(e))
     return asked.filter((e) => !due(e))
   }
 

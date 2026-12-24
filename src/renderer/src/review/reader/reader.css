@@ -381,6 +381,13 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.reader.wrap .lines > .r:not(.z) {
+  contain-intrinsic-size: auto calc(20px * var(--code-k, 1));
+}
+.reader.wrap .lines.laid-out > .r:not(.z):is(.panel-dragging *) {
+  content-visibility: auto;
+  overflow-clip-margin: var(--sp-1);
+}
 .reader .gut {
   position: sticky;
   z-index: 1;
@@ -551,6 +558,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  white-space: pre;
   color: var(--text-3);
   font: var(--fs-label) / 1 var(--font-ui);
 }
@@ -572,6 +580,9 @@
   visibility: hidden;
 }
 .reader .r.fold .fold-scope {
+  min-width: 0;
+  overflow-x: clip;
+  text-overflow: ellipsis;
   font-family: var(--font-mono);
   font-size: var(--fs-code-meta);
 }

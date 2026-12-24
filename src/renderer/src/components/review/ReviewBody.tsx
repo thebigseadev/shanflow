@@ -3,6 +3,7 @@ import { useRef, type MutableRefObject } from 'react'
 import type { FileChange } from '@shared/protocol'
 import { ChangesBrowser } from '../changes/ChangesBrowser'
 import type { CommitPick } from '../changes/ChangesTreeRows'
+import { PrReceipt } from '../changes/PrReceipt'
 import { RecapRow } from '../changes/RecapRow'
 import { DockHead } from './DockHead'
 import { DiffPane } from '../../review/DiffPane'
@@ -101,7 +102,12 @@ export function ReviewBody({
         {win.probe}
       </div>
       {}
-      {!!receipt && !listBeside && box}
+      {!!receipt && !listBeside && (
+        <>
+          <PrReceipt request={rx.prReceipt} />
+          {box}
+        </>
+      )}
     </>
   )
 }
@@ -112,6 +118,7 @@ function WindowList({ rx, box, lead, list }: { rx: ReviewVM; box: React.ReactNod
     <aside className="rev-files" ref={ref}>
       <DockHead rx={rx} lead={lead} />
       <ChangesBrowser files={rx.files} selectedPath={rx.selected?.path} onSelect={rx.selectFile} commit={commitPick(rx)} />
+      <PrReceipt request={rx.prReceipt} />
       {!rx.branchScoped && !rx.dockOpen && rx.activeId != null && (
         <RecapRow sessionId={rx.activeId} onModeChange={rx.saveRecapMode} />
       )}

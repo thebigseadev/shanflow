@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { BranchInfo, CreateWorktreeResult, GroupId, MoveToWorktreeResult, ProjectId, ProjectWorktree, SessionId, WorktreeBranchPick } from '@shared/protocol'
+import type { AgentEngine, BranchInfo, CreateWorktreeResult, GroupId, MoveToWorktreeResult, ProjectId, ProjectWorktree, SessionId, WorktreeBranchPick } from '@shared/protocol'
 import { worktreeBranch } from '@shared/worktree-names'
 import type { EventHandlers, Slice } from './kit'
+import { forkImpl, startForkImpl, type WorktreeForkDraft } from './worktree-fork-actions'
 import { moveImpl, startMoveImpl } from './worktree-move-actions'
 import { api, quietly, refusalOf, withOne, type WorktreeRetry } from './worktree-shared'
 import { usage } from '../../usage'
@@ -25,6 +26,7 @@ export interface WorktreeSlice {
   wtMaking: { projectId: ProjectId; name: string; branch: string } | null
   newPlace: NewPlace | null
   wtMove: { sessionId: SessionId; carry: number | null } | null
+  wtFork: WorktreeForkDraft | null
   gitInfo: Record<string, GitInfo>
 
   loadWorktrees(): Promise<void>
@@ -34,6 +36,8 @@ export interface WorktreeSlice {
   createWorktree(projectId: ProjectId, name: string, pick?: WorktreeBranchPick | null): Promise<CreateWorktreeResult>
   startMoveToWorktree(sessionId: SessionId): void
   moveToWorktree(sessionId: SessionId, name: string): Promise<MoveToWorktreeResult>
+  startForkToWorktree(sessionId: SessionId, itemId?: string | null): void
+  forkToWorktree(name: string, engine: AgentEngine): Promise<MoveToWorktreeResult>
   removeWorktree(projectId: ProjectId, path: string): Promise<void>
   openNewIn(place: NewPlace): void
   openReviewScoped(sessionId: string, base: string): void
@@ -46,6 +50,7 @@ export const createWorktreeSlice: Slice<WorktreeSlice> = (set, get) => ({
   wtMaking: null,
   newPlace: null,
   wtMove: null,
+  wtFork: null,
   gitInfo: {},
 
   async loadGitInfo(projectId) {
@@ -70,7 +75,7 @@ export const createWorktreeSlice: Slice<WorktreeSlice> = (set, get) => ({
   },
 
   endWorktreeName() {
-    set({ wtNaming: null, wtRetry: null, wtMove: null })
+    set({ wtNaming: null, wtRetry: null, wtMove: null, wtFork: null })
   },
 
   async createWorktree(projectId, name, pick) {
@@ -92,6 +97,8 @@ export const createWorktreeSlice: Slice<WorktreeSlice> = (set, get) => ({
 
   startMoveToWorktree: (sessionId) => startMoveImpl(set, get, sessionId),
   moveToWorktree: (sessionId, name) => moveImpl(set, get, sessionId, name),
+  startForkToWorktree: (sessionId, itemId = null) => startForkImpl(set, get, sessionId, itemId),
+  forkToWorktree: (name, engine) => forkImpl(set, get, name, engine),
 
   async removeWorktree(projectId, path) {
     await api().removeWorktree(projectId, path)

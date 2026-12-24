@@ -14,6 +14,7 @@ export interface ChromeExtension {
   link(profileId: string): ProfileLink
   rename(profileId: string, name: string): boolean
   forget(profileId: string): void
+  ownNames(): Promise<Record<string, string>>
   picked(profileId: string): void
 }
 

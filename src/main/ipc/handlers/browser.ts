@@ -58,6 +58,7 @@ type BrowserCommand =
   | 'chromeExtensionAnswerAsk'
   | 'chromeExtensionRename'
   | 'chromeExtensionForget'
+  | 'chromeExtensionOwnNames'
 
 export function browserHandlers(ctx: HandlerContext): HandlersFor<BrowserCommand> {
   return {
@@ -124,7 +125,8 @@ function chromeExtensionHandlers(ctx: HandlerContext): HandlersFor<Extract<Brows
     },
     chromeExtensionAnswerAsk: (requestId: string, press: ExtensionAskPress) => ctx.manager.gates.extensionAsks.press(requestId, press),
     chromeExtensionRename: (profileId: string, name: string) => ctx.chromeExtension?.rename(profileId, name) ?? false,
-    chromeExtensionForget: (profileId: string) => ctx.chromeExtension?.forget(profileId)
+    chromeExtensionForget: (profileId: string) => ctx.chromeExtension?.forget(profileId),
+    chromeExtensionOwnNames: async () => (await ctx.chromeExtension?.ownNames()) ?? {}
   }
 }
 

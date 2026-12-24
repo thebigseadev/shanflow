@@ -138,7 +138,7 @@ class CrossThread implements ThreadListener {
       this.items.push(n.params.item)
       this.progress()
     } else if (n.method === 'thread/tokenUsage/updated') {
-      this.tokens = n.params.tokenUsage.last.totalTokens
+      this.tokens = n.params.tokenUsage.total.totalTokens
       this.progress()
     } else if (n.method === 'turn/completed') {
       this.ended = true

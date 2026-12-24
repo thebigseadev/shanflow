@@ -7,9 +7,9 @@ import type { State } from '../../store/types'
 import { sessionStatus, shownStatuses } from '../../store/session-status'
 import { EngineMark } from '../engines/EngineMark'
 import { StatusGlyph } from '../lib/StatusGlyph'
-import { effectiveStatus, rosterGlyph } from '../lib/presence'
+import { effectiveStatus, liveBackgroundTaskIds, rosterGlyph } from '../lib/presence'
 import { nearLimitSessionState } from '../lib/near-limit'
-import { quitCompactTip, quitListed, quitRow, quitSize, type QuitRow } from './quit-rows'
+import { quitCompactTip, quitListed, quitRoster, quitRow, quitSize, type QuitRow } from './quit-rows'
 import { trace } from '../lib/trace'
 import { tokensLabel } from '../titlebar/context-readout'
 import type { MessageKey } from '@shared/i18n'
@@ -26,7 +26,10 @@ export function useQuitRoster(): readonly NearLimitSessionRow[] | null {
   useEffect(() => {
     void load()
       .catch((e: unknown) => log.error('quit roster failed', e))
-      .finally(() => setRoster(useStore.getState().nearLimitSessions))
+      .finally(() => {
+        const s = useStore.getState()
+        setRoster(quitRoster(s.nearLimitSessions, [...s.sessions, ...s.archivedSessions], { ...s, statuses: shownStatuses(s) }))
+      })
   }, [load])
   return roster
 }
@@ -52,16 +55,34 @@ export function useFadeMore() {
 }
 
 const BUSY: ReadonlySet<SessionStatus> = new Set(['running', 'awaiting-input', 'awaiting-permission'])
-const busy = (s: State, id: string): boolean => BUSY.has(effectiveStatus(sessionStatus(s, id) ?? 'idle', s.tasks[id]))
-const settled = (id: string): Promise<void> =>
+const busy = (s: State, id: string): boolean => BUSY.has(sessionStatus(s, id) ?? 'idle')
+const until = (met: (s: State) => boolean): Promise<void> =>
   new Promise((resolve) => {
-    if (!busy(useStore.getState(), id)) return resolve()
+    if (met(useStore.getState())) return resolve()
     const off = useStore.subscribe((s) => {
-      if (busy(s, id)) return
+      if (!met(s)) return
       off()
       resolve()
     })
   })
+const settled = (id: string): Promise<void> => until((s) => !busy(s, id))
+
+const STOP_WAIT_MS = 5_000
+const atMost = (ms: number, work: Promise<void>): Promise<void> =>
+  new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms)
+    void work.finally(() => {
+      clearTimeout(timer)
+      resolve()
+    })
+  })
+
+async function endWork(id: string): Promise<void> {
+  await useStore.getState().stopForPlanLimit(id)
+  for (const taskId of liveBackgroundTaskIds(useStore.getState().tasks[id]))
+    window.api.stopTask(id, taskId).catch((e: unknown) => log.error('compact: a task was not ended', e))
+  await until((s) => liveBackgroundTaskIds(s.tasks[id]).length === 0)
+}
 
 export function useQuitCompaction(say: (text: string) => void) {
   const [outcomes, setOutcomes] = useState<Record<string, QuitOutcome>>({})
@@ -71,7 +92,7 @@ export function useQuitCompaction(say: (text: string) => void) {
     const store = useStore.getState()
     if (row.live) {
       mark('stopping')
-      store.stopForPlanLimit(id)
+      await atMost(STOP_WAIT_MS, endWork(id))
       await settled(id)
     }
     mark('compacting')

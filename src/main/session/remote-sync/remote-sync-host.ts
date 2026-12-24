@@ -1,6 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AgentEvent, PermissionDecision } from '@shared/protocol'
 import { DEFAULT_MODEL } from '@shared/protocol'
+import type { MessageKey } from '@shared/i18n'
+import { isConfigCommand, isLoopCommand } from '@shared/slash-commands'
+import { mainT } from '../../i18n/main-translator'
 import { logger } from '../../platform/logger'
 import type { Ports } from '../../ports'
 import type { GateRegistry } from '../gates/gate-registry'
@@ -24,6 +27,10 @@ interface RemoteSyncWiring {
 
 export function buildRemoteSync(wiring: RemoteSyncWiring): RemoteSyncCoordinator {
   const { emit, ports, config, gates, plans, engine } = wiring
+  const tell = (id: string, key: MessageKey): void => {
+    ports.remoteBridge?.appNotice(id, mainT().t(key))
+    if (!engine.isRunning(id)) ports.remoteBridge?.sendResult(id)
+  }
   const host: RemoteSyncHost = {
     modelFor: (id) => {
       const session = ports.sessionStore.getSession(id)
@@ -31,11 +38,20 @@ export function buildRemoteSync(wiring: RemoteSyncWiring): RemoteSyncCoordinator
     },
     isRunning: (id) => engine.isRunning(id),
     openGates: (id) => gates.openPermissionRequests(id),
-    deliverInbound: (id, text, clientMsgId) => {
-      void engine
-        .sendPrompt(id, text, {}, { clientMsgId, origin: 'remote' })
-        .catch((err: unknown) => rlog.warn(`inbound mobile prompt refused for ${id.slice(0, 8)}: ${String(err)}`))
+    deliverInbound: (id, text, clientMsgId, attachmentLost) => {
+      if (isLoopCommand(text)) return tell(id, 'main.remote.loopRefused')
+      if (isConfigCommand(text)) return tell(id, 'main.remote.configRefused')
+      void engine.sendPrompt(id, text, {}, { clientMsgId, origin: 'remote' }).then(
+        () => {
+          if (attachmentLost) tell(id, 'main.remote.attachmentNotSent')
+        },
+        (err: unknown) => {
+          rlog.warn(`inbound mobile prompt refused for ${id.slice(0, 8)}: ${String(err)}`)
+          tell(id, 'main.remote.notSent')
+        }
+      )
     },
+    tellNotSent: (id) => tell(id, 'main.remote.notSent'),
     answerPermission: (id, requestId, decision) => answerFromPhone(gates, plans, { id, requestId, decision }),
     interrupt: (id) => void engine.interrupt(id),
     setModel: (id, model) => ports.settings.saveSessionOptions(id, { model })

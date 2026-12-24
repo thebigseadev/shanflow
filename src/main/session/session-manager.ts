@@ -1,19 +1,20 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type {
   AgentEngine, AgentEvent, MoveToWorktreeResult, OptionOverrides, PermissionMode, QuitFacts, RewindFilesPreview, RewindResult,
-  Session, SessionOptions, SessionSetup, SessionStatus, IsolationSetup
+  Session, SessionOptions, SessionSetup, SessionStatus, SessionWorktree, IsolationSetup, WorktreeForkPick
 } from '@shared/protocol'
 import { GateRegistry } from './gates/gate-registry'
 import { PlanDecisionCoordinator } from './plan/plan-decision-coordinator'
 import { MessageHub } from './messaging/messaging-delivery'
 import { McpCoordinator } from './mcp-coordinator'
 import { TurnConfigResolver } from './turn/turn-config'
-import { applySessionMode } from './session-mode'
+import { applySessionMode, saveWithLiveModes } from './session-mode'
 import { AsideCoordinator } from './aside-coordinator'
 import { TimelineCoordinator, type TimelinePushBody } from './timeline-coordinator'
 import { RewindFilesCoordinator } from './rewind-files-coordinator'
 import { WorktreeCoordinator } from './worktree-coordinator'
 import { WorktreeMove } from './worktree-move'
+import { WorktreeFork } from './worktree-fork'
 import type { RemoteSyncCoordinator } from './remote-sync/remote-sync-coordinator'
 import { sessionEngine } from '@shared/codex'
 import { remoteOpenFacts, RemoteSyncRouter } from './remote-sync/remote-sync-router'
@@ -41,6 +42,7 @@ import { SessionSweepRegistry } from './session-sweep'
 import { SessionScheduleLauncher } from './schedule/schedule-launcher'
 import { ScheduleCoreRef, type ScheduleSessionCore } from './schedule/schedule-core'
 import type { BoardReviewEnded } from '@shared/board/board-rules'
+import { LiveTaskLedger } from '../windows/live-task-ledger'
 import { BoardCoreRef, type BoardCore } from './board/board-core'
 import { answerBoardReview } from './board/board-review-answer'
 import type { ScheduleLauncher } from '../ports'
@@ -79,14 +81,21 @@ export class SessionManager {
   private readonly sweeps = new SessionSweepRegistry()
   private readonly scheduleCore = new ScheduleCoreRef()
   private readonly boardCore = new BoardCoreRef()
+  private readonly liveTasks = new LiveTaskLedger()
+
+  private readonly emit = (event: AgentEvent): void => {
+    this.liveTasks.observe(event)
+    this.send(event)
+  }
 
   public constructor(
-    private emit: (event: AgentEvent) => void,
+    private readonly send: (event: AgentEvent) => void,
     private ports: Ports,
     private onReviewSignal?: (sessionId: string, phase: 'start' | 'recompute') => void,
     onTimelinePush?: (projectId: string, body: TimelinePushBody) => void,
     private onSessionClosed?: (sessionId: string) => void
   ) {
+    const { emit } = this
     const c = buildSessionCollaborators(this, {
       emit,
       ports,
@@ -139,9 +148,10 @@ export class SessionManager {
   }
 
   public quitFacts(): QuitFacts {
+    const turns = this.engine.midTurnIds()
+    const tasks = this.liveTasks.backgroundTasks().filter((t) => !turns.includes(t.sessionId) && this.ports.sessionStore.getSession(t.sessionId))
     return {
-      running: this.engine.runCount() + this.engine.backgroundAgents() + this.engine.crossAgents.running + this.engine.workflows.running,
-      queued: this.messages.pendingCount(),
+      running: turns.length + tasks.length,
       large: this.engine.largeParkedSessionCount()
     }
   }
@@ -202,7 +212,7 @@ export class SessionManager {
   public liveStatus(sessionId: string): SessionStatus | undefined { return this.statusAuthority.current(sessionId) }
   public createSession(projectId: string, title?: string, isolation?: IsolationSetup, setup?: SessionSetup): Promise<Session> { return this.lifecycle.createSession(projectId, title, isolation, setup) }
   public resumeSession(sessionId: string): Session { return this.lifecycle.resumeSession(sessionId) }
-  public forkSession(sessionId: string, promptCheckpointUuid?: string, engine?: AgentEngine): Promise<Session> { return this.lifecycle.forkSession(sessionId, promptCheckpointUuid, engine) }
+  public forkSession(sessionId: string, promptCheckpointUuid?: string, engine?: AgentEngine, into?: SessionWorktree): Promise<Session> { return this.lifecycle.forkSession(sessionId, promptCheckpointUuid, engine, into) }
   public rewindSession(sessionId: string, promptCheckpointUuid: string, restoreFiles?: boolean): Promise<RewindResult> { return this.lifecycle.rewindSession(sessionId, promptCheckpointUuid, restoreFiles) }
   public previewRewindFiles(sessionId: string, promptCheckpointUuid: string): Promise<RewindFilesPreview> { return this.lifecycle.previewRewindFiles(sessionId, promptCheckpointUuid) }
   public renameSession(sessionId: string, title: string): void { this.lifecycle.renameSession(sessionId, title) }
@@ -212,9 +222,8 @@ export class SessionManager {
   public deleteSessions(sessionIds: string[], withWorktrees = false): Promise<void> { return this.removal.delete(sessionIds, withWorktrees) }
   public deletableWorktrees(sessionIds: string[]): string[] { return this.removal.deletableWorktrees(sessionIds) }
   public removeWorktree(projectId: string, path: string): Promise<void> { return this.removal.removeWorktree(projectId, path) }
-  public moveToWorktree(sessionId: string, name: string): Promise<MoveToWorktreeResult> {
-    return new WorktreeMove(this.ports, { engine: this.engine, worktrees: this.worktrees }).move(sessionId, name)
-  }
+  public moveToWorktree(sessionId: string, name: string): Promise<MoveToWorktreeResult> { return new WorktreeMove(this.ports, this).move(sessionId, name) }
+  public forkToWorktree(sessionId: string, name: string, pick?: WorktreeForkPick): Promise<MoveToWorktreeResult> { return new WorktreeFork(this.ports, this).fork(sessionId, name, pick) }
   public moveSession(sessionId: string, targetProjectId: string): void { this.lifecycle.moveSession(sessionId, targetProjectId) }
   public detachSession(childId: string): void { this.lifecycle.detachSession(childId) }
   public permissionModeOf(session: Session): PermissionMode { return this.config.effectiveOptions(session).permissionMode }
@@ -232,6 +241,7 @@ export class SessionManager {
     applySessionMode(this.ports, (s) => this.engine.liveRun(s), id, mode)
     return { appliesNextTurn: !!run && !run.applyLiveMode }
   }
+  public savingModes<T>(save: () => T): T { return saveWithLiveModes({ runs: this.engine, sessions: this.ports.sessionStore, modeOf: (s) => this.permissionModeOf(s) }, save) }
   public hasActiveTurn(sessionId: string): boolean { return this.engine.isRunning(sessionId) }
 
   public warmSession(sessionId: string): void {
@@ -266,7 +276,7 @@ export class SessionManager {
     this.sweeps.register('content', 'statusAuthority.release', (id) => this.statusAuthority.release(id))
     this.sweeps.register('content', 'asides.dropSession', (id) => this.asides.dropSession(id))
     this.sweeps.register('content', 'limitContinue.forget', (id) => this.limitContinue.forget(id))
-    this.sweeps.register('content', 'remoteSync.dropSession', (id) => this.remoteSync.dropSession(id))
+    this.sweeps.register('content', 'remoteSync.dropSession', (id) => this.remote.dropSession(id))
     this.sweeps.register('content', 'engine.dropSession', (id) => this.engine.dropSession(id))
     this.sweeps.register('content', 'externalEngines.dropSession', (id) => {
       for (const engine of externalEngines(this.ports)) engine.dropSession(id)

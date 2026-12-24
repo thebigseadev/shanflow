@@ -22,7 +22,7 @@ type UserItem = Extract<HistoryItem, { kind: 'user' }>
 
 export function promptItem(frame: ClassifiedUserFrame, at: number | undefined, id: string): UserItem {
   const { kind: _kind, onlyImages: _only, toolResults: _results, framed: _framed, carried: _carried,
-    wake: _wake, carry: _carry, images, attachedFiles, namedPaths, ...prompt } = frame
+    wake: _wake, carry: _carry, lateAnswers: _late, images, attachedFiles, namedPaths, ...prompt } = frame
   const sizes = namedSizes(namedPaths ?? [])
   return {
     kind: 'user', id, ...prompt,

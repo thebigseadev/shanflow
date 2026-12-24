@@ -6,18 +6,15 @@ import type {
   ChildReportRow,
   ConversationSummary,
   OptionOverrides,
-  PageNotesPart,
-  PromptFile,
   PromptImage,
-  QuestionAnswer,
-  SendMention
+  QuestionAnswer
 } from '@shared/protocol'
-import type { AgentRun, PeerSendOptions, SteerControl } from '../../ports'
+import type { AgentRun, OwnQueued, PeerSendOptions, Ports, SteerControl } from '../../ports'
 import type { SendExtras, SteerPush } from '../turn/turn-dispatch'
 import type { RecoveredSteer } from '../turn/turn-events'
 import type { MessagingBroker } from './messaging'
 import type { AgentSessionRow, SessionStarts, StartRequest } from './cross-session-tools'
-import type { Ports } from '../../ports'
+import { unavailableCheck, type EngineUnavailablePorts } from './engine-unavailable'
 import { UnifiedQueue } from './message-queue'
 import { InboxTracker } from './inbox-tracker'
 import { ConversationReader } from './conversation-reader'
@@ -52,7 +49,8 @@ export interface TurnStarter {
   mirrorPrompt(sessionId: string, text: string, ids: string[]): void
 }
 
-type MessageHubPorts = Pick<Ports, 'sessionStore' | 'chatStore' | 'answeredQuestions' | 'projectStore' | 'remoteBridge' | 'settings'>
+type MessageHubPorts = Pick<Ports, 'sessionStore' | 'chatStore' | 'answeredQuestions' | 'projectStore' | 'remoteBridge' | 'settings' | 'staging' | 'queues'> &
+  EngineUnavailablePorts
 
 export class MessageHub {
   private readonly queue: UnifiedQueue
@@ -73,7 +71,8 @@ export class MessageHub {
     private messaging: MessagingBroker,
     private host: TurnHost
   ) {
-    this.queue = new UnifiedQueue(emit, (id) => host.isStopped(id))
+    this.queue = new UnifiedQueue(emit, (id) => host.isStopped(id), ports.queues)
+    const unavailable = unavailableCheck(ports, host)
     this.delivery = new MessageDelivery({
       emit,
       ports,
@@ -85,30 +84,25 @@ export class MessageHub {
         liveRun: (id) => host.liveRun(id),
         runTurn: (id, prompt, perCall, images) => this.requireStarter().runTurn(id, prompt, perCall, images),
         deliverOwnPrompt: (id, text, p) =>
-          void this.requireStarter()
-            .sendPrompt(id, text, {}, {
-              attachments: p.attachments,
-              mention: p.mention,
-              clientMsgId: p.clientMsgId,
-              delivery: p.steer ? 'steer' : 'fresh',
-              now: p.now
-            })
-            .catch((err: unknown) =>
-              dlog.warn(`[${id.slice(0, 8)}] queued prompt delivery failed (${err instanceof Error ? err.message : String(err)})`)
-            ),
+          this.requireStarter().sendPrompt(id, text, {}, {
+            attachments: p.attachments,
+            mention: p.mention,
+            clientMsgId: p.clientMsgId,
+            delivery: p.steer ? 'steer' : 'fresh',
+            now: p.now
+          }),
         pushSteer: (steering, steer) => this.requireStarter().pushSteer(steering, steer),
-        mirrorPrompt: (id, text, ids) => this.requireStarter().mirrorPrompt(id, text, ids)
+        mirrorPrompt: (id, text, ids) => this.requireStarter().mirrorPrompt(id, text, ids),
+        unavailable
       }
     })
+    const waking = { queue: this.queue, delivery: this.delivery, loop: this.loop, busy: (id: string) => this.busy(id), unavailable }
     this.reports = new ReportDelivery({
-      queue: this.queue,
-      delivery: this.delivery,
-      loop: this.loop,
+      ...waking,
       parentOf: (childId) => ports.sessionStore.getSession(childId)?.parentId,
-      busy: (id) => this.busy(id),
       running: (id) => host.isMidTurn(id)
     })
-    this.boardReviews = new BoardReviewDelivery({ queue: this.queue, delivery: this.delivery, loop: this.loop, busy: (id) => this.busy(id) })
+    this.boardReviews = new BoardReviewDelivery(waking)
     this.inbox = new InboxTracker(emit)
     this.conversations = new ConversationReader(ports)
     this.sends = new SendResolver({
@@ -119,8 +113,9 @@ export class MessageHub {
       queue: this.queue,
       loop: this.loop,
       bumpInbox: (targetId, fromId) => this.inbox.bump(targetId, fromId),
-      inject: (targetId, msg) => this.delivery.inject(targetId, msg),
-      reportSend: (parentId, row, inTurn) => this.reports.deliverSend(parentId, row, inTurn),
+      unavailable,
+      wake: (targetId, msg, why) => this.delivery.wake(targetId, msg, why),
+      reportSend: (parentId, row, inTurn, why) => this.reports.deliverSend(parentId, row, inTurn, why),
       steerIn: (targetId, msg) => this.delivery.steerIn(targetId, msg)
     })
   }
@@ -144,7 +139,7 @@ export class MessageHub {
   }
 
   public deliverReport(parentId: string, row: ChildReportRow, quiet = false): void {
-    this.reports.deliver(parentId, row, quiet)
+    void this.reports.deliver(parentId, row, quiet)
   }
 
   private busy(id: string): boolean {
@@ -152,15 +147,19 @@ export class MessageHub {
   }
 
   public deliverBoardReview(targetId: string, send: BoardReviewSend): void {
-    this.boardReviews.deliver(targetId, send)
+    void this.boardReviews.deliver(targetId, send)
   }
 
   public tookSend(childId: string): boolean {
     return this.reports.tookSend(childId)
   }
 
-  public takeHeldReport(sessionId: string): string | undefined {
-    return this.reports.takeForPrompt(sessionId)
+  public heldReport(sessionId: string): string | undefined {
+    return this.reports.forPrompt(sessionId)
+  }
+
+  public heldReportCarried(sessionId: string): void {
+    this.reports.carried(sessionId)
   }
 
   public dropReportRows(parentId: string, childId: string): void {
@@ -189,17 +188,19 @@ export class MessageHub {
     this.delivery.flush(sessionId)
   }
 
-  public enqueuePrompt(
-    sessionId: string,
-    item: {
-      clientMsgId: string
-      text: string
-      images?: PromptImage[] | undefined
-      files?: PromptFile[] | undefined
-      pageNotes?: PageNotesPart | undefined
-      mention?: SendMention | undefined
+  public restoreQueues(): void {
+    for (const { sessionId, rows } of this.ports.queues?.load() ?? []) {
+      if (!this.ports.sessionStore.getSession(sessionId)) continue
+      for (const row of rows) if (row.kind === 'own') this.ports.staging.readopt(sessionId, row.item.files ?? [])
+      this.queue.restore(sessionId, rows)
     }
-  ): void {
+  }
+
+  public closeForQuit(): void {
+    this.queue.closeForQuit()
+  }
+
+  public enqueuePrompt(sessionId: string, item: Omit<OwnQueued, 'seq'>): void {
     this.queue.enqueueOwn(sessionId, item)
     if (!this.prompted.has(sessionId)) this.flushQueue(sessionId)
   }
@@ -228,10 +229,6 @@ export class MessageHub {
 
   public async deliverInbound(sessionId: string, sendId: string): Promise<void> {
     await this.delivery.deliver(sessionId, sendId)
-  }
-
-  public pendingCount(): number {
-    return this.queue.pendingCount()
   }
 
   public queuedSessionIds(): string[] {
@@ -271,6 +268,10 @@ export class MessageHub {
   public setQueuePaused(sessionId: string, paused: boolean): void {
     if (!paused) this.host.liftStop(sessionId)
     this.queue.setPaused(sessionId, paused, () => this.flushQueue(sessionId))
+  }
+
+  public resumeAfterLimit(sessionId: string): void {
+    if (!this.queue.isUnresumed(sessionId)) this.setQueuePaused(sessionId, false)
   }
 
   public isQueuePaused(sessionId: string): boolean {

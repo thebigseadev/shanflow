@@ -63,6 +63,7 @@ function openAt(set: StoreSet, get: StoreGet, at: InAppPlacement, intent?: Revie
   })
   if (inPlace && at === 'dock') get().revealFacet('changes')
   if (inPlace && id) {
+    if (s.compareBase) s.setCompareBase(id, null)
     s.claimReviewVcs(id)
     s.snapshotCommitBaseline(id)
     s.setReviewCommitOpen(true, intent === 'pr')

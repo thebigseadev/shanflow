@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { defaultWorktreeBranch } from '@shared/worktree-names'
 import type { Persistence } from './store'
 
 export interface PersistedWorktree {
@@ -8,6 +9,7 @@ export interface PersistedWorktree {
   branch: string
   base: string
   createdBranch: boolean
+  madeBranch?: string | undefined
   createdAt?: number
   keptAt?: number
   agentEntered?: true
@@ -17,6 +19,9 @@ export interface PersistedWorktree {
 }
 
 export const listedWorktree = (meta: PersistedWorktree): boolean => !meta.agentEntered && !meta.dismissed && !meta.nested
+
+export const madeByApp = (meta: PersistedWorktree, branch: string): boolean =>
+  meta.madeBranch ? branch === meta.madeBranch : meta.createdBranch && branch === defaultWorktreeBranch(meta.name)
 
 export function relisted(meta: PersistedWorktree): PersistedWorktree {
   if (!meta.nested) return meta

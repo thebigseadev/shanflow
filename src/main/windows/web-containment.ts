@@ -49,6 +49,10 @@ export class CrashLoopTracker {
     private readonly windowMs = 60_000
   ) {}
 
+  public clear(): void {
+    this.hits.length = 0
+  }
+
   public shouldReload(now: number): boolean {
     this.hits.push(now)
     while (this.hits.length > 0 && now - (this.hits[0] ?? now) > this.windowMs) this.hits.shift()

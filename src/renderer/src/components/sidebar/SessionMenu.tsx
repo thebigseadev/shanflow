@@ -4,12 +4,15 @@ import { useStore, inListedWorktree } from '../../store'
 import type { Session } from '@shared/protocol'
 import { isClaudeSession } from '@shared/engines'
 import { childrenOf, parentOf } from '../../store/nesting'
+import { isPinned } from '../../store/pins'
+import { ownSessions } from './task-runs'
 import { IsoMark, NestUp } from '../icons'
 import { RailMenu, RailSubMenu, type MenuPos } from './RailMenu'
-import { ArchiveGlyph, CompactGlyph, DeleteGlyph, RenameGlyph, ScheduleGlyph, TagGlyph, Tick } from './menu-glyphs'
+import { ArchiveGlyph, CompactGlyph, DeleteGlyph, PinGlyph, RenameGlyph, ScheduleGlyph, TagGlyph, Tick } from './menu-glyphs'
 import { GroupChoices } from './GroupChoices'
 import { RowSheet, type RowSheetKind } from './FamilySheets'
 import { moveHeld, moveHeldBy, moveHeldTip } from '../../store/worktree-move'
+import { ForkToWorktreeItem } from '../worktree/ForkToWorktreeItem'
 import { trace } from '../lib/trace'
 import { getT, useT } from '../../i18n'
 
@@ -80,6 +83,7 @@ function GroupBand({ session, onClose }: { session: Session; onClose: () => void
         <GroupChoices sessions={[session]} onClose={onClose} />
       </RailSubMenu>
       {!session.worktree && !session.enteredWorktree && <MoveToWorktreeItem session={session} onClose={onClose} />}
+      <ForkToWorktreeItem session={session} onClose={onClose} />
     </>
   )
 }
@@ -87,10 +91,8 @@ function GroupBand({ session, onClose }: { session: Session; onClose: () => void
 function MoveToWorktreeItem({ session, onClose }: { session: Session; onClose: () => void }) {
   const held = useStore((s) => moveHeldBy(s, session.projectId))
   const noGit = useStore((s) => s.gitInfo[session.projectId]?.isGit === false)
-  const loadGitInfo = useStore((s) => s.loadGitInfo)
   const startMoveToWorktree = useStore((s) => s.startMoveToWorktree)
   const t = useT()
-  useEffect(() => void loadGitInfo(session.projectId), [loadGitInfo, session.projectId])
   return (
     <button
       disabled={noGit}
@@ -123,16 +125,39 @@ interface MenuProps {
   onRename: () => void
 }
 
+function PinItem({ session, onClose }: { session: Session; onClose: () => void }) {
+  const pinnable = useStore((s) => !session.parentId && ownSessions([session], s.schedules).length > 0)
+  const pinSession = useStore((s) => s.pinSession)
+  const t = useT()
+  if (!pinnable) return null
+  const on = isPinned(session)
+  return (
+    <button
+      onClick={() => {
+        onClose()
+        log('rail-menu', { action: on ? 'unpin' : 'pin', sessionId: session.id })
+        pinSession(session.id, !on)
+      }}
+    >
+      <PinGlyph off={on} />
+      {t(on ? 'chrome.session.unpin' : 'chrome.session.pin')}
+    </button>
+  )
+}
+
 function MenuItems({ session, pos, onClose, onRename, openSheet }: MenuProps & { pos: MenuPos; openSheet: (sheet: RowSheetKind) => void }) {
   const archiveSession = useStore((s) => s.archiveSession)
   const openScheduleForm = useStore((s) => s.openScheduleForm)
   const parent = useDetachParent(session)
   const kids = useStore((s) => childrenOf(s.sessions, session.id).length)
   const inWorktree = useStore((s) => inListedWorktree(s, session))
+  const loadGitInfo = useStore((s) => s.loadGitInfo)
   const t = useT()
+  useEffect(() => void loadGitInfo(session.projectId), [loadGitInfo, session.projectId])
 
   return (
     <RailMenu pos={pos} onClose={onClose} className="ctx-menu">
+      <PinItem session={session} onClose={onClose} />
       <button onClick={() => { onClose(); onRename() }}>
         <RenameGlyph />
         {t('common.rename')}
@@ -153,7 +178,7 @@ function MenuItems({ session, pos, onClose, onRename, openSheet }: MenuProps & {
           <NestUp /> {parent.title ? t('chrome.session.detachFrom', { parent: parent.title }) : t('chrome.session.detachParent')}
         </button>
       )}
-      {!session.parentId && !inWorktree && <GroupBand session={session} onClose={onClose} />}
+      {!session.parentId && !inWorktree ? <GroupBand session={session} onClose={onClose} /> : <ForkToWorktreeItem session={session} alone onClose={onClose} />}
       <IdleCompactSetting session={session} onClose={onClose} />
       <div className="rail-div" />
       <button

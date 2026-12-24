@@ -9,10 +9,12 @@ import { pairingLink, PairingWindow } from './pairing'
 import { PhoneKeys } from './phone-keys'
 import { PhoneHub } from './phone-hub'
 import { mainT } from '../i18n/main-translator'
-import { AlertPolicy, alertPayload, alertWords, type AlertFact } from './push/alert-policy'
-import { sendPush, type PushFetch } from './push/web-push'
+import type { UsageCounter } from '../ports'
+import { phoneCounter, type PhoneCount } from './phone-usage'
+import { AlertSender } from './push/alert-sender'
+import type { PushFetch } from './push/web-push'
 import { RelayLink } from './relay-link'
-import { phoneView, sharingScope, type PhoneScope } from './phone-view'
+import { phoneView, sharingScope, withoutAttachments, type PhoneScope } from './phone-view'
 import { PhoneRouter, type PhoneHandlers } from './rpc-router'
 import { SessionLedger } from './session-ledger'
 
@@ -24,6 +26,7 @@ export interface PhoneWiring {
   projectOf(sessionId: string): string | undefined
   projectOfAgent(agentSessionId: string): string | undefined
   observe(sink: { observe(e: AgentEvent): void }): void
+  usage?: Pick<UsageCounter, 'count'>
 }
 
 export interface PhoneServiceDeps extends Omit<PhoneWiring, 'observe'> {
@@ -51,7 +54,8 @@ export class PhoneService {
   private readonly ledger: SessionLedger
   private readonly router: PhoneRouter
   private readonly scope: PhoneScope
-  private readonly alerts = new AlertPolicy()
+  private readonly alerts: AlertSender
+  private readonly count: PhoneCount
   private readonly now: () => number
   private readonly keys: PhoneKeys
   private keysReset = false
@@ -63,7 +67,6 @@ export class PhoneService {
   private readonly relay: string
   private readonly appOrigin: string
   private readonly host: string
-  private readonly post: PushFetch
   private readonly log: (line: string) => void
 
   public constructor(private readonly d: PhoneServiceDeps) {
@@ -71,13 +74,22 @@ export class PhoneService {
     this.relay = d.relay ?? ((d.dev && process.env.SHANFLOW_PHONE_RELAY) || RELAY)
     this.appOrigin = d.appOrigin ?? ((d.dev && process.env.SHANFLOW_PHONE_APP) || APP_ORIGIN)
     this.host = d.hostName ?? hostName()
-    this.post = d.post ?? ((url, init) => fetch(url, init))
     const plog = d.log ? null : logger('phone')
     this.log = d.log ?? ((line) => plog!.info(line))
+    this.count = phoneCounter(d.usage, this.log)
     this.devices = new DeviceStore(join(d.userData, 'phone.json'), this.now)
     this.keys = new PhoneKeys(join(d.userData, 'phone-keys.bin'), d.vault, this.log)
+    this.alerts = new AlertSender({
+      devices: this.devices,
+      keys: this.keys,
+      handlers: d.handlers,
+      hostName: this.host,
+      watching: (deviceId, sessionId) => this.hub?.watching(deviceId, sessionId) ?? false,
+      post: d.post,
+      log: this.log
+    })
     this.pairing = new PairingWindow(this.now)
-    this.ledger = new SessionLedger(this.now, d.statusOf)
+    this.ledger = new SessionLedger(this.now, d.statusOf, (p) => this.devices.shares(p))
     this.scope = sharingScope(this.devices, d)
     this.router = new PhoneRouter(d.handlers, this.ledger, d.modeOf, (p) => this.devices.shares(p))
   }
@@ -114,15 +126,15 @@ export class PhoneService {
     this.relayState = 'off'
   }
 
-  public observe(e: AgentEvent): void {
+  public observe(event: AgentEvent): void {
     if (!this.on()) return
     try {
+      const e = withoutAttachments(event)
       this.ledger.observe(e)
       const seen = phoneView(e, this.scope)
       if (!seen) return
       this.hub?.fanOut(seen)
-      const alert = this.alerts.alertFor(seen)
-      if (alert) this.alert(alert)
+      this.alerts.observe(seen)
     } catch (err) {
       this.log(`phone observe failed (${err instanceof Error ? err.message : String(err)})`)
     }
@@ -155,9 +167,13 @@ export class PhoneService {
   public setEnabled(on: boolean): void {
     if (on && !PHONE_AVAILABLE) throw new Error('Phone is unavailable')
     if (on === this.devices.enabled && !this.keys.error) return
-    if (on && !this.openKeys(true)) return this.changed()
+    if (on && !this.openKeys(true)) {
+      this.count('phone.failed')
+      return this.changed()
+    }
     this.devices.setEnabled(on)
-    if (!on) {
+    if (on) this.count('phone.turnedOn')
+    else {
       this.pairing.cancel()
       this.hub?.byeAll('disabled')
       this.keysReset = false
@@ -174,6 +190,7 @@ export class PhoneService {
     this.endExpiry()
     this.expiry = setTimeout(() => this.changed(), expiresAt - this.now() + 1)
     this.refresh()
+    this.count('phone.codeOpened')
     return { url: this.pairUrl, expiresAt }
   }
 
@@ -191,6 +208,7 @@ export class PhoneService {
     if (this.hub?.admit(claim)) {
       this.pairing.paired(claim.name)
       this.keysReset = false
+      this.count('phone.paired')
     } else this.pairing.cancel()
     this.pairUrl = null
     this.endExpiry()
@@ -254,32 +272,13 @@ export class PhoneService {
       coalesceMs: this.d.coalesceMs ?? COALESCE_MS,
       now: this.now,
       log: this.log,
+      count: this.count,
       changed: () => this.changed(),
       waitingLeftOrUnpaired: () => this.refresh(),
       via: (sessionId, id, phone) => this.d.emit({ type: 'phone.via', sessionId, id, phone })
     })
     this.link = link
     link.start()
-  }
-
-  private alert(a: AlertFact): void {
-    const id = this.keys.current
-    const targets = this.devices.list().filter((x) => x.push && !this.hub?.watching(x.id, a.sessionId))
-    if (!id || !targets.length) return
-    void this.titleOf(a.sessionId).then((title) => {
-      for (const device of targets) {
-        const payload = alertPayload(id.room, a, device.alerts === 'full' ? { title, hostName: this.host } : null, alertWords(device.lang))
-        void sendPush(device.push!, payload, id.vapid, this.post).then((outcome) => {
-          if (outcome === 'gone') this.devices.update(device.id, { push: null })
-          if (outcome !== 'sent') this.log(`phone ${device.id} push ${outcome}`)
-        })
-      }
-    })
-  }
-
-  private async titleOf(sessionId: string): Promise<string | undefined> {
-    const sessions = await Promise.resolve(this.d.handlers().listSessions()).catch(() => [])
-    return sessions.find((s) => s.id === sessionId)?.title
   }
 
   private refresh(): void {

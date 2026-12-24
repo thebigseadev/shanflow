@@ -4,16 +4,17 @@ import type {
   RewindFileRestore,
   RewindFilesPreview,
   RewindResult,
-  Session
+  Session,
+  SessionWorktree
 } from '@shared/protocol'
 import { asAgentSessionId, sessionRoot } from '@shared/protocol'
 import { ENGINE_NAME, capsOf, isClaudeSession, sessionEngine } from '@shared/engines'
-import type { ForkFate, Ports, RewindFate } from '../ports'
+import type { CarrySource, ForkFate, Ports, RewindFate } from '../ports'
 import type { RewindPlan } from '../history/history'
 import { logger } from '../platform/logger'
 import { requireSession } from './session-lookup'
 import { CrossEngineFork, type CrossEngineForkHost } from './cross-engine-fork'
-import { forkOnto } from './fork-onto'
+import { forkOnto, type ForkTo } from './fork-onto'
 import { ForkRefused, forkErrorCode, type ForkProgress } from './fork-failure'
 
 const slog = logger('session-fork-rewind')
@@ -46,12 +47,12 @@ export class SessionForkRewind {
     this.crossEngine = new CrossEngineFork(ports, host.engine)
   }
 
-  public async forkSession(sessionId: string, promptCheckpointUuid?: string, engine?: AgentEngine): Promise<Session> {
+  public async forkSession(sessionId: string, promptCheckpointUuid?: string, engine?: AgentEngine, into?: SessionWorktree): Promise<Session> {
     const source = requireSession(this.ports, sessionId)
     const from = sessionEngine(source)
     const progress: ForkProgress = { stage: 'check' }
     try {
-      return await this.fork(source, promptCheckpointUuid, engine ?? from, progress)
+      return await this.fork(source, { anchor: promptCheckpointUuid, target: engine ?? from, into }, progress)
     } catch (err) {
       const at = promptCheckpointUuid === undefined ? 'end' : 'prompt'
       slog.warn(`[${sessionId.slice(0, 8)}] fork failed: from=${from} to=${engine ?? from} at=${at} stage=${progress.stage} code=${forkErrorCode(err)}`)
@@ -59,35 +60,38 @@ export class SessionForkRewind {
     }
   }
 
-  private async fork(source: Session, promptCheckpointUuid: string | undefined, target: AgentEngine, progress: ForkProgress): Promise<Session> {
+  private async fork(source: Session, to: ForkTo, progress: ForkProgress): Promise<Session> {
     const sessionId = source.id
-    if (promptCheckpointUuid === undefined && this.host.engine.isRunning(sessionId)) throw new ForkRefused(`Cannot fork a running session: ${sessionId}`, 'running')
+    const { anchor, target, into } = to
+    if (anchor === undefined && this.host.engine.isRunning(sessionId)) throw new ForkRefused(`Cannot fork a running session: ${sessionId}`, 'running')
     const own = sessionEngine(source)
     if (target !== own) {
-      const crossed = await this.crossEngine.fork(source, target, promptCheckpointUuid, progress)
+      const crossed = await this.crossEngine.fork(source, to, progress)
       this.ports.usage?.count('fork.made', { fork: 'other-engine' })
       return crossed
     }
     if (!capsOf(own).fork) throw new ForkRefused(`Fork isn’t available for ${ENGINE_NAME[own]} sessions yet.`, 'unsupported')
-    const fork = forkOnto(source, own, Date.now())
+    const fork = forkOnto(source, own, Date.now(), into)
     progress.stage = 'copy'
-    const forkedId = source.agentSessionId ? await this.copyConversation(source.agentSessionId, promptCheckpointUuid, fork) : undefined
+    const { agentSessionId } = source
+    const forkedId = agentSessionId && (await this.copyConversation({ agentSessionId, anchor, cwd: sessionRoot(source) }, fork))
     if (forkedId) fork.agentSessionId = asAgentSessionId(forkedId)
     if (forkedId && source.carried) fork.carried = { ...source.carried }
     this.ports.sessionStore.upsertSession(fork)
     slog.info(
       `[${fork.id.slice(0, 8)}] forked from ${sessionId.slice(0, 8)}` +
-        (forkedId ? ` at ${promptCheckpointUuid?.slice(0, 8) ?? 'its end'}` : ' (nothing precedes the prompt — fresh session)')
+        (forkedId ? ` at ${anchor?.slice(0, 8) ?? 'its end'}` : ' (nothing precedes the prompt — fresh session)')
     )
     this.ports.usage?.count('fork.made', { fork: 'same-engine' })
     return fork
   }
 
-  private async copyConversation(agentSessionId: string, anchor: string | undefined, fork: Session): Promise<string | undefined> {
+  private async copyConversation({ agentSessionId, anchor, cwd }: CarrySource, fork: Session): Promise<string | undefined> {
     const { transcripts, interrupted, answeredQuestions } = this.ports
     const root = sessionRoot(fork)
-    const fate: ForkFate = await transcripts.forkBefore(agentSessionId, anchor, root)
+    const fate: ForkFate = await transcripts.forkBefore(agentSessionId, anchor, cwd)
     if (fate.kind !== 'forked') return undefined
+    if (root !== cwd) transcripts.moveTranscript(cwd, root, fate.agentSessionId)
     interrupted.copy(agentSessionId, fate.agentSessionId)
     answeredQuestions?.copy(agentSessionId, fate.agentSessionId)
     await transcripts.renameAgentSession(fate.agentSessionId, fork.title, root)

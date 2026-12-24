@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { APP_MCP_SERVERS } from '../app-mcp-names'
+import { withTimeout } from '../platform/with-timeout'
 
 export interface McpStatusLite {
   name: string
@@ -82,7 +83,7 @@ export async function waitForMcpReady(deps: WaitForMcpReadyDeps): Promise<McpRea
     if (deps.aborted()) return 'aborted'
     let statuses: McpStatusLite[]
     try {
-      statuses = (await deps.getStatus()) ?? []
+      statuses = (await withTimeout(deps.getStatus(), deadline - now())) ?? []
     } catch {
       await delay(pollMs)
       continue

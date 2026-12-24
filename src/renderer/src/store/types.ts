@@ -20,7 +20,6 @@ import type { TerminalSlice } from './slices/terminal'
 import type { TermLayoutSlice } from './slices/term-layout'
 import type { ShellSlice } from './slices/shell'
 import type { RailSlice } from './slices/rail'
-import type { ProjectFocusSlice } from './slices/project-focus'
 import type { RowSelectSlice } from './slices/row-select'
 import type { GlanceSlice } from './slices/glance'
 import type { NavHistorySlice } from './slices/nav-history'
@@ -112,7 +111,6 @@ export interface State
     TermLayoutSlice,
     ShellSlice,
     RailSlice,
-    ProjectFocusSlice,
     RowSelectSlice,
     GlanceSlice,
     NavHistorySlice,

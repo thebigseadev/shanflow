@@ -4,7 +4,6 @@ import type { Board } from '@shared/protocol'
 import type { BoardShownStatus } from '@shared/board/board-read'
 import { useBoard, useBoardHost } from './board-host'
 import { useT } from '../../i18n'
-import { Field } from '../controls'
 import { RailMenu, type MenuPos } from '../sidebar/RailMenu'
 import { openBoardTopic } from './board-act'
 import { boardFilterTopic, boardHolderKey, boardHolders, type BoardFilter } from './board-filter'
@@ -79,14 +78,6 @@ export function BoardFilterMenu({ board, pos, inside, onClose }: BoardFilterMenu
         </BoardMenuStep>
       ) : (
         <>
-          <Field
-            autoFocus={!pos.fromKeyboard}
-            className="bd-search"
-            aria-label={t('board.filter.search')}
-            placeholder={t('board.filter.search')}
-            value={filter.query}
-            onChange={(e) => setBoardFilter({ query: e.target.value })}
-          />
           <BoardMenuChoice on={filter.review} label={t('board.filter.review')} pick={() => setBoardFilter({ review: !filter.review })} />
           <div className="rail-div" />
           {board.topics.length > 0 && into('topic', boardFilterTopic(board, filter)?.name)}

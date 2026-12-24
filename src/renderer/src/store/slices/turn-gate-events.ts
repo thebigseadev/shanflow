@@ -4,7 +4,7 @@ import { mapThread } from '../thread-ops'
 import type { EventHandlers, StoreGet, StoreSet } from './kit'
 import type { ThreadItem } from '../thread-types'
 import { dropScheduleGate } from './schedules'
-import { pendingPermission, pendingQuestion, settledPermission, settledQuestion } from './turn-gate-answers'
+import { pendingPermission, pendingQuestion, settledPermission, settledQuestion, settledElsewhere } from './turn-gate-answers'
 import { trace } from '../../components/lib/trace'
 import { isClaudeEdit } from '../../components/thread/gates/approval-copy'
 import { mergeOverrides } from '@shared/options'
@@ -111,7 +111,7 @@ export const gateEvents: EventHandlers<
       threads: mapThread(s.threads, sid, (it): ThreadItem => {
         if (permission(it) && answer.kind === 'permission') return settledPermission(it, answer.decision)
         if (question(it) && answer.kind === 'question') return settledQuestion(it, answer.answers)
-        return it
+        return answer.kind === 'permission' ? settledElsewhere(it, e.requestId, answer.decision) : it
       })
     }))
   }

@@ -6,11 +6,13 @@ export type DictationModel =
   | { state: 'downloading'; bytes: number; received: number }
   | { state: 'unsupported' }
 
+export type DictationUnheard = 'notready' | 'lastwords'
+
 export type DictationEvent =
   | { type: 'dictation.model'; model: DictationModel }
   | { type: 'dictation.ready' }
   | { type: 'dictation.text'; text: string; final: boolean }
-  | { type: 'dictation.settled'; unheard?: boolean }
+  | { type: 'dictation.settled'; unheard?: DictationUnheard }
   | { type: 'dictation.failed' }
 
 export interface DictationApi {

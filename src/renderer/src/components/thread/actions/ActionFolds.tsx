@@ -8,6 +8,7 @@ import { Crest } from './Crest'
 import { FileLink, fullWindowTip } from './FileLink'
 import { LivePhrase, VerbTarget } from './VerbTarget'
 import { target } from '../../lib/actionVerb'
+import { useShownStep } from '../../lib/profile-name'
 import { ActionRow } from './ActionRow'
 import { headerVerb } from './row-plan'
 import { Delta, FailMark } from './StatusMarks'
@@ -85,7 +86,8 @@ function GroupHead({
   wake?: WakeItem | undefined
 }) {
   const clauses = wake ? [wakeClause(wake.tasks)] : groupCounts(live ? settled(items) : items)
-  const phrase = live ? liveNarration(live) : ''
+  const step = useShownStep(live)
+  const phrase = step ? liveNarration(step) : ''
   return (
     <span className="gsum">
       {clauses.map((label, i) => (

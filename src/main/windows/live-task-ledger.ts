@@ -45,6 +45,10 @@ export class LiveTaskLedger {
     })
   }
 
+  public backgroundTasks(): { sessionId: string }[] {
+    return [...this.starts].filter(([id]) => this.marks.get(id)?.isBackgrounded).map(([, start]) => start)
+  }
+
   private mark(id: string, { isBackgrounded, movedBySteer }: TaskPatch): void {
     if (isBackgrounded === false) this.marks.delete(id)
     else if (isBackgrounded || movedBySteer)

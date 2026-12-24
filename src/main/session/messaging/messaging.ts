@@ -89,6 +89,7 @@ export class MessagingBroker {
     if (!p) return undefined
     this.status.gateSettled(p.sessionId, requestId)
     p.resolve(targetSessionId)
+    this.told(p.sessionId, requestId, targetSessionId !== null)
     return p.sessionId
   }
 
@@ -142,7 +143,12 @@ export class MessagingBroker {
     mlog.info(`[${sessionId.slice(0, 8)}] ${p ? '' : 'held '}send-confirm ${ok ? 'approved' : 'declined'}${editedBody ? ' (edited)' : ''}`)
     if (p) this.status.gateSettled(sessionId, requestId)
     meta.settle({ ok, editedBody })
+    this.told(sessionId, requestId, ok)
     return { sessionId, targetId: meta.targetId }
+  }
+
+  private told(sessionId: string, requestId: string, ok: boolean): void {
+    this.emit({ type: 'gate.answered', sessionId, requestId, answer: { kind: 'permission', decision: ok ? 'allow-once' : 'deny' } })
   }
 
   public holdConfirms(sessionId: string): boolean {

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { DangerKind, PermissionDecision, PermissionRequest } from '@shared/protocol'
 import { langFromExt } from '@shared/file-lang'
 import { Diff } from '../../diff/Diff'
@@ -64,6 +64,16 @@ export function SiteWell({ url }: { url: string }) {
       <span className="s">{site}</span>
       {page && <span className="p">{page}</span>}
     </div>
+  )
+}
+
+function SiteBody({ request }: { request: PermissionRequest }) {
+  const t = useT()
+  return (
+    <>
+      <SiteWell url={request.detail} />
+      {request.movesMoney && <WarningNote>{t('thread.approval.movesMoney')}</WarningNote>}
+    </>
   )
 }
 
@@ -146,7 +156,7 @@ export function ApprovalBody({ request }: { request: PermissionRequest }) {
     case 'mcpTool':
       return <McpBody request={request} />
     case 'browserSite':
-      return <SiteWell url={request.detail} />
+      return <SiteBody request={request} />
     case 'browserUpload':
     case 'terminal':
       return <DetailBody request={request} />
@@ -159,9 +169,7 @@ export function ApprovalBody({ request }: { request: PermissionRequest }) {
   }
 }
 
-export function DangerLine({ danger }: { danger: DangerKind | undefined }) {
-  if (danger === undefined) return null
-  if (danger === 'egress') return <div className="dc-note">{dangerText(danger)}</div>
+function WarningNote({ children }: { children: ReactNode }) {
   return (
     <div className="dc-note danger">
       <svg
@@ -174,9 +182,15 @@ export function DangerLine({ danger }: { danger: DangerKind | undefined }) {
       >
         <path d="M8 1.6L1 14h14L8 1.6zM8 6.4v3.1M8 11.6v.1" />
       </svg>
-      {dangerText(danger)}
+      {children}
     </div>
   )
+}
+
+export function DangerLine({ danger }: { danger: DangerKind | undefined }) {
+  if (danger === undefined) return null
+  if (danger === 'egress') return <div className="dc-note">{dangerText(danger)}</div>
+  return <WarningNote>{dangerText(danger)}</WarningNote>
 }
 
 export function DangerActs({ danger, onAnswer }: { danger: DangerKind; onAnswer: (d: PermissionDecision) => void }) {

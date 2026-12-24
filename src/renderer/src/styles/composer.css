@@ -49,6 +49,9 @@
   box-shadow: var(--shadow-1);
   overflow: visible;
 }
+.cbox.drag-over {
+  border-color: var(--accent);
+}
 .ctext:focus-visible {
   box-shadow: none;
 }
@@ -1831,6 +1834,7 @@
 
 .cbox-wrap {
   position: relative;
+  container: cbox / inline-size;
 }
 .cmenu {
   position: absolute;
@@ -1878,7 +1882,13 @@
   font-weight: var(--fw-medium);
   color: var(--text);
   font-family: var(--font-mono);
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.cmenu-item .ci-name .ci-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .cmenu-item .ci-name .ci-arg {
   font-weight: var(--fw-regular);
@@ -1925,7 +1935,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 55%;
-  flex: none;
+  flex: 0 99999 auto;
+  min-width: 0;
 }
 .cmenu-item .ci-badge {
   font-size: var(--fs-micro);
@@ -2390,10 +2401,10 @@
   container-type: inline-size;
 }
 .cmenu.has-prev {
-  width: 50%;
+  width: max(50%, min(328px, 100%));
 }
 .mention-pop.hash-pop {
-  width: 60%;
+  width: max(60%, min(328px, 100%));
 }
 .mp-detach {
   position: absolute;
@@ -2424,6 +2435,20 @@
 }
 .cmenu.has-prev:hover .mp-detach {
   display: block;
+}
+@container cbox (width < 592px) {
+  .cmenu.has-prev .mp-detach {
+    top: auto;
+    bottom: calc(100% + var(--sp-2));
+    left: -1px;
+    right: -1px;
+    width: auto;
+    margin-left: 0;
+  }
+  .cmenu.has-prev .ap-desc {
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+  }
 }
 
 

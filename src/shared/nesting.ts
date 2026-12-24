@@ -102,10 +102,10 @@ export function unavailableNote(engine: AgentEngine, reason: EngineUnavailableRe
 export const worktreeNote = (title: string, branch: string): string => `Note: "${title}" works in its own worktree, on branch ${branch}.`
 export const noWorktreeNote = (title: string): string => `Note: "${title}" has no worktree of its own: it works in this folder.`
 
-function whyText(why: NotStartedWhy): string {
-  if (why.kind !== 'failed') return WHY_TEXT[why.kind]
-  return `it couldn't start: ${why.message.replace(/\s+/g, ' ').trim().replace(/\.+$/, '')}.`
-}
+const couldNotStart = (message: string): string => `it couldn't start: ${message.replace(/\s+/g, ' ').trim().replace(/\.+$/, '')}.`
+export const startFailedNote = (message: string): string => `Note: ${couldNotStart(message)}`
+
+const whyText = (why: NotStartedWhy): string => (why.kind === 'failed' ? couldNotStart(why.message) : WHY_TEXT[why.kind])
 
 function recordLine(line: StartResultLine): string {
   switch (line.verb) {

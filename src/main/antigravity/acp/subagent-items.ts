@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { HistoryItem } from '@shared/protocol'
-import { startedAgent, type AgySubAgents } from '../local/sub-agents'
+import { agyModelId } from '@shared/antigravity'
+import type { HistoryItem, SubAgentMeta } from '@shared/protocol'
+import { startedAgent, type AgySubAgents, type RanOn } from '../local/sub-agents'
 import { itemIdsOf, type LedgerEntry } from '../item-ids'
 import { historyFromSteps } from '../replay'
 import type { AcpPayload, AcpStep } from './acp-step'
@@ -30,17 +31,37 @@ export interface SubAgentRunsOf {
   running: boolean
 }
 
-export function subAgentRuns(agents: AgySubAgents, c: SubAgentRunsOf): Record<string, HistoryItem[]> {
+interface Started {
+  itemId: string
+  agentId: string
+  acp: AcpPayload
+}
+
+function startedIn(agents: AgySubAgents, c: SubAgentRunsOf): Started[] {
   const ids = itemIdsOf(c.steps, c.entries)
-  const runs: Record<string, HistoryItem[]> = {}
-  for (const { id, acp } of c.steps) {
-    if (acp?.name !== AGY_SUB_AGENT_TOOL) continue
+  return c.steps.flatMap(({ id, acp }) => {
+    if (acp?.name !== AGY_SUB_AGENT_TOOL) return []
     const agentId = startedAgent(resultText(acp)) ?? startedAgent((c.parentAgyId && agents.answerTo(c.parentAgyId, acp.toolCallId)) || '')
-    const steps = agentId && agents.steps(agentId)
-    if (!agentId || !steps) continue
+    return agentId ? [{ itemId: ids.get(id) ?? id, agentId, acp }] : []
+  })
+}
+
+export function subAgentsRanOn(agents: AgySubAgents, c: SubAgentRunsOf): Map<string, RanOn | undefined> {
+  return new Map(startedIn(agents, c).map(({ itemId, agentId }) => [itemId, agents.ranOn(agentId)]))
+}
+
+export function subAgentMeta(agents: AgySubAgents, c: SubAgentRunsOf): Record<string, SubAgentMeta> {
+  return Object.fromEntries([...subAgentsRanOn(agents, c)].map(([id, on]) => [id, on ? { model: agyModelId(on.model) } : {}]))
+}
+
+export function subAgentRuns(agents: AgySubAgents, c: SubAgentRunsOf): Record<string, HistoryItem[]> {
+  const runs: Record<string, HistoryItem[]> = {}
+  for (const { itemId, agentId, acp } of startedIn(agents, c)) {
+    const steps = agents.steps(agentId)
+    if (!steps) continue
     const items = subAgentItems(steps, c.cwd, c.running && agents.running(agentId))
     const prompt = subAgentPrompt(acp)
-    runs[ids.get(id) ?? id] = prompt && !items.some((i) => i.kind === 'user') ? [{ kind: 'user', id: `${agentId}:prompt`, text: prompt }, ...items] : items
+    runs[itemId] = prompt && !items.some((i) => i.kind === 'user') ? [{ kind: 'user', id: `${agentId}:prompt`, text: prompt }, ...items] : items
     agents.forget(agentId)
   }
   return runs

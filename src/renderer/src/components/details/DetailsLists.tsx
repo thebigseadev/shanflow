@@ -27,13 +27,13 @@ export type RowHealth = McpHealth | 'unknown'
 export interface McpRow {
   name: string
   label: string
-  health: RowHealth
-  tip: string
+  health?: RowHealth
+  tip?: string | undefined
   end?: ReactNode
   line2?: ReactNode
 }
 
-const rank = (h: RowHealth): number => (h === 'fail' || h === 'auth' ? 0 : h === 'ok' ? 1 : 2)
+const rank = (h: RowHealth | undefined): number => (h === 'fail' || h === 'auth' ? 0 : h === 'ok' ? 1 : 2)
 
 function Health({ h }: { h: RowHealth }) {
   const t = useT()
@@ -91,7 +91,7 @@ export function McpSection({ rows, ctl, onEdit }: { rows: McpRow[]; ctl: OpenCtl
           >
             <span className="tile">{s.label[0]!.toUpperCase()}</span>
             <span className="t">{s.label}</span>
-            <span className="end">{s.end ?? <Health h={s.health} />}</span>
+            {(s.end || s.health) && <span className="end">{s.end ?? <Health h={s.health!} />}</span>}
           </button>
           {s.line2 && <div className="dtl-l2">{s.line2}</div>}
         </div>

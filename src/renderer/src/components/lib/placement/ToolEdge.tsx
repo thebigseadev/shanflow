@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { docZoom } from '../../../fontScale'
 import { DragEdge } from './DragEdge'
-import { PANEL_FLOOR_PX, THREAD_MIN_PX } from './mode'
+import { PANEL_FLOOR_PX, THREAD_DRAGGED_MIN_PX } from './mode'
 import { setToolWidth, type WidthSlot } from './widths'
 import { liveWidth, type LiveTarget } from './liveWidth'
 import { useT } from '../../../i18n'
@@ -35,7 +35,7 @@ export function ToolEdge({
       label={t('chrome.placement.resize')}
       className={className}
       width={() => paneWidth(live())}
-      max={() => paneStop(live(), slot === 'float' ? 0 : THREAD_MIN_PX)}
+      max={() => paneStop(live(), slot === 'float' ? 0 : THREAD_DRAGGED_MIN_PX)}
       set={(px) => setToolWidth(tool, slot, px)}
       live={liveWidth(targets ?? (() => [[live(), 'width', (px) => `${px}px`]]))}
     />

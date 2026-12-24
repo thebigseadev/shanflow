@@ -41,7 +41,7 @@ function reviewNote(ended: BoardReviewEnded): BoardReviewNote {
 
 export function answerBoardReview(deps: BoardReviewAnswerDeps, ended: BoardReviewEnded): string | undefined {
   const told = ended.tell.kind === 'session' ? deps.ports.sessionStore.getSession(ended.tell.sessionId) : undefined
-  if (!told) return undefined
+  if (!told || told.archived) return undefined
   deps.messages.deliverBoardReview(told.id, { words: reviewWords(ended), note: reviewNote(ended) })
   return told.title
 }

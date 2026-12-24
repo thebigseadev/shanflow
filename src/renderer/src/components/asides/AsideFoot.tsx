@@ -8,6 +8,8 @@ import { isComposing } from '../lib/keyboard'
 import { collectFiles } from '../composer/collectFiles'
 import { readImage } from '../composer/image'
 import { ENTER, ownKeyTip } from '../lib/keyHint'
+import { openInlineFromEvent } from '../lib/openFile'
+import { imageDoc, imageName } from '../thread/prose/inlineDoc'
 import { trace } from '../lib/trace'
 import { useT } from '../../i18n'
 
@@ -34,8 +36,22 @@ function Thumbs({ images }: { images: PromptImage[] }) {
   return (
     <div className="attachments">
       {images.map((im, i) => (
-        <div className="thumb" key={i} style={{ backgroundImage: `url(${imageUrl(im)})` }}>
-          <button type="button" className="rm" data-tip={t('common.remove')} aria-label={t('thread.aside.removeImage')} onClick={() => remove(i)}>
+        <div
+          className="thumb"
+          key={i}
+          style={{ backgroundImage: `url(${imageUrl(im)})` }}
+          onClick={(e) => openInlineFromEvent(e, imageName(imageUrl(im)), imageDoc(imageUrl(im)))}
+        >
+          <button
+            type="button"
+            className="rm"
+            data-tip={t('common.remove')}
+            aria-label={t('thread.aside.removeImage')}
+            onClick={(e) => {
+              e.stopPropagation()
+              remove(i)
+            }}
+          >
             ×
           </button>
         </div>
@@ -109,7 +125,7 @@ export function AsideFoot({ sessionId, aside, quote }: { sessionId: string; asid
 
   useEffect(() => {
     inputRef.current?.focus()
-  }, [aside?.id])
+  }, [aside?.id, quote])
 
   const onChange = (v: string): void => {
     const fresh = FRESH.exec(v)

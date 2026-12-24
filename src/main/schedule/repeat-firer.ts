@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { RunWhy, ScheduleId, ScheduleNote } from '@shared/protocol'
+import type { RunWhy, ScheduledRun, ScheduleId, ScheduleNote } from '@shared/protocol'
 import type { EngineHolds } from './engine-holds'
 import { errorWhy, newRun } from './run-log'
 import { isRepeat, type FireContext, type FireSlot, type RepeatTask } from './schedule-types'
@@ -12,6 +12,8 @@ interface WaitingFire {
   sessionId: string
   slot: FireSlot
 }
+
+const outdated = (slot: FireSlot, task: RepeatTask): boolean => slot.reason !== 'run-now' && slot.scheduledFor < task.enabledAt
 
 export class RepeatFirer {
   private readonly waiting = new Map<ScheduleId, WaitingFire>()
@@ -42,7 +44,7 @@ export class RepeatFirer {
       if (wait.sessionId !== sessionId) continue
       this.waiting.delete(id)
       const task = this.ctx.book.get(id)
-      if (task?.enabled && isRepeat(task)) void this.due(task, wait.slot)
+      if (task?.enabled && isRepeat(task) && !outdated(wait.slot, task)) void this.due(task, wait.slot)
     }
   }
 
@@ -95,13 +97,22 @@ export class RepeatFirer {
 
   private async fire(task: RepeatTask, slot: FireSlot): Promise<void> {
     this.waiting.delete(task.id)
-    if (task.when.kind === 'once') this.ctx.book.remove(task.id)
+    const once = task.when.kind === 'once'
+    if (once) this.ctx.book.remove(task.id)
     const run = { ...newRun(this.ctx, slot, 'running'), sessionId: task.target.sessionId }
     this.ctx.book.logRun(task.id, run)
     try {
       await this.ctx.launcher.fireRepeat(task, run, slot.attended)
     } catch (error) {
-      this.ctx.book.settleRun(task.id, run.id, { outcome: 'failed', why: errorWhy(error), endedAt: this.ctx.now() })
+      const end = { outcome: 'failed', why: errorWhy(error), endedAt: this.ctx.now() } as const
+      if (once) this.keepFailed(task, { ...run, ...end })
+      else this.ctx.book.settleRun(task.id, run.id, end)
     }
+  }
+
+  private keepFailed(task: RepeatTask, run: ScheduledRun): void {
+    if (this.ctx.launcher.sessionState(task.target.sessionId) === 'gone') return
+    this.ctx.book.put(run.reason === 'run-now' ? task : { ...task, lastScheduledFor: run.scheduledFor })
+    this.ctx.book.logRun(task.id, run)
   }
 }

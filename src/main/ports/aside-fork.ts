@@ -7,6 +7,7 @@ export type AsideForkParams = Pick<
   | 'sessionId'
   | 'sessionName'
   | 'cwd'
+  | 'forkedFolderNote'
   | 'model'
   | 'provider'
   | 'thinking'

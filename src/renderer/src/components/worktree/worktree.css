@@ -24,6 +24,7 @@
 .s-item .iso {
   display: inline-flex;
   flex: none;
+  margin-inline: 1px;
   color: var(--text-3);
 }
 .s-item .iso svg {
@@ -208,6 +209,12 @@
   background: none;
   padding-left: 0;
   cursor: default;
+}
+.wt-form .wf-grid > .k.e {
+  padding-top: 3px;
+}
+.wt-form .dc-chs {
+  line-height: 20px;
 }
 .wt-form .wf-carry {
   margin: 12px var(--sp-5) 0;

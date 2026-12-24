@@ -20,6 +20,7 @@ export interface TurnConfig extends TurnAppToolFlags {
   connectorsOff?: true | undefined
   userMcpServers?: Record<string, McpServerConfig>
   cwd: string
+  forkedFolderNote?: string | undefined
   enableWorkflows?: boolean | undefined
   enableFileCheckpointing?: boolean | undefined
   fallbackModel?: ModelId | undefined

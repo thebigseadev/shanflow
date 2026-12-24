@@ -7,12 +7,15 @@ import type { RpcConnection } from './server/rpc'
 export interface GuidedThreads {
   has(threadId: string): boolean
   add(threadId: string): void
+  delete(threadId: string): void
 }
 
-const guidanceItem = (flags: AppToolFlags) => ({
+export const folderKey = (threadId: string): string => `${threadId}#folder`
+
+const developerItem = (text: string) => ({
   type: 'message',
   role: 'developer',
-  content: [{ type: 'input_text', text: adoptedGuidance(flags) }]
+  content: [{ type: 'input_text', text }]
 })
 
 const log = logger('codex/adopted')
@@ -20,14 +23,22 @@ const log = logger('codex/adopted')
 export class AdoptedThreads {
   public constructor(private readonly guided: GuidedThreads) {}
 
-  public async guide(rpc: RpcConnection, threadId: string, flags: AppToolFlags = {}): Promise<void> {
-    if (this.guided.has(threadId)) return
+  public guide(rpc: RpcConnection, threadId: string, flags: AppToolFlags = {}): Promise<void> {
+    return this.once(rpc, { threadId, key: threadId, text: adoptedGuidance(flags), what: "the app's guidance" })
+  }
+
+  public tellFolder(rpc: RpcConnection, threadId: string, note: string): Promise<void> {
+    return this.once(rpc, { threadId, key: folderKey(threadId), text: note, what: 'the forked-folder note' })
+  }
+
+  private async once(rpc: RpcConnection, { threadId, key, text, what }: { threadId: string; key: string; text: string; what: string }): Promise<void> {
+    if (this.guided.has(key)) return
     try {
-      await rpc.request('thread/inject_items', { threadId, items: [guidanceItem(flags)] })
-      this.guided.add(threadId)
-      log.info(`thread ${threadId} was started by another client: the app's guidance is now in its history`)
+      await rpc.request('thread/inject_items', { threadId, items: [developerItem(text)] })
+      this.guided.add(key)
+      log.info(`thread ${threadId}: ${what} is now in its history`)
     } catch (err) {
-      log.warn(`thread ${threadId}: the app's guidance was not added: ${err instanceof Error ? err.message : String(err)}`)
+      log.warn(`thread ${threadId}: ${what} was not added: ${err instanceof Error ? err.message : String(err)}`)
     }
   }
 }

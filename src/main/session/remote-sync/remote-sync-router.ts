@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { RemoteSyncStatus } from '@shared/protocol'
+import type { AgentEngine, RemoteSyncStatus } from '@shared/protocol'
 import { capsOf, sessionEngine } from '@shared/engines'
 import type { Ports, RemoteOpenFacts } from '../../ports'
 import type { TurnConfigResolver } from '../turn/turn-config'
@@ -7,6 +7,10 @@ import type { RemoteSyncCoordinator } from './remote-sync-coordinator'
 
 type RouterPorts = Pick<Ports, 'sessionStore' | 'codexEngine' | 'antigravityEngine' | 'usage' | 'providers'>
 type Route = 'claude' | 'codex' | 'session' | 'none'
+interface Try {
+  readonly engine: AgentEngine
+  readonly unfollow?: (() => void) | undefined
+}
 
 const UNSUPPORTED: RemoteSyncStatus = { state: 'error', reason: 'engine-unsupported' }
 
@@ -17,31 +21,26 @@ export function remoteOpenFacts(store: Pick<Ports['sessionStore'], 'getSession'>
 }
 
 export class RemoteSyncRouter {
+  private readonly tries = new Map<string, Try>()
+
   public constructor(
-    private readonly claude: Pick<RemoteSyncCoordinator, 'start' | 'stop' | 'status'>,
+    private readonly claude: Pick<RemoteSyncCoordinator, 'start' | 'stop' | 'status' | 'dropSession'>,
     private readonly ports: RouterPorts,
     private readonly facts: (sessionId: string) => RemoteOpenFacts | undefined = () => undefined
   ) {}
 
   public async start(sessionId: string): Promise<RemoteSyncStatus> {
-    const codex = this.ports.codexEngine
-    switch (this.route(sessionId)) {
-      case 'claude':
-        return this.ports.providers?.hasKey('claude') ? this.claude.status(sessionId) : this.claude.start(sessionId)
-      case 'codex': {
-        const before = codex!.remote.status().state
-        const status = await codex!.remote.setWanted(true)
-        if (before === 'off' || before === 'error') this.ports.usage?.count('remote.started')
-        return status
-      }
-      case 'session':
-        return this.startSession(sessionId)
-      case 'none':
-        return UNSUPPORTED
-    }
+    const route = this.route(sessionId)
+    const before = this.status(sessionId)
+    if (route === 'claude' && this.ports.providers?.hasKey('claude')) return before
+    if (before.state === 'off' || before.state === 'error') this.beginTry(route, sessionId)
+    const status = await this.turnOn(route, sessionId)
+    if (route !== 'codex') this.settle(this.tryKey(route, sessionId), status)
+    return status
   }
 
   public stop(sessionId: string): Promise<RemoteSyncStatus> {
+    this.endTry(this.tryKey(this.route(sessionId), sessionId))
     switch (this.route(sessionId)) {
       case 'claude':
         return this.claude.stop(sessionId)
@@ -52,6 +51,11 @@ export class RemoteSyncRouter {
       case 'none':
         return Promise.resolve(UNSUPPORTED)
     }
+  }
+
+  public dropSession(sessionId: string): void {
+    this.endTry(sessionId)
+    this.claude.dropSession(sessionId)
   }
 
   public status(sessionId: string): RemoteSyncStatus {
@@ -79,13 +83,48 @@ export class RemoteSyncRouter {
     return this.ports.antigravityEngine!.sessionRemote!
   }
 
-  private async startSession(sessionId: string): Promise<RemoteSyncStatus> {
-    const facts = this.facts(sessionId)
-    if (!facts) return UNSUPPORTED
-    const remote = this.sessionRemote()
-    const before = remote.status(sessionId).state
-    const status = await remote.start(facts)
-    if ((before === 'off' || before === 'error') && status.state === 'connected') this.ports.usage?.count('remote.started')
-    return status
+  private async turnOn(route: Route, sessionId: string): Promise<RemoteSyncStatus> {
+    switch (route) {
+      case 'claude':
+        return this.claude.start(sessionId)
+      case 'codex':
+        return this.ports.codexEngine!.remote.setWanted(true)
+      case 'session': {
+        const facts = this.facts(sessionId)
+        return facts ? this.sessionRemote().start(facts) : UNSUPPORTED
+      }
+      case 'none':
+        return UNSUPPORTED
+    }
+  }
+
+  private tryKey(route: Route, sessionId: string): string {
+    return route === 'codex' ? route : sessionId
+  }
+
+  private beginTry(route: Route, sessionId: string): void {
+    const session = this.ports.sessionStore.getSession(sessionId)
+    if (!session) return
+    const key = this.tryKey(route, sessionId)
+    const engine = sessionEngine(session)
+    const unfollow = route === 'codex' ? this.ports.codexEngine!.remote.onStatus((status) => this.settle(key, status)) : undefined
+    this.endTry(key)
+    this.tries.set(key, { engine, unfollow })
+    this.ports.usage?.count('remote.tried', { engine })
+  }
+
+  private endTry(key: string): Try | undefined {
+    const ended = this.tries.get(key)
+    this.tries.delete(key)
+    ended?.unfollow?.()
+    return ended
+  }
+
+  private settle(key: string, { state, reason }: RemoteSyncStatus): void {
+    if (state === 'connecting' || state === 'reconnecting') return
+    const engine = this.endTry(key)?.engine
+    if (!engine || state === 'off') return
+    if (state === 'connected') this.ports.usage?.count('remote.connected', { engine })
+    else this.ports.usage?.count('remote.failed', { engine, ...(reason ? { reason } : {}) })
   }
 }

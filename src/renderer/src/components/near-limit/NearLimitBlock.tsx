@@ -29,7 +29,7 @@ export function NearLimitBlock({ engine, windows, now, onOutcome, onLeave }: Blo
   const answered = stopped.size > 0
   const onStop = (row: NearLimitRow, button: HTMLButtonElement): void => {
     if (document.activeElement === button) nextAnswer(button, keepRef.current)?.focus()
-    stop(row.sessionId)
+    void stop(row.sessionId)
     setStopped((s) => new Set(s).add(row.sessionId))
   }
   const listed = rows.filter((r) => nearLimitListed(r, stopped.has(r.sessionId)))

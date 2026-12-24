@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { logger } from '../platform/logger'
+import type { QuestionAnchor } from '../ports'
 import { type ApprovalRequest, type ElicitationRequest, isMcpToolApproval, toApproval, toElicitation } from './approval-map'
 import { approvalReply, elicitationReply, killReply } from './approval-replies'
 import { autoReviewDenial } from './auto-review'
@@ -94,7 +95,8 @@ export class RunRequests implements RequestsPort {
     if (req.method === 'mcpServer/elicitation/request' && !isMcpToolApproval(req.params)) return this.askElicitation(req)
     const mapped = toApproval(req, { cwd: this.host.cwd, rootThreadId: this.host.rootThreadId(), items: this.host.items })
     if (mapped === undefined) return undefined
-    return (signal) => this.host.requestPermission({ ...mapped, signal }).then((outcome) => approvalReply(req, outcome))
+    const anchor = this.anchor()
+    return (signal) => this.host.requestPermission({ ...mapped, signal, anchor }).then((outcome) => approvalReply(req, outcome))
   }
 
   private askQuestion(req: UserInputRequest): Ask | undefined {
@@ -148,6 +150,13 @@ export class RunRequests implements RequestsPort {
       return
     }
     this.host.emit({ type: 'permission.autodenied', sessionId: this.host.sessionId, denial })
+    const anchor = this.anchor()
+    if (anchor) this.host.onAutoDenied?.(denial, anchor)
+  }
+
+  private anchor(): QuestionAnchor | undefined {
+    const root = this.host.rootThreadId()
+    return root === undefined ? undefined : this.host.items.lastIn(root)
   }
 
   private finalReply(mode: Exclude<CancelMode, 'stop'>, req: Routable): ServerRequestReply {

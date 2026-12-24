@@ -537,7 +537,7 @@ export function useComposer(newSession?: NewSessionCtx) {
     placeholder,
     pillMenu,
     setPillMenu,
-    picker: { menu, hi, setHi, selectItem, refreshing },
+    picker: { menu, hi, setHi, selectItem, refreshing, matchSessions },
     attach: {
       images: attachments,
       files,

@@ -70,6 +70,11 @@ export interface SessionApi {
   moveSession(sessionId: SessionId, targetProjectId: ProjectId): Promise<void>
 }
 
+export interface PinApi {
+  pinSession(sessionId: SessionId, pinned: boolean): Promise<void>
+  savePinOrder(sessionIds: SessionId[]): Promise<void>
+}
+
 export interface ImageApi {
   readImageFile(path: string): Promise<string | null>
   fullImage(key: string): Promise<string | null>

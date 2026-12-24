@@ -70,6 +70,10 @@ export class ScheduleService {
     return this.book.all().map((t) => this.toView(t, now))
   }
 
+  public runningIn(sessionId: string): string[] {
+    return this.book.runningIn(sessionId)
+  }
+
   public view(id: ScheduleId): ScheduleView | undefined {
     const task = this.book.get(id)
     return task && this.toView(task, this.ctx.now())

@@ -8,7 +8,7 @@ import { FactsAccumulator, resumeTranscriptFacts, scanTranscriptFacts, type Accu
 
 export { hydrateFacts, type CompactFacts } from './facts-codec'
 
-export const FACTS_CACHE_FORMAT = 1
+export const FACTS_CACHE_FORMAT = 3
 
 export const RESUMABLE_MTIME_MS = 48 * 60 * 60 * 1000
 

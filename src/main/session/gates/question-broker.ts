@@ -8,6 +8,7 @@ import { logger } from '../../platform/logger'
 import { PendingGate } from './pending-gate'
 import { HeldCards } from './held-cards'
 import type { AnsweredQuestion } from './async-questions'
+import { answerLines, lateAnswerText } from '../../transcript'
 
 const qlog = logger('question-broker')
 
@@ -15,15 +16,26 @@ export const QUESTION_HELD = 'held' as const
 export const QUESTION_DISMISSED = 'dismissed' as const
 export type QuestionReply = string[][] | null | typeof QUESTION_HELD | typeof QUESTION_DISMISSED
 
+interface Asked {
+  questions: AgentQuestion[]
+  toolUseId: string
+}
+
+export interface HeldQuestionAnswer {
+  told: AnsweredQuestion
+  prompt?: string
+  entry: AnsweredQuestionEntry
+}
+
 export class QuestionBroker {
-  private gate: PendingGate<QuestionReply, AgentQuestion[]>
-  private readonly held: HeldCards<AgentQuestion[]>
+  private gate: PendingGate<QuestionReply, Asked>
+  private readonly held: HeldCards<Asked>
 
   public constructor(
     private emit: (event: AgentEvent) => void,
     private status: Pick<StatusFacts, 'gateOpened' | 'gateSettled'>
   ) {
-    this.gate = new PendingGate<QuestionReply, AgentQuestion[]>(emit, null)
+    this.gate = new PendingGate<QuestionReply, Asked>(emit, null)
     this.held = new HeldCards(emit, status)
   }
 
@@ -35,7 +47,7 @@ export class QuestionBroker {
     const requestId = randomUUID()
     qlog.info(`[${sessionId.slice(0, 8)}] question asked (${questions.length})`)
     return new Promise((resolve) => {
-      this.gate.register(requestId, { resolve, sessionId, meta: questions })
+      this.gate.register(requestId, { resolve, sessionId, meta: { questions, toolUseId } })
       this.emit({ type: 'question.asked', sessionId, requestId, toolUseId, questions })
       this.status.gateOpened(sessionId, requestId, 'question')
       if (!signal) return
@@ -52,7 +64,7 @@ export class QuestionBroker {
     qlog.info(`[${p.sessionId.slice(0, 8)}] question ${answers ? 'answered' : 'dismissed'}`)
     this.status.gateSettled(p.sessionId, requestId)
     p.resolve(answers ?? QUESTION_DISMISSED)
-    return this.told(requestId, { sessionId: p.sessionId, answers: maskSecretAnswers(p.meta, answers) })
+    return this.told(requestId, { sessionId: p.sessionId, answers: maskSecretAnswers(p.meta.questions, answers) })
   }
 
   private told<A extends AnsweredQuestion>(requestId: string, a: A): A {
@@ -72,17 +84,20 @@ export class QuestionBroker {
   }
 
   public hold(sessionId: string): boolean {
-    const held = this.held.hold(this.gate, sessionId, (questions) => ({ meta: questions, answer: QUESTION_HELD }))
+    const held = this.held.hold(this.gate, sessionId, (asked) => ({ meta: asked, answer: QUESTION_HELD }))
     if (held) qlog.info(`[${sessionId.slice(0, 8)}] question held (${held}) — form stays open`)
     return held > 0
   }
 
-  public answerHeld(requestId: string, answers: string[][] | null): (AnsweredQuestion & { prompt?: string }) | undefined {
+  public answerHeld(requestId: string, answers: string[][] | null): HeldQuestionAnswer | undefined {
     const h = this.held.take(requestId)
     if (!h) return undefined
     qlog.info(`[${h.sessionId.slice(0, 8)}] held question ${answers ? 'answered — becomes the next prompt' : 'dismissed'}`)
-    const told = this.told(requestId, { sessionId: h.sessionId, answers: maskSecretAnswers(h.meta, answers) })
-    return answers ? { ...told, prompt: formatHeldAnswer(h.meta, answers) } : told
+    const { questions, toolUseId } = h.meta
+    const masked = maskSecretAnswers(questions, answers)
+    const entry = { toolUseId, questions, answers: masked, at: Date.now(), late: true } as const
+    const told = this.told(requestId, { sessionId: h.sessionId, answers: masked })
+    return { told, entry, ...(answers ? { prompt: lateAnswerText(questions, answers) } : {}) }
   }
 
   public hasHeld(sessionId: string): boolean {
@@ -126,21 +141,8 @@ export function parseQuestions(input: Record<string, unknown>): AgentQuestion[] 
   })
 }
 
-function answerLines(questions: AgentQuestion[], answers: string[][], label: (q: AgentQuestion) => string): string {
-  return questions
-    .map((q, i) => {
-      const picked = answers[i] ?? []
-      return `- ${label(q) || `Question ${i + 1}`}: ${picked.length ? picked.join(', ') : '(no selection)'}`
-    })
-    .join('\n')
-}
-
 export function formatAnswers(questions: AgentQuestion[], answers: string[][]): string {
   return `The user answered:\n${answerLines(questions, answers, (q) => q.header || q.question)}`
-}
-
-export function formatHeldAnswer(questions: AgentQuestion[], answers: string[][]): string {
-  return `The user answered the question you asked earlier:\n${answerLines(questions, answers, (q) => q.question || q.header)}`
 }
 
 export const QUESTION_UNATTENDED_ANSWER =

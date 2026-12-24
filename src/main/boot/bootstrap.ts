@@ -13,6 +13,7 @@ import {
   LEGACY_DEV_DIRS
 } from './flavor'
 import { adoptUserDataDir } from './user-data-dir'
+import { capHttpCaches } from './http-cache-cap'
 import { loadDotenv } from './load-dotenv'
 import { loadModule, ptyHelperPath, runPtyHelper } from './pty-helper'
 import { registerDemoScheme } from '../file-viewer/demo-protocol'
@@ -28,6 +29,7 @@ const flavor = resolveFlavor(app.isPackaged, __APP_FLAVOR__)
 
 app.setName(productNameFor(flavor))
 if (usesMockKeychain(flavor)) app.commandLine.appendSwitch('use-mock-keychain')
+capHttpCaches(app.commandLine)
 
 if (!app.commandLine.hasSwitch('user-data-dir')) {
   const appData = app.getPath('appData')

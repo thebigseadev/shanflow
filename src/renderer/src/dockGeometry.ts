@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useStore, termDockShown, reviewDockShown, railAway, railFloatHeld, browserPageDocked } from './store'
-import { PANEL_FLOOR_PX } from './components/lib/placement/mode'
+import { PANEL_FLOOR_PX, THREAD_DRAGGED_MIN_PX, THREAD_MIN_PX } from './components/lib/placement/mode'
 import { toolWidth } from './components/lib/placement/widths'
 import { dockTool } from './dockTool'
 import type { LiveTarget } from './components/lib/placement/liveWidth'
@@ -46,8 +46,9 @@ export function useDockGeometry(dockShown: boolean): DockGeometry {
 
   const panelForcedOpen = reviewDocked
   const opening = openingWidth({ forced: panelForcedOpen, termDocked, pageDocked, tool })
-  const chosenPanelW = toolWidth(tool, 'dock', opening)
-  const panelW = `max(${PANEL_FLOOR_PX}px, min(${chosenPanelW}, calc(100% - var(--main-left, 0px) - var(--dock-rail-w) - 480px)))`
+  const room = '100% - var(--main-left, 0px) - var(--dock-rail-w)'
+  const chosenPanelW = toolWidth(tool, 'dock', `min(${opening}, calc(${room} - ${THREAD_MIN_PX}px))`)
+  const panelW = `max(${PANEL_FLOOR_PX}px, min(${chosenPanelW}, calc(${room} - ${THREAD_DRAGGED_MIN_PX}px)))`
   const dockW = dockShown ? dockWidth(dockCollapsed && !panelForcedOpen, away) : null
   const dockTrack = sideHidden ? null : dockW
   const railCol = dockW === 'var(--dock-rail-w)' && !sideHidden && !floatHeld

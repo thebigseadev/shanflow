@@ -11,7 +11,6 @@ export interface RunStatusReader {
   warmHandle(sessionId: string): AgentRun | undefined
   turnTargetHint(sessionId: string): string | undefined
   runningIds(): string[]
-  runCount(): number
   parkedSessionIds(): string[]
   backgroundCount(sessionId: string): number
 }
@@ -20,7 +19,8 @@ export class RunStatus implements RunStatusReader {
   public constructor(
     private readonly registry: RunRegistry,
     private readonly warmPark: WarmParkManager,
-    public readonly engineAgents: (sessionId?: string) => number = () => 0
+    public readonly engineAgents: (sessionId?: string) => number = () => 0,
+    private readonly appWork: (sessionId: string) => number = () => 0
   ) {}
 
   public isRunning(sessionId: string): boolean {
@@ -48,7 +48,7 @@ export class RunStatus implements RunStatusReader {
   }
 
   public backgroundCount(sessionId: string): number {
-    return (this.warmHandle(sessionId)?.backgroundTaskCount?.() ?? 0) + this.engineAgents(sessionId)
+    return (this.warmHandle(sessionId)?.backgroundTaskCount?.() ?? 0) + this.engineAgents(sessionId) + this.appWork(sessionId)
   }
 
   public turnTargetHint(sessionId: string): string | undefined {
@@ -59,8 +59,8 @@ export class RunStatus implements RunStatusReader {
     return this.registry.runningIds()
   }
 
-  public runCount(): number {
-    return this.registry.runCount()
+  public midTurnIds(): string[] {
+    return [...new Set([...this.runningIds(), ...this.parkedSessionIds().filter((id) => this.isMidTurn(id))])]
   }
 
   public parkedSessionIds(): string[] {

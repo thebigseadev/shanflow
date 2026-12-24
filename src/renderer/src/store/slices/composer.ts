@@ -116,7 +116,7 @@ export const createComposerSlice: Slice<ComposerSlice & DictationSlice> = (set, 
   requestRestore: (text, images) => set({ pendingRestore: { doc: textDoc(text, images), focus: true } }),
   restoreDoc: (sessionId, doc, focus = false) =>
     set((s) => {
-      if (sessionId === s.activeId) {
+      if (sessionId === s.activeId || (sessionId === 'new' && s.view === 'new')) {
         const p = s.pendingRestore
         return { pendingRestore: p ? { doc: joinDocs([doc, p.doc]), focus: p.focus || focus } : { doc, focus } }
       }

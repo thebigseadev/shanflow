@@ -65,8 +65,12 @@ export class LiveSettings {
     return this.requested
   }
 
-  public seedDirs(): void {
+  public seed(): void {
     if (this.spawn.extraDirs?.length) void this.applyFlags({ extraDirs: this.spawn.extraDirs })
+    const picked = this.mode
+    if (picked === this.spawn.permissionMode) return
+    this.mode = this.spawn.permissionMode
+    void this.applyLive({ prompt: '', permissionMode: picked })
   }
 
   public async applyFlags(p: FlagParams): Promise<void> {
@@ -101,11 +105,16 @@ export class LiveSettings {
 
   public async applyLive(p: PushPromptParams): Promise<void> {
     const before = this.mode
-    if (p.permissionMode) this.mode = p.permissionMode
+    const permissionMode = this.takesLive(p.permissionMode) ? p.permissionMode : undefined
+    if (permissionMode) this.mode = permissionMode
     if (p.model) this.requested = p.model
-    for (const r of await Promise.allSettled(this.liveCalls(p, before))) {
+    for (const r of await Promise.allSettled(this.liveCalls({ ...p, permissionMode }, before))) {
       if (r.status === 'rejected') this.warnLive(r.reason)
     }
+  }
+
+  private takesLive(mode: PermissionMode | undefined): boolean {
+    return mode !== 'bypass' || this.spawn.permissionMode === 'bypass'
   }
 
   private liveCalls(p: PushPromptParams, before: PermissionMode): Promise<unknown>[] {
@@ -130,7 +139,7 @@ export class LiveSettings {
     return handle.setPermissionMode(sdkMode).then(
       (answer) => this.modeSettled(asked, (answer?.mode && FROM_SDK_MODE[answer.mode]) ?? asked, false),
       (e: unknown) => {
-        this.modeSettled(asked, before, true)
+        if (asked !== 'default') this.modeSettled(asked, before, true)
         throw e
       }
     )

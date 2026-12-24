@@ -23,6 +23,7 @@ export * from './aside-fork'
 export * from './engine-carry'
 export * from './transcript-store'
 export * from './chat-store'
+export * from './queue-store'
 export * from './subagent-store'
 export * from './interrupted-store'
 export * from './answered-question-store'
@@ -91,6 +92,7 @@ import type { WorktreeGitService } from './worktree-git-service'
 import type { AgentRunner } from './agent-runner'
 import type { TranscriptStore } from './transcript-store'
 import type { ChatStore } from './chat-store'
+import type { QueueStore } from './queue-store'
 import type { SubAgentStore } from './subagent-store'
 import type { InterruptedStore } from './interrupted-store'
 import type { AnsweredQuestionStore } from './answered-question-store'
@@ -151,6 +153,7 @@ export interface Ports {
   timeline: TimelineService
   transcripts: TranscriptStore
   chatStore: ChatStore
+  queues?: QueueStore
   subagents: SubAgentStore
   interrupted: InterruptedStore
   answeredQuestions?: AnsweredQuestionStore

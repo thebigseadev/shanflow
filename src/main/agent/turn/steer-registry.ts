@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { AgentEvent } from '@shared/protocol'
-import type { PushPromptParams } from '../types'
+import type { PushPromptParams, SteerStopVerdict } from '../types'
 
 export interface LiveSteer {
   clientMsgId: string
@@ -31,6 +31,7 @@ export interface SteerEntry {
   readonly message: SDKUserMessage
   readonly params: PushPromptParams
   readonly tid: string
+  readonly followsTurn: boolean
   state: 'sent' | 'withdrawing' | 'taken'
   started: boolean
   folded: boolean
@@ -40,8 +41,8 @@ export interface SteerEntry {
 export class SteerRegistry {
   private readonly entries: SteerEntry[] = []
 
-  public add(uuid: string, message: SDKUserMessage, params: PushPromptParams, tid: string): void {
-    this.entries.push({ uuid, message, params, tid, state: 'sent', started: false, folded: false })
+  public add(steer: Pick<SteerEntry, 'uuid' | 'message' | 'params' | 'tid' | 'followsTurn'>): void {
+    this.entries.push({ ...steer, state: 'sent', started: false, folded: false })
   }
 
   public delete(entry: SteerEntry): void {
@@ -86,6 +87,16 @@ export class SteerRegistry {
       if (clientMsgId === undefined || e.state === 'taken') return []
       const { uuid, tid, message, params } = e
       return [{ clientMsgId, uuid, tid, text: params.prompt, images: params.images, message }]
+    })
+  }
+
+  public takeUnread(): SteerStopVerdict[] {
+    return this.entries.flatMap((e) => {
+      const { clientMsgId, prompt, images } = e.params
+      const read = e.started || e.folded
+      if (clientMsgId === undefined || !e.followsTurn || read || e.state === 'taken') return []
+      e.state = 'taken'
+      return [{ clientMsgId, text: prompt, images, recovered: true }]
     })
   }
 

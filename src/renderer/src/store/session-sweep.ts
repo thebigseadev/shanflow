@@ -11,28 +11,27 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && Object.getPrototypeOf(v) === Object.prototype
 
 function dropWhere<T>(rec: Record<string, T>, gone: (k: string) => boolean): Record<string, T> {
-  let out: Record<string, T> | undefined
-  for (const k of Object.keys(rec)) {
-    if (!gone(k)) continue
-    out ??= { ...rec }
-    delete out[k]
-  }
-  return out ?? rec
+  const all = Object.entries(rec)
+  const kept = all.filter(([k]) => !gone(k))
+  return kept.length === all.length ? rec : Object.fromEntries(kept)
 }
 
-export function sweepSessionRecords(s: State, id: string): Partial<State> {
+export function sweepSessionRecords(s: State, ids: ReadonlySet<string>): Partial<State> {
   const swept: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(s)) if (isRecord(value) && id in value) swept[key] = without(value, id)
-  const items = s.threads[id] ?? []
+  for (const [key, value] of Object.entries(s)) {
+    if (!isRecord(value)) continue
+    const kept = dropWhere(value, (k) => ids.has(k))
+    if (kept !== value) swept[key] = kept
+  }
+  const items = [...ids].flatMap((id) => s.threads[id] ?? [])
   const itemIds = new Set(items.map((it) => it.id))
   const uuids = new Set(items.flatMap((it) => (it as { checkpointUuid?: string }).checkpointUuid ?? []))
+  const running = [...s.externalRunning].filter((id) => !ids.has(id))
   return {
     ...(swept as Partial<State>),
-    externalRunning: s.externalRunning.has(id)
-      ? new Set([...s.externalRunning].filter((x) => x !== id))
-      : s.externalRunning,
+    externalRunning: running.length === s.externalRunning.size ? s.externalRunning : new Set(running),
     turnWork: dropWhere(s.turnWork, (k) => itemIds.has(k)),
     glossBuffer: dropWhere(s.glossBuffer, (k) => uuids.has(k)),
-    chatHistory: dropWhere(s.chatHistory, (k) => k.split('::').includes(id))
+    chatHistory: dropWhere(s.chatHistory, (k) => k.split('::').some((id) => ids.has(id)))
   }
 }

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { Session } from '@shared/protocol'
-import { isLoopCommand } from '@shared/slash-commands'
+import { isConfigCommand, isLoopCommand } from '@shared/slash-commands'
 import { CallError, desktopOnly, id, MAX_ID, MAX_TEXT } from './call-error'
 import { checkPicks, picksOf, type Picks } from './phase4-route'
 import type { PhoneCallHost, PhoneHandlers } from './rpc-router'
@@ -85,6 +85,7 @@ export class Phase3Route {
   ): Promise<{ sessionId: string }> {
     const project = await this.project(projectId)
     if (isLoopCommand(prompt)) throw desktopOnly('schedules are made on the computer')
+    if (isConfigCommand(prompt)) throw desktopOnly('settings are changed on the computer')
     const choice = (await this.handlers().getNewSessionSetup(project)).engines.find((e) => e.engine === engine)
     if (!choice) throw new CallError('bad-args', 'engine')
     if (Object.keys(picks).length) {

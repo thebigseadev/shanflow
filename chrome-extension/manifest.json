@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ShanFlow",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Lets the ShanFlow app's agents use this browser, only in their own tab group.",
   "homepage_url": "https://shanflow.dev",
   "minimum_chrome_version": "116",

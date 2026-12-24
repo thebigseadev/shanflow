@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { randomUUID } from 'crypto'
 import { isDenyDecision, type AgentEvent, type PermissionDecision, type PermissionRequest } from '@shared/protocol'
-import type { PermissionOutcome, PolicyStore, SessionStore } from '../../ports'
+import type { PermissionOutcome, PolicyStore, SessionStore, SettledCardEntry } from '../../ports'
 import { needsConfirm } from '../../tool-danger'
+import { allowedLater } from '../../transcript'
 import type { StatusFacts } from '../status/status-authority'
 import { logger } from '../../platform/logger'
 import { PendingGate, type GateExpiry } from './pending-gate'
@@ -10,19 +11,13 @@ import { HeldCards, type HeldAnswer } from './held-cards'
 import { isAutoAllowable, outcomeFor, requestOf, validated, type PermissionRequestArgs } from './permission-decision'
 import { SANDBOX_NETWORK } from './claude-card'
 import { CardGrants, EDIT_TOOLS } from './card-grants'
+import { settledCardEntry, type CardEnd } from './settled-card'
 
 const plog = logger('permission-broker')
 
 const DISMISSED: PermissionOutcome = { decision: 'deny', classification: 'user_reject', cancelled: true }
 const TIMED_OUT: PermissionOutcome = { decision: 'deny', classification: 'user_reject', timedOut: true }
 const HELD: PermissionOutcome = { decision: 'deny', classification: 'user_reject', held: true }
-
-export const PLAN_APPROVED_LATER = 'The user approved the plan you presented earlier. Go ahead and carry it out.'
-
-function allowedLater(label: string, asksAgain: boolean): string {
-  const retry = asksAgain ? 'they will confirm it once more' : "it won't ask a second time"
-  return `The user allowed the request you made earlier (${label}). Make that call again now — ${retry}.`
-}
 
 const grantKey = (toolName: string, input: unknown): string => `${toolName}\n${JSON.stringify(input)}`
 
@@ -47,6 +42,13 @@ interface PermissionMeta {
   toolUseId?: string
   planText?: string
   request: PermissionRequest
+  settled: (end: CardEnd) => void
+}
+
+export interface PermissionBrokerOptions {
+  expiry?: GateExpiry | undefined
+  acceptEdits?: ((sessionId: string) => void) | undefined
+  record?: ((sessionId: string, entry: SettledCardEntry) => void) | undefined
 }
 
 export interface PlanGateResolution {
@@ -69,7 +71,7 @@ export class PermissionBroker {
     private status: Pick<StatusFacts, 'gateOpened' | 'gateSettled'>,
     private policies: Pick<PolicyStore, 'findPolicy'>,
     private sessions: Pick<SessionStore, 'getSession'>,
-    opts: { expiry?: GateExpiry | undefined; acceptEdits?: ((sessionId: string) => void) | undefined } = {}
+    private readonly opts: PermissionBrokerOptions = {}
   ) {
     const { expiry } = opts
     this.acceptEdits = opts.acceptEdits ?? (() => {})
@@ -86,7 +88,7 @@ export class PermissionBroker {
         }
       }
     )
-    this.held = new HeldCards(emit, status)
+    this.held = new HeldCards(emit, status, (meta) => meta.settled({ kind: 'cancelled' }))
   }
 
   public async request(args: PermissionRequestArgs): Promise<PermissionOutcome> {
@@ -111,18 +113,24 @@ export class PermissionBroker {
           toolName: args.toolName,
           ...(args.toolUseId !== undefined ? { toolUseId: args.toolUseId } : {}),
           ...(args.kind === 'plan' && typeof args.input.plan === 'string' ? { planText: args.input.plan } : {}),
-          request
+          request,
+          settled: this.recorder(args, request)
         }
       })
       if (!opened) return
       this.emit({ type: 'permission.request', sessionId: args.sessionId, request })
       this.status.gateOpened(args.sessionId, id, args.kind === 'plan' ? 'plan' : 'permission')
       if (!args.signal) return
-      this.gate.dismissOnAbort(args.signal, id, DISMISSED, (_p, reason) => {
+      this.gate.dismissOnAbort(args.signal, id, DISMISSED, (p, reason) => {
         plog.info(`[${args.sessionId.slice(0, 8)}] ${args.toolName}: dismissed (${reason})`)
         this.status.gateSettled(args.sessionId, id)
+        p.meta.settled({ kind: 'cancelled', reason })
       })
     })
+  }
+
+  private recorder({ sessionId, anchor }: PermissionRequestArgs, request: PermissionRequest): PermissionMeta['settled'] {
+    return (end) => anchor && this.opts.record?.(sessionId, settledCardEntry(request, end, anchor))
   }
 
   private autoOutcome(args: PermissionRequestArgs): PermissionOutcome | undefined {
@@ -156,6 +164,7 @@ export class PermissionBroker {
     plog.info(`[${p.sessionId.slice(0, 8)}] ${p.meta.toolName}: ${valid}${downgraded}`)
 
     this.keep(p.sessionId, valid, request)
+    if (isDenyDecision(valid)) p.meta.settled({ kind: 'denied' })
     this.status.gateSettled(p.sessionId, requestId)
     p.resolve(outcomeFor(valid, request.approvalKind !== undefined, request.approvalKind === 'browserSite'))
     this.told(p.sessionId, requestId, valid)
@@ -192,7 +201,10 @@ export class PermissionBroker {
     const valid = validated(decision, h.meta.request)
     plog.info(`[${h.sessionId.slice(0, 8)}] ${h.meta.toolName}: held → ${valid}`)
     this.told(h.sessionId, requestId, valid)
-    if (isDenyDecision(valid)) return undefined
+    if (isDenyDecision(valid)) {
+      h.meta.settled({ kind: 'denied' })
+      return undefined
+    }
     this.keep(h.sessionId, valid, h.meta.request)
     addTo(this.granted, h.sessionId, grantKey(h.meta.toolName, h.meta.request.input))
     const asksAgain = needsConfirm(h.meta.request.danger)
@@ -250,6 +262,7 @@ export class PermissionBroker {
     this.gate.cancel(sessionId, (p, requestId) => {
       plog.warn(`[${sessionId.slice(0, 8)}] permission gate cancelled (fail-closed deny): ${p.meta.toolName}`)
       this.status.gateSettled(sessionId, requestId)
+      p.meta.settled({ kind: 'cancelled' })
     })
   }
 }

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-export { claudeConfigDir, encodeProjectDir, projectsRoot, projectTranscriptsDir, transcriptDir, transcriptPath } from './location'
+export { claudeConfigDir, encodeProjectDir, movedInOnePass, projectsRoot, projectTranscriptsDir, transcriptDir, transcriptPath } from './location'
 export { chainFrames, warmChain, type ChainFrame } from './chain-index'
 export {
   MAX_READ_BYTES,
@@ -26,6 +26,8 @@ export {
   type ClassifiedUserFrame,
   type UserFrameKind
 } from './classify'
+export { PLAN_APPROVED_LATER, allowedLater, isApprovalPreview, isApprovalPrompt } from './approval-frame'
+export { answerLines, lateAnswerText, readLateAnswer } from './late-answer-frame'
 export {
   FAMILY_REPLY_HINT,
   buildBoardReviewPrompt,
@@ -79,5 +81,5 @@ export type {
   FrameUsage,
   TranscriptFrame
 } from '../history/transcript-frame'
-export { answeredQuestionItem } from './answered-question-item'
+export { answeredQuestionItem, settledItem } from './answered-question-item'
 export { promptItems, userItem, type PromptRowOpts, type UserHistoryItem } from './user-item'

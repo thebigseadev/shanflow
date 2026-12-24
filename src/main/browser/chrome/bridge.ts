@@ -26,6 +26,7 @@ export interface ChromeBridgeOptions {
   folder: string
   stores?: StorePages | undefined
   appOf?: ((store: ExtensionStore) => string | undefined) | undefined
+  ownNamesOf?: ((rows: readonly ProfileRecord[]) => Promise<Record<string, string>>) | undefined
   platform?: NodeJS.Platform
   channel?: string
   waits?: SeatWaits
@@ -83,6 +84,7 @@ export class ChromeBridge implements ChromeExtension {
         ...(row.browser && { browser: row.browser }),
         ...(!row.extId && { needsUpdate: true as const }),
         ...(row.pickedAt && { pickedAt: row.pickedAt }),
+        ...(this.seats.line(row.id).connection?.saysVersion === false && { outdated: true as const }),
         connected: live.includes(row.id)
       })),
       turnedAway: this.seats.turnedAway()
@@ -97,6 +99,11 @@ export class ChromeBridge implements ChromeExtension {
     const saved = this.book.rename(profileId, name)
     if (saved) this.changed()
     return saved
+  }
+
+  public async ownNames(): Promise<Record<string, string>> {
+    const rows = this.book.list()
+    return rows.length > 1 ? ((await this.opts.ownNamesOf?.(rows)) ?? {}) : {}
   }
 
   public picked(profileId: string): void {
@@ -195,6 +202,7 @@ export class ChromeBridge implements ChromeExtension {
     if (msg.t === 'res') return connection.answered(msg)
     if (msg.t === 'hello') {
       const browser = EXTENSION_BROWSERS.find((b) => b === msg.browser)
+      connection.saysVersion = typeof msg.version === 'string'
       const extId = typeof msg.profileId === 'string' && msg.profileId.length <= MAX_ID ? msg.profileId : undefined
       return this.seats.hello(connection, { ...(browser && { browser }), ...(extId && { extId }) })
     }

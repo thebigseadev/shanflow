@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { BranchChanges, BranchInfo, DiffIgnore, DiffLayout, DiffScope, MdView, PrDraft, PrParticipant, RecapMode, VcsState } from '@shared/protocol'
+import type { BranchChanges, BranchInfo, CreatedRequest, CreatedRequests, CreatePrResult, DiffIgnore, DiffLayout, DiffScope, MdView, PrDraft, PrParticipant, RecapMode, VcsState } from '@shared/protocol'
 import type { Slice } from './kit'
 import { receiptLine, reconcileIncluded } from '../../components/review/reviewLogic'
 import { trace } from '../../components/lib/trace'
@@ -24,6 +24,24 @@ export interface ReviewPrefs {
 
 export const vcsOf = (s: { reviewVcs: Pick<ReviewVcs, 'vcs' | 'vcsSession'> }, sid: string | null | undefined): VcsState | null =>
   sid && s.reviewVcs.vcsSession === sid ? s.reviewVcs.vcs : null
+
+interface PrReceiptState {
+  request: CreatedRequest
+  branch: string | null | undefined
+}
+
+type PrReceiptIn = {
+  prReceipt: PrReceiptState | null
+  activeId: string | null
+  reviewVcs: Pick<ReviewVcs, 'vcs' | 'vcsSession'>
+  createdRequests: CreatedRequests
+}
+
+export function prReceiptOf(s: PrReceiptIn): CreatedRequest | null {
+  const { prReceipt: kept, activeId } = s
+  if (!kept || kept.request.sessionId !== activeId || kept.branch !== vcsOf(s, activeId)?.branch) return null
+  return s.createdRequests.requests.find((r) => r.url === kept.request.url) ?? kept.request
+}
 
 export interface ReviewVcs {
   vcs: VcsState | null
@@ -52,6 +70,7 @@ export interface ReviewVcs {
 
 export interface ReviewVcsSlice {
   reviewVcs: ReviewVcs
+  prReceipt: PrReceiptState | null
   reviewPrefs: ReviewPrefs
   readerOpts: ReaderOpts
   toggleReaderOpt(k: keyof ReaderOpts): void
@@ -169,6 +188,10 @@ export const createReviewVcsSlice: Slice<ReviewVcsSlice> = (set, get) => {
     patch({ commitFlash: receiptLine(count, get().reviewVcs.vcs?.head) })
     window.setTimeout(() => patch({ commitFlash: null }), 4000)
   }
+  const closeOnReceipt = (made: CreatePrResult): void => {
+    get().setReviewCommitOpen(false)
+    if ('request' in made) set({ prReceipt: { request: made.request, branch: get().reviewVcs.vcs?.branch } })
+  }
   const savePref = (p: Partial<ReviewPrefs>): void => {
     set((s) => ({ reviewPrefs: { ...s.reviewPrefs, ...p } }))
     void api.saveReviewViewPrefs(p)
@@ -176,6 +199,7 @@ export const createReviewVcsSlice: Slice<ReviewVcsSlice> = (set, get) => {
 
   return {
     reviewVcs: freshReviewVcs(),
+    prReceipt: null,
     reviewPrefs: { layout: 'unified', scope: 'changes', mdView: 'code', ignore: 'none' },
     readerOpts: { wrap: false, syncScroll: true, collapse: true },
     toggleReaderOpt: (k) => set((s) => ({ readerOpts: { ...s.readerOpts, [k]: !s.readerOpts[k] } })),
@@ -295,7 +319,10 @@ export const createReviewVcsSlice: Slice<ReviewVcsSlice> = (set, get) => {
       const base = get().reviewVcs.commitBaseline
       patch({ newSinceCommitOpen: workingFiles(sid).filter((f) => !base.has(f.path)).length })
     },
-    setReviewCommitOpen: (open, pr = false) => patch({ commitOpen: open, prOpen: open && pr }),
+    setReviewCommitOpen: (open, pr = false) => {
+      patch({ commitOpen: open, prOpen: open && pr })
+      if (open) set({ prReceipt: null })
+    },
 
     refreshReviewAfterMutation: async (sid): Promise<void> => {
       await get().loadChanges(sid)
@@ -396,12 +423,11 @@ export const createReviewVcsSlice: Slice<ReviewVcsSlice> = (set, get) => {
         const res = await api.createPr(sid, draft)
         if (res.kind === 'ok') {
           vcsLog('pr.result', { kind: res.kind })
-          patchFor(sid, { commitFlash: 'PR opened ✓' })
-          window.setTimeout(() => patchFor(sid, { commitFlash: null }), 1600)
+          if (owns(sid)) closeOnReceipt(res)
           void get().refreshReviewAfterMutation(sid)
         } else if (res.kind === 'failed') {
           vcsLog.error('pr.result', { kind: res.kind })
-          patchFor(sid, { commitError: `PR failed — ${res.message}` })
+          patchFor(sid, { commitError: getT()('review.error.pr', { message: res.message }) })
         } else {
           vcsLog.warn('pr.result', { kind: res.kind })
         }

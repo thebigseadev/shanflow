@@ -79,6 +79,7 @@ export function handleFailure(host: OutcomeDeps, err: unknown): TurnOutcome {
   const failure = kind === 'other' && !host.sawInit() ? 'engine' : kind
   const shown = failure === 'engine' || failure === 'model' ? withReason(message, host.stderrTail()) : message
   const authReason = failure === 'auth' ? claudeAuthReason(message) : undefined
+  host.generations.returnUnread()
   host.emit({
     type: 'turn.error',
     sessionId: host.sessionId,

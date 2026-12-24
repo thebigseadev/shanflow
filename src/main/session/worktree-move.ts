@@ -29,18 +29,21 @@ export class WorktreeMove {
     const session = requireSession(this.ports, sessionId)
     if (session.worktree || session.enteredWorktree) return { ok: false, reason: 'invalid' }
     if (this.mainCheckoutBusy(session)) return { ok: false, reason: 'busy' }
-    const res = await this.host.worktrees.createForProject(session.projectId, name, undefined, true)
+    const res = await this.host.worktrees.createForProject(session.projectId, name, undefined, { from: session.projectPath, by: 'carry' })
     if (!res.ok) return res
-    if (this.busy(sessionId)) return { ok: false, reason: 'busy' }
+    const current = this.ports.sessionStore.getSession(sessionId)
+    if (!current || current.projectPath !== session.projectPath || current.worktree || current.enteredWorktree || this.busy(sessionId)) {
+      return { ok: false, reason: 'busy' }
+    }
     const { worktree } = res
     this.host.engine.evictParked(sessionId)
-    if (session.agentSessionId && !this.ports.transcripts.moveTranscript(session.projectPath, worktree.path, session.agentSessionId))
+    if (current.agentSessionId && !this.ports.transcripts.moveTranscript(current.projectPath, worktree.path, current.agentSessionId))
       mlog.warn(`[${sessionId.slice(0, 8)}] transcript stays where it was; resume finds it by id`)
     const base = this.ports.worktreeMetaStore.getWorktreeMeta(worktree.path)?.base ?? ''
-    const moved: Session = { ...session, worktree: { path: worktree.path, name: worktree.name, branch: worktree.branch, base, createdBranch: true } }
+    const moved: Session = { ...current, worktree: { path: worktree.path, name: worktree.name, branch: worktree.branch, base, createdBranch: true } }
     delete moved.groupId
     this.ports.sessionStore.upsertSession(moved)
-    void this.host.worktrees.locks.sync(session.projectId, session.projectPath)
+    void this.host.worktrees.locks.sync(current.projectId, current.projectPath)
     mlog.info(`[${sessionId.slice(0, 8)}] moved to the new worktree ${worktree.name}`)
     return { ok: true, worktree, session: moved }
   }

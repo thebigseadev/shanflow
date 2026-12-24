@@ -42,30 +42,30 @@ export function NewSessionItem({ onNew, onClose }: { onNew: () => void; onClose:
   )
 }
 
-export function MoveItems({ id, projectId, order, onClose }: {
-  id: string
-  projectId: Group['projectId']
-  order: readonly string[]
+export function MoveItems<Id extends string>({ id, order, blocked, onClose, onMove }: {
+  id: Id
+  order: readonly Id[]
+  blocked?: string | undefined
   onClose: () => void
+  onMove: (order: Id[]) => void
 }) {
-  const arrangeTop = useStore((s) => s.arrangeTop)
   const t = useT()
   const at = order.indexOf(id)
   const move = (dir: -1 | 1): void => {
     onClose()
-    log('rail-menu', { action: dir < 0 ? 'groupUp' : 'groupDown', id })
+    log('rail-menu', { action: dir < 0 ? 'moveUp' : 'moveDown', id })
     const next = [...order]
     next[at] = next[at + dir]!
     next[at + dir] = id
-    arrangeTop(projectId, next)
+    onMove(next)
   }
   return (
     <>
-      <button disabled={at <= 0} onClick={() => move(-1)}>
+      <button disabled={!!blocked || at <= 0} data-tip={blocked} onClick={() => move(-1)}>
         <MoveUpGlyph />
         {t('chrome.group.moveUp')}
       </button>
-      <button disabled={at === order.length - 1} onClick={() => move(1)}>
+      <button disabled={!!blocked || at === order.length - 1} data-tip={blocked} onClick={() => move(1)}>
         <MoveDownGlyph />
         {t('chrome.group.moveDown')}
       </button>
@@ -82,6 +82,7 @@ function GroupMenu({ group, order, pos, onClose, onRename, onNew }: {
   onNew: () => void
 }) {
   const removeGroup = useStore((s) => s.removeGroup)
+  const arrangeTop = useStore((s) => s.arrangeTop)
   const t = useT()
   return (
     <RailMenu pos={pos} onClose={onClose} className="ctx-menu">
@@ -92,7 +93,7 @@ function GroupMenu({ group, order, pos, onClose, onRename, onNew }: {
         {t('common.rename')}
       </button>
       <div className="rail-div" />
-      <MoveItems id={group.id} projectId={group.projectId} order={order} onClose={onClose} />
+      <MoveItems id={group.id as string} order={order} onClose={onClose} onMove={(next) => arrangeTop(group.projectId, next)} />
       <div className="rail-div" />
       <button
         data-tip={t('chrome.group.removeTip')}

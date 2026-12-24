@@ -11,7 +11,7 @@ import type {
 import { logger } from '../../platform/logger'
 import { remoteSessionUrl } from '@shared/protocol'
 import { createAndAttach, mintCredentials, type AttachedSession } from './bridge-attach'
-import { inboundText, mirrorable, permissionFrame, scrubTokens, shuttingDownFrame, userPromptFrame } from './bridge-controls'
+import { appNoticeFrame, inboundText, mirrorable, permissionFrame, scrubTokens, shuttingDownFrame, userPromptFrame } from './bridge-controls'
 
 const blog = logger('agent/remote-bridge')
 
@@ -60,6 +60,10 @@ class BridgeAdapter implements RemoteBridgePort {
 
   public mirrorPrompt(sessionId: string, text: string): void {
     this.guarded(sessionId, 'prompt mirror', (entry) => entry.session.handle.write(userPromptFrame(text)))
+  }
+
+  public appNotice(sessionId: string, text: string): void {
+    this.guarded(sessionId, 'app notice', (entry) => entry.session.handle.write(appNoticeFrame(text)))
   }
 
   public replayHistory(sessionId: string, frames: ReadonlyArray<unknown>): void {

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { app, safeStorage } from 'electron'
+import { app, safeStorage, session } from 'electron'
 import { join } from 'node:path'
-import type { AppToolHost, BrowserPort, Ports, ProjectStore, SavedSites, SystemLanguages, ToolWindowPorts, TranscriptStore } from './ports'
+import type { AppToolHost, BrowserPort, MachineIdentity, Ports, ProjectStore, SavedSites, SystemLanguages, ToolWindowPorts, TranscriptStore } from './ports'
 import { AppMcpHost } from './app-mcp/host'
 import { BrowserService } from './browser/browser-service'
 import { ProjectSavedSites } from './browser/saved-sites'
@@ -16,6 +16,7 @@ import { registeredProjects } from './browser/chrome/host-registration'
 import { browserHostRun } from './boot/browser-host-run'
 import { createStores, type Stores } from './store/store'
 import { ChatStore } from './store/chat-store'
+import { QueueFileStore } from './store/queue-store'
 import { NestRecordsStore } from './store/nest-records'
 import { AsideRecordsStore } from './store/aside-records'
 import { SideChatSpendStore } from './store/side-chat-spend-store'
@@ -64,6 +65,7 @@ import {
   flushTranscriptScans
 } from './history/transcripts'
 import { trimSubAgentSidecars } from './subagents'
+import { clearLargeCodeCaches } from './boot/code-caches'
 import {
   forkTranscriptBefore,
   getHistory,
@@ -84,7 +86,7 @@ import { getChanges, getBranchChanges } from './changes/changes-service'
 import { gitBranch, initRepo, listBranches } from './changes/git-exec'
 import { branchTipChanges, commitChanges, commitsNamed, fileLog, gitLog } from './changes/git-history'
 import { currentText, diffFileWithBranch, fileAtRef, listBranchesAt } from './changes/branch-compare'
-import { addWorktree, agentRepo, carryChanges, changedFileCount, listWorktrees, lockWorktree, removeWorktree, seedWorktree, unlockWorktree, worktreeFacts, worktreeFolders } from './vcs/worktree'
+import { addWorktree, agentRepo, carryChanges, changedFileCount, copyChanges, listWorktrees, lockWorktree, removeWorktree, seedWorktree, unlockWorktree, worktreeFacts, worktreeFolders } from './vcs/worktree'
 import * as vcs from './vcs/vcs'
 import * as pr from './vcs/pr'
 import * as vcsPush from './vcs/push'
@@ -106,7 +108,6 @@ import { projectConfigPort } from './project/project-config-port'
 import { claudeRulesPort } from './project/claude-rules'
 import { persistInsightsFacts } from './stats/persist-facts'
 import { PlatformMachineIdentity } from './platform/machine-identity'
-import type { MachineIdentity } from './ports'
 import { analyticsAdapters } from './analytics/adapters/analytics-adapters'
 import type { AnalyticsPorts } from './analytics/analytics-service'
 
@@ -128,7 +129,10 @@ export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppP
   void importLegacyChats(chatRoot, stores.projects.listProjects().map((p) => p.path))
   persistTranscriptScans(join(app.getPath('userData'), 'transcript-scan.json'))
   app.on('will-quit', flushTranscriptScans)
-  setTimeout(() => void trimSubAgentSidecars(), 60_000).unref()
+  setTimeout(() => {
+    void trimSubAgentSidecars()
+    void clearLargeCodeCaches(app.getPath('sessionData'), (name) => (name ? session.fromPartition(name) : session.defaultSession).clearCodeCaches({}))
+  }, 60_000).unref()
   persistInsightsFacts(join(app.getPath('userData'), 'insights-facts'), app.getVersion())
   const claudeTranscripts: TranscriptStore = {
     discoverSessions,
@@ -199,6 +203,7 @@ export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppP
     },
     urlOpener: electronUrlOpener,
     chatStore: new ChatStore(chatRoot),
+    queues: new QueueFileStore(join(app.getPath('userData'), 'queued-messages')),
     nestRecords: new NestRecordsStore(join(app.getPath('userData'), 'nest-records')),
     asideRecords: new AsideRecordsStore(join(app.getPath('userData'), 'asides')),
     sideChatSpend: new SideChatSpendStore(join(app.getPath('userData'), 'asides', 'spend.jsonl')),
@@ -207,7 +212,7 @@ export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppP
     interrupted: { record: recordInterruptedPartial, delete: deleteInterruptedPartials, copy: copyInterruptedPartials },
     answeredQuestions: { record: recordAnsweredQuestion, delete: deleteAnsweredQuestions, copy: copyAnsweredQuestions },
     changes: { getChanges, gitBranch, listBranches, getBranchChanges, gitLog, commitsNamed, commitChanges, branchTipChanges, fileLog, listBranchesAt, diffFileWithBranch, currentText, fileAtRef },
-    worktreeGit: { agentRepo, list: listWorktrees, add: addWorktree, remove: removeWorktree, facts: worktreeFacts, seed: seedWorktree, folders: worktreeFolders, lock: lockWorktree, unlock: unlockWorktree, init: initRepo, changedFiles: changedFileCount, carry: carryChanges },
+    worktreeGit: { agentRepo, list: listWorktrees, add: addWorktree, remove: removeWorktree, facts: worktreeFacts, seed: seedWorktree, folders: worktreeFolders, lock: lockWorktree, unlock: unlockWorktree, init: initRepo, changedFiles: changedFileCount, carry: carryChanges, copy: copyChanges },
     vcs: {
       probe: vcs.probe,
       commit: vcs.commit,
@@ -218,7 +223,7 @@ export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppP
       },
       push: vcsPush.push,
       runPushFix: vcsPush.runPushFix,
-      createPr: pr.createPr,
+      createPr: pr.createPr, openRequest: pr.openRequest,
       listPrParticipants: pr.listPrParticipants,
       draftContext: vcs.draftContext,
       prDraftContext: vcs.prDraftContext

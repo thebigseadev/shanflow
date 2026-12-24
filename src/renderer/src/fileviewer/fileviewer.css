@@ -752,6 +752,13 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.fv-run {
+  contain-intrinsic-size: auto 800px;
+}
+.fv-run:is(.panel-dragging *) {
+  content-visibility: auto;
+  overflow-clip-margin: var(--sp-1);
+}
 .fv-line.hl {
   background: var(--accent-soft);
 }
@@ -765,6 +772,13 @@
   padding: 22px 26px;
   max-width: none;
   color: var(--text);
+}
+.fv-md > * {
+  contain-intrinsic-size: auto 40px;
+}
+.fv-md:is(.panel-dragging *) > * {
+  content-visibility: auto;
+  overflow-clip-margin: 100vw;
 }
 .fv-md h1 {
   font-size: var(--fs-read-h2);
@@ -798,6 +812,14 @@
   font-size: var(--fs-read);
   line-height: 1.6;
   margin: 3px 0;
+}
+.fv-md > :is(ul, ol) > li:first-child {
+  margin-top: 0;
+}
+.fv-md > :is(ul, ol) > li:last-child,
+.fv-md > :is(ul, ol) > li:last-child > :last-child,
+.fv-md > :is(ul, ol) > li:last-child > :last-child > li:last-child {
+  margin-bottom: 0;
 }
 .fv-md pre {
   margin: 0 0 12px;

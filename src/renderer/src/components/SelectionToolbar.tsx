@@ -13,7 +13,7 @@ import { selectedText } from './thread/prose/webCopy'
 import { copySelection, selectionFormats, type CopyFormat } from './thread/prose/selection-copy'
 import { codeAlone } from './thread/prose/selection-model'
 import { CopyAs } from './thread/prose/CopyAs'
-import { followSelectAll, noteCaret, selectWhole } from './thread/prose/select-turn'
+import { endInAnswer, followSelectAll, noteCaret, selectWhole } from './thread/prose/select-turn'
 import type { MessageKey } from '@shared/i18n'
 import { useT } from '../i18n'
 
@@ -136,6 +136,7 @@ export function SelectionToolbar() {
     }
     const onMouseUp = (e: MouseEvent) => {
       pressed = false
+      endInAnswer()
       noteCaret(true)
       if (inMenu(e)) return
       setTimeout(() => setSel(threadSelection()), 0)

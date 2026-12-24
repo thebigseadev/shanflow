@@ -8,7 +8,7 @@ import { needLabel, sessionAsk } from './components/lib/presence'
 import { focusWaitingCard } from './components/thread/gates/card-keys'
 import { trace } from './components/lib/trace'
 import { parentOf } from './store/nesting'
-import { focusedProject } from './store/slices/project-focus'
+import { isPinned } from './store/pins'
 import { focusRegion } from './shortcuts/regions'
 import { openSessionAnywhere } from './place-nav'
 import { getT } from './i18n'
@@ -56,14 +56,13 @@ export function unhideSession(s: AppState, session: AppState['sessions'][number]
   if (sidebar && !s.sidebarOpen) s.toggleSidebar()
   const q = s.sidebarFilter?.trim().toLowerCase()
   if (q && !session.title.toLowerCase().includes(q)) s.setSidebarFilter(null)
-  const focus = focusedProject(s)
-  if (focus && focus !== session.projectId) s.focusProject(null)
-  if (!s.expanded[session.projectId]) s.toggleProject(session.projectId)
   let top = session
   for (let p = parentOf(s.sessions, session); p; p = parentOf(s.sessions, p)) {
     if (s.nestFolded[p.id]) s.toggleNestFold(p.id)
     top = p
   }
+  if (isPinned(top)) return
+  if (!s.expanded[session.projectId]) s.toggleProject(session.projectId)
   if (top.groupId && s.groupCollapsed[top.groupId]) s.toggleGroupCollapsed(top.groupId)
   const band = top.worktree?.path
   if (band && s.groupCollapsed[band]) s.toggleGroupCollapsed(band)

@@ -8,6 +8,8 @@ import { isComposing } from '../../lib/keyboard'
 import { MAGNIFY_SIZES } from '../../../store/types'
 import { Close } from '../../icons'
 import { MarkdownText } from '../MarkdownText'
+import { OpenImageContext } from './MdImage'
+import { threadImages } from '../../lib/threadImages'
 import { magnifiableMessages, magnifyStep } from '../hooks/useMagnify'
 import { useViewActions, ViewActionBar } from '../../lib/ViewActions'
 import { copyText } from '../../lib/clipboard'
@@ -47,7 +49,7 @@ function sheetKey(e: React.KeyboardEvent, k: SheetKeys): boolean {
 }
 
 function trapTab(e: React.KeyboardEvent, sheet: HTMLElement): void {
-  const focusables = sheet.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]')
+  const focusables = sheet.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], [tabindex="0"]')
   const first = focusables[0]
   const last = focusables[focusables.length - 1]
   const at = document.activeElement
@@ -75,6 +77,7 @@ function Sheet({ sessionId, who, text, id }: Magnified) {
   const closeMagnify = useStore((s) => s.closeMagnify)
   const quoteToComposer = useStore((s) => s.quoteToComposer)
   const seedAsideAttach = useStore((s) => s.seedAsideAttach)
+  const quoteInAside = useStore((s) => s.quoteInAside)
   const sessionTitle = useStore((s) => s.sessions.find((x) => x.id === sessionId)?.title ?? '')
   const engine = useSessionEngine(sessionId)
   const sheetRef = useRef<HTMLDivElement>(null)
@@ -111,6 +114,11 @@ function Sheet({ sessionId, who, text, id }: Magnified) {
     }
   }
 
+  const toAside = (put: (text: string) => void) => (text: string): void => {
+    put(text)
+    closeMagnify()
+  }
+
   const keys: SheetKeys = {
     step: nav,
     scroll: (d) => scrollRef.current?.scrollBy({ top: d * SCROLL_STEP }),
@@ -145,11 +153,11 @@ function Sheet({ sessionId, who, text, id }: Magnified) {
             va={va}
             verbs={[
               { verb: 'copy', title: t('common.copy'), run: copyText },
-              { verb: 'quote', title: t('thread.magnify.quote'), run: (p) => quoteToComposer(p) },
+              { verb: 'quote', title: t('thread.magnify.quote'), run: who === 'aside' ? toAside(quoteInAside) : quoteToComposer },
               {
                 verb: 'aside',
                 title: t('thread.magnify.askAside'),
-                run: seedAsideAttach
+                run: toAside(seedAsideAttach)
               }
             ]}
             srcTitle={t('thread.magnify.includeSource')}
@@ -200,7 +208,9 @@ function Sheet({ sessionId, who, text, id }: Magnified) {
         </div>
         <div className="mag-scroll" ref={scrollRef}>
           <div className="mag-content" style={{ fontSize: MAGNIFY_SIZES[sizeIdx] }}>
-            <MarkdownText text={text} />
+            <OpenImageContext.Provider value={threadImages}>
+              <MarkdownText text={text} />
+            </OpenImageContext.Provider>
           </div>
         </div>
       </div>

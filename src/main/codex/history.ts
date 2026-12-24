@@ -2,7 +2,8 @@
 import type { HistoryItem, HistoryPage, SubAgentMeta, UsageSnapshot } from '@shared/protocol'
 import { codexAgentSessionId, codexThreadId } from '@shared/codex'
 import { logger } from '../platform/logger'
-import type { AnsweredQuestionEntry, ExternalSession, ForkFate, HistoryReadOpts, RewindFate } from '../ports'
+import type { ExternalSession, ForkFate, HistoryReadOpts, RewindFate, SettledEntry } from '../ports'
+import type { GuidedThreads } from './adopted-threads'
 import { classifyRpcError, codexNotInstalled, CodexUnavailableError, errorCode, type RpcErrorKind } from './errors'
 import type { TurnWorkStore } from './m3-seams'
 import { reopenFill } from './reopen-fill'
@@ -30,7 +31,8 @@ type RootTurns = Pick<Thread, 'cwd' | 'turns'>
 
 export interface CodexSidecars {
   interruptedPartials: (agentSessionId: string) => Record<string, string>
-  answeredQuestions?: ((agentSessionId: string) => AnsweredQuestionEntry[]) | undefined
+  answeredQuestions?: ((agentSessionId: string) => SettledEntry[]) | undefined
+  guidedThreads?: Pick<GuidedThreads, 'delete'> | undefined
 }
 
 interface RootChildren {
@@ -63,7 +65,7 @@ export class CodexTranscripts {
     private readonly turnWork?: TurnWorkStore | undefined,
     private readonly catalog?: CodexThreadCatalog | undefined
   ) {
-    this.rewinds = new CodexThreadRewind(access, turnWork)
+    this.rewinds = new CodexThreadRewind(access, turnWork, sidecars.guidedThreads)
   }
 
   public async getHistory(agentSessionId: string, opts: HistoryReadOpts = {}): Promise<HistoryPage> {
@@ -100,6 +102,16 @@ export class CodexTranscripts {
 
   public async getSubAgentMeta(agentSessionId: string): Promise<Record<string, SubAgentMeta>> {
     return (await this.treeOf(agentSessionId)).meta
+  }
+
+  public async subAgentEffort(_agentSessionId: string, agentId: string): Promise<string | undefined> {
+    try {
+      const { thread } = await (await this.access.rpc()).request('thread/read', { threadId: agentId })
+      return thread.reasoningEffort ?? undefined
+    } catch (err) {
+      log.debug(`effort of sub-agent ${agentId} unread: ${errorText(err)}`)
+      return undefined
+    }
   }
 
   public async discoverExternal(projectPath: string, opts: { mayStart: boolean }): Promise<ExternalSession[] | null> {

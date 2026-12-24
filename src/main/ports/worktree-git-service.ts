@@ -2,6 +2,8 @@
 import type { WorktreeFacts } from '@shared/protocol'
 import type { GitWorktree } from '../vcs/worktree-list'
 
+export type WorktreeTake = { from: string; by: 'carry' | 'copy' }
+
 export interface WorktreeGitService {
   agentRepo?(cwd: string, destination?: string): Promise<{ head: string; roots: string[] } | undefined>
   list(projectPath: string): Promise<GitWorktree[]>
@@ -19,4 +21,5 @@ export interface WorktreeGitService {
   init(projectPath: string): Promise<string | null>
   changedFiles?(projectPath: string): Promise<number>
   carry?(projectPath: string, wtPath: string): Promise<void>
+  copy?(from: string, wtPath: string): Promise<void>
 }

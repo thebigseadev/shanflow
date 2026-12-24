@@ -6,6 +6,6 @@ export function updateHandlers(ctx: HandlerContext): HandlersFor<'getUpdateState
     getUpdateState: () => ctx.updates.state(),
     startUpdate: () => ctx.updates.start(),
     skipUpdate: () => ctx.updates.skip(),
-    restartToUpdate: () => ctx.updates.restart()
+    restartToUpdate: () => void ctx.updates.restart()
   }
 }

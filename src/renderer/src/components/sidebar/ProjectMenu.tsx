@@ -1,12 +1,16 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect } from 'react'
-import { useStore } from '../../store'
-import type { Project, WorkspaceId } from '@shared/protocol'
+import { flushSync } from 'react-dom'
+import { useStore, projectsForWorkspace } from '../../store'
+import { arrangedProjects } from '../../store/session-sort'
+import type { Project, ProjectId, WorkspaceId } from '@shared/protocol'
 import { Gear } from '../icons'
 import { copyText } from '../lib/clipboard'
 import { WsTile } from '../titlebar/ws-tile'
 import { RailMenu, RailSubMenu, type MenuPos } from './RailMenu'
 import { ChainIcon } from './ProjectLinks'
+import { MoveItems } from './GroupRow'
+import { headTop, holdAt, projectHead } from './project-hold'
 import {
   CopyGlyph, FolderGlyph, MoveToWorkspaceGlyph, PlusGlyph, RemoveProjectGlyph, RenameGlyph, TerminalGlyph
 } from './menu-glyphs'
@@ -62,6 +66,23 @@ function MoveToWorkspace({ project, onClose }: { project: Project; onClose: () =
       </button>
     </RailSubMenu>
   )
+}
+
+function MoveProject({ project, onClose }: { project: Project; onClose: () => void }) {
+  const projects = useStore((s) => s.projects)
+  const order = useStore((s) => s.workspaces.find((w) => w.id === project.workspaceId)?.projectOrder)
+  const filtering = useStore((s) => !!s.sidebarFilter?.trim())
+  const arrangeProjects = useStore((s) => s.arrangeProjects)
+  const t = useT()
+  const ids = arrangedProjects(projectsForWorkspace(projects, project.workspaceId), order).map((p) => p.id)
+  if (ids.length < 2) return null
+  const move = (next: ProjectId[]): void => {
+    const y = headTop(project.id)
+    flushSync(() => arrangeProjects(next))
+    holdAt(project.id, y)
+    projectHead(project.id).focus({ preventScroll: true })
+  }
+  return <MoveItems id={project.id} order={ids} blocked={filtering ? t('chrome.project.clearFilter') : undefined} onClose={onClose} onMove={move} />
 }
 
 export function FolderItems({ path, onClose }: { path: string; onClose: () => void }) {
@@ -134,6 +155,7 @@ export function ProjectMenu({ project, pos, onClose, onRename, onNewGroup, onReq
       <div className="rail-div" />
       <FolderItems path={project.path} onClose={onClose} />
       <div className="rail-div" />
+      <MoveProject project={project} onClose={onClose} />
       <MoveToWorkspace project={project} onClose={onClose} />
       <button
         disabled={!linkable}

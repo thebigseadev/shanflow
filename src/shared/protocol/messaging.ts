@@ -3,7 +3,7 @@ import type { BoardActor } from './board'
 import type { ProjectId } from './brand'
 import type { BaseEvent } from './domain'
 import type { FamilyRelation, UserNest } from './nesting'
-import type { SendCommand } from './session-options'
+import type { PromptAttachments, SendCommand } from './session-options'
 
 export interface BoardReviewNote {
   itemNumber: number
@@ -139,6 +139,7 @@ export type MessagingEvent =
       steer?: boolean
       command?: SendCommand
       answer?: QuestionAnswer
+      attachments?: PromptAttachments
     })
   | (BaseEvent & {
       type: 'message.disambiguate'

@@ -10,7 +10,8 @@ import {
   STATE_TEXT,
   USER_FILE,
   connectorsActHere,
-  everywhereReach
+  everywhereReach,
+  neverReported
 } from '../mcp/mcp-list-copy'
 import { signsInHere } from '../mcp/McpServerState'
 import type { PluginsTarget } from '../../store/slices/plugins'
@@ -47,10 +48,11 @@ function srcOf(row: McpServerView, roster: McpRoster): string {
   return row.source === 'plugin' ? getT()('composer.mcp.src.plugin') : USER_FILE[roster.engine]
 }
 
-function statusOf(row: McpServerView, mcp: RosterMcp): { line: string; fail: boolean } {
+function statusOf(row: McpServerView, roster: McpRoster, mcp: RosterMcp): CapDetail['status'] {
   const state = mcp.stateOf(row)
   if (!mcp.isOn(row)) return { line: getT()('composer.mcp.off'), fail: false }
   if (mcp.atStart) return { line: HEALTH_LINE.pending, fail: false }
+  if (neverReported(roster.engine, state)) return undefined
   const line = state === 'failed' && row.error ? `${STATE_TEXT.failed}: ${row.error}` : STATE_TEXT[state]
   return { line, fail: state === 'failed' || state === 'needs-auth' }
 }
@@ -61,7 +63,7 @@ export function rosterDetailOf(row: McpServerView, roster: McpRoster, mcp: Roste
     name: row.name,
     kind: app ? 'ChatGPT app' : 'MCP server',
     desc: app || mcp.atStart ? undefined : toolsGloss(row.tools.map((t) => t.name)),
-    status: statusOf(row, mcp),
+    status: statusOf(row, roster, mcp),
     src: srcOf(row, roster)
   }
 }

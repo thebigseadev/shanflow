@@ -8,6 +8,8 @@ import { usesChrome } from '@shared/browser-levels'
 import { deniedMcpTools, quarantinedMcpTools, resolveActiveMcp } from '@shared/mcp'
 import type { HelperRun, McpApproval, Ports, ResolvedTurnConfig, TurnConfig } from '../../ports'
 import { spawnRejectedMcpjson } from '../../mcp/mcpjson-spawn-gate'
+import { forkedFolderNote } from '../../prompts/forked-folder'
+import { FRESH_CHECKOUT } from '../../transcript'
 import { claudeProvider } from '../claude-login'
 
 export function resolveEnableWorkflows(dynamicWorkflows: 'on' | 'off' | undefined): boolean | undefined {
@@ -20,6 +22,11 @@ type TurnConfigResolverPorts = Pick<Ports, 'settings' | 'projectStore' | 'projec
 const sdkSkillName = (n: string): boolean => n !== '' && n.trim() === n && !/[(),\p{Cc}]/u.test(n) && !n.endsWith('*')
 
 export const REVIEW_BLOCKED_TOOLS: readonly string[] = ['Edit', 'Write', 'NotebookEdit', 'MultiEdit']
+
+function forkedFolder({ forkedFolder: from, worktree }: Session): Pick<TurnConfig, 'forkedFolderNote'> {
+  if (!from || !worktree) return {}
+  return { forkedFolderNote: `${forkedFolderNote({ folder: worktree.path, branch: worktree.branch, from })}\n${FRESH_CHECKOUT}` }
+}
 
 export interface TurnMcpInputs {
   approvalOf(projectPath: string): McpApproval
@@ -97,6 +104,7 @@ export class TurnConfigResolver {
       ...this.board(session),
       userMcpServers: {},
       cwd: root,
+      ...forkedFolder(session),
       additionalDirectories: [this.ports.staging.dir(session.id)],
       extraDirs: session.extraDirs,
       ...this.skills(options, root),
@@ -175,6 +183,7 @@ export class TurnConfigResolver {
       disallowedMcpTools: [],
       userMcpServers: {},
       cwd: sessionRoot(session),
+      ...forkedFolder(session),
       additionalDirectories: this.directories(session),
       fastMode: options.fastMode,
       expectedMcpServers: [],

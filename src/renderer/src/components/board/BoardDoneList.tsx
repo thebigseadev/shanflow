@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import type { Board, BoardClosed } from '@shared/protocol'
 import { boardClosedItems } from '@shared/board/board-read'
+import { boardFilterOn, filterBoardItems } from './board-filter'
 import { useBoard } from './board-host'
 import { useT } from '../../i18n'
 import { IconButton, Segmented } from '../controls'
@@ -12,10 +13,13 @@ type Closed = BoardClosed['kind']
 
 export function BoardDoneList({ board }: { board: Board }) {
   const t = useT()
-  const [kind, setKind] = useState<Closed>('done')
+  const [picked, setPicked] = useState<Closed | null>(null)
   const setBoardView = useBoard((s) => s.setBoardView)
-  const closed = boardClosedItems(board)
+  const filter = useBoard((s) => s.boardFilter)
+  const filtered = boardFilterOn(board, filter)
+  const closed = filterBoardItems(board, boardClosedItems(board), filter)
   const count = (k: Closed): number => closed.filter((i) => i.closed?.kind === k).length
+  const kind = picked ?? (filtered && !count('done') && count('cancelled') ? 'cancelled' : 'done')
   const items = closed.filter((i) => i.closed?.kind === kind)
   return (
     <>
@@ -26,7 +30,7 @@ export function BoardDoneList({ board }: { board: Board }) {
         <Segmented<Closed>
           ariaLabel={t('board.done.kind')}
           value={kind}
-          onChange={setKind}
+          onChange={setPicked}
           options={[
             { value: 'done', label: t('board.done.done', { count: count('done') }) },
             { value: 'cancelled', label: t('board.done.cancelled', { count: count('cancelled') }) }
@@ -37,7 +41,13 @@ export function BoardDoneList({ board }: { board: Board }) {
         <BoardClosedCards key={kind} board={board} items={items} className="bd-donelist" />
       ) : (
         <div className="bd-donelist">
-          <div className="bd-quiet">{t('board.done.none')}</div>
+          {filtered ? (
+            <div className="bd-bare" role="status">
+              {t('board.filter.noMatches')}
+            </div>
+          ) : (
+            <div className="bd-quiet">{t('board.done.none')}</div>
+          )}
         </div>
       )}
     </>

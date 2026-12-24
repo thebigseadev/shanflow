@@ -83,6 +83,7 @@ export function turnConfigFingerprint(cfg: TurnConfig): string {
     ...(cfg.chromeExtension ? { chromeExtension: true } : {}),
     ...(cfg.nextStepsOff ? { nextStepsOff: true } : {}),
     ...(cfg.board ? { board: true } : {}),
+    ...(cfg.forkedFolderNote ? { forkedFolderNote: cfg.forkedFolderNote } : {}),
     ...(cfg.engine !== 'claude' ? { engine: cfg.engine } : {})
   })
 }

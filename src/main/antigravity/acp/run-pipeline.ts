@@ -88,6 +88,10 @@ export class AcpPipeline {
     this.route(this.acc.answered(toolCallId, text))
   }
 
+  public cutShort(toolCallId: string, status: 'ERROR' | 'CANCELED'): void {
+    this.route(this.acc.cutShort(toolCallId, status))
+  }
+
   public get answerText(): string {
     return [...this.answers.values()].join('')
   }

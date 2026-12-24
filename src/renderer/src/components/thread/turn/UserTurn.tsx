@@ -174,8 +174,8 @@ function NextReplyBody({ reply }: { reply: NextReply }) {
   return (
     <>
       <div className="nq">
-        <span className="t">{reply.step.ask}</span>
-        <span>{reply.step.recap}</span>
+        <div>{reply.step.recap}</div>
+        <div className="t">{reply.step.ask}</div>
       </div>
       <div className="nq-a">{reply.label}</div>
     </>

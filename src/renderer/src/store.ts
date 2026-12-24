@@ -26,7 +26,6 @@ import { createTerminalSlice } from './store/slices/terminal'
 import { createTermLayoutSlice } from './store/slices/term-layout'
 import { createShellSlice } from './store/slices/shell'
 import { createRailSlice } from './store/slices/rail'
-import { createProjectFocusSlice } from './store/slices/project-focus'
 import { createRowSelectSlice } from './store/slices/row-select'
 import { createGlanceSlice } from './store/slices/glance'
 import { createNavHistorySlice } from './store/slices/nav-history'
@@ -137,7 +136,6 @@ export const useStore = create<State>((set, get, store) => ({
   ...createTermLayoutSlice(set, get, store),
   ...createShellSlice(set, get, store),
   ...createRailSlice(set, get, store),
-  ...createProjectFocusSlice(set, get, store),
   ...createRowSelectSlice(set, get, store),
   ...createGlanceSlice(set, get, store),
   ...createNavHistorySlice(set, get, store),

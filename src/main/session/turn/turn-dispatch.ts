@@ -133,8 +133,8 @@ export class TurnDispatcher {
   }
 
   private waits(sessionId: string, { delivery }: SendExtras): boolean {
-    const run = this.registry.liveRun(sessionId)
-    if (delivery === 'steer') return !!run && !run.steering && !this.registry.isStopped(sessionId)
+    const taken = this.starting.has(sessionId) || (!!this.registry.liveRun(sessionId) && !this.registry.isStopped(sessionId))
+    if (delivery === 'steer') return taken && !liveSteering(this.registry, sessionId)
     if (delivery !== 'queue') return false
     const running = this.parts.status.isMidTurn(sessionId) && !this.registry.isStopped(sessionId)
     return running || this.starting.has(sessionId) || this.seams.messaging.isQueuePaused(sessionId)
@@ -175,6 +175,7 @@ export class TurnDispatcher {
     const text = remote ? withAttachments(prompt) : withAttachments(expandSendCommand(prompt))
     if (steering) return this.steerLive(steering, { sessionId, prompt, text, images, overrides, extras, remote })
     this.starting.add(sessionId)
+    let report: string | undefined
     try {
       const reviving = this.parts.spawner.inFlightRevive(sessionId)
       if (reviving) {
@@ -182,17 +183,12 @@ export class TurnDispatcher {
         await reviving
       }
       while (this.registry.isRunning(sessionId)) await this.registry.released(sessionId)
-      const report = prompt.trimStart().startsWith('/') ? undefined : this.seams.messaging.takeHeldReport(sessionId)
-      this.parts.runner.runTurn({
-        sessionId,
-        prompt: report ? `${text}\n\n${report}` : text,
-        perCall: overrides,
-        images,
-        clientMsgId,
-        now: extras.now
-      })
+      report = prompt.trimStart().startsWith('/') ? undefined : this.seams.messaging.heldReport(sessionId)
+      const withReport = report ? `${text}\n\n${report}` : text
+      this.parts.runner.runTurn({ sessionId, prompt: withReport, perCall: overrides, images, clientMsgId, now: extras.now })
     } finally {
       this.starting.delete(sessionId)
+      if (report && this.registry.isRunning(sessionId)) this.seams.messaging.heldReportCarried(sessionId)
     }
     if (!remote) this.mirror.speak(sessionId, text, [clientMsgId])
     return STARTED
@@ -208,11 +204,11 @@ export class TurnDispatcher {
   }
 
   private async steerLive(steering: SteerControl, a: SteerArgs): Promise<SendReceipt> {
-    const { sessionId, extras, images } = a
-    const { clientMsgId } = extras
+    const { sessionId, extras, extras: { clientMsgId }, images } = a
     try {
       await this.pushSteer(steering, { sessionId, prompt: a.text, images, overrides: a.overrides, clientMsgId, now: extras.now })
     } catch (err) {
+      if (extras.keepHeldCards) return this.deliver(sessionId, a.prompt, a.overrides, { ...extras, delivery: 'fresh' })
       returnRefusedSteer(this.seams, sessionId, {
         clientMsgId: clientMsgId ?? randomUUID(),
         text: a.prompt,

@@ -3,6 +3,7 @@ import { basename } from 'path'
 import type { Project } from '@shared/protocol'
 import type { Ports } from '../ports'
 import { nativePath, pathKey, samePath } from '../platform/path-key'
+import { madeByApp } from '../store/worktrees-meta'
 
 type SyncPorts = Pick<Ports, 'worktreeMetaStore' | 'worktreeGit' | 'changes' | 'folders'>
 
@@ -27,11 +28,14 @@ export async function reconcileWithGit(ports: SyncPorts, project: Project): Prom
   const branches = new Map(disk.linked.map((w) => [pathKey(w.path), w.branch]))
   for (const meta of metas.listWorktreeMeta(project.id)) {
     const key = pathKey(meta.path)
-    const branch = branches.get(key)
     if (!branches.has(key)) {
       await ports.folders?.worktreeRemoved(project.id, meta.path)
       metas.deleteWorktreeMeta(meta.path)
-    } else if (branch && branch !== meta.branch) metas.upsertWorktreeMeta({ ...meta, branch })
+    }
+    const branch = branches.get(key)
+    if (!branch) continue
+    const createdBranch = madeByApp(meta, branch)
+    if (branch !== meta.branch || createdBranch !== meta.createdBranch) metas.upsertWorktreeMeta({ ...meta, branch, createdBranch })
   }
   const joined = disk.outside.filter((w) => !metas.getWorktreeMeta(w.path))
   if (!joined.length) return false

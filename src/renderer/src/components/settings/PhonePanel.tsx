@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import type { PhoneStatus } from '@shared/protocol'
 import { useT } from '../../i18n'
 import { useStore } from '../../store'
+import { usage } from '../../usage'
 import { Button, Switch } from '../controls'
 import { Check, ClaudeMark, CodexMark } from '../icons'
 import { QrMark } from '../lib/QrMark'
@@ -19,10 +20,14 @@ const log = trace('settings')
 export function PhonePanel() {
   const status = useStore((s) => s.phone)
   const hydrate = useStore((s) => s.hydratePhone)
+  const shown = useStore((s) => s.settingsTab === 'phone')
   const t = useT()
   useEffect(() => {
     void hydrate()
   }, [hydrate])
+  useEffect(() => {
+    if (shown) usage.count('phone.settingsOpened')
+  }, [shown])
   useEffect(() => cancelOnLeave, [])
   if (!status) return null
   return (

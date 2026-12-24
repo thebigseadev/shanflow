@@ -14,7 +14,7 @@ const log = logger('limit-continue')
 export interface LimitContinueDeps {
   ports: Pick<Ports, 'sessionStore' | 'settings' | 'providers'>
   engine: Pick<TurnEngine, 'sendPrompt' | 'isRunning'>
-  messages: Pick<MessageHub, 'setQueuePaused'>
+  messages: Pick<MessageHub, 'resumeAfterLimit'>
   lineage: Pick<Lineage, 'outcomes'>
   reads: Pick<SessionReads, 'getHistory'>
   emit: (event: AgentEvent) => void
@@ -33,8 +33,8 @@ export function wireLimitContinue(events: TurnEvents, deps: LimitContinueDeps): 
     history: async (id) => (await deps.reads.getHistory(id, { tail: true })).items,
     isRunning: (id) => engine.isRunning(id),
     send: async (id, text, clientMsgId) => {
-      await engine.sendPrompt(id, text, {}, { delivery: 'fresh', clientMsgId, auto: true })
-      messages.setQueuePaused(id, false)
+      await engine.sendPrompt(id, text, {}, { delivery: 'fresh', clientMsgId, auto: true, keepHeldCards: true })
+      messages.resumeAfterLimit(id)
     },
     emit: deps.emit
   })

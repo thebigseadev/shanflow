@@ -16,4 +16,5 @@ export interface ExternalTranscripts {
   watchExternal?(onSession: (agentSessionId: string, cwd: string) => void): () => void
   isWorkflowAgent?(agentSessionId: string): boolean
   workflowAgentHistory?(agentSessionId: string, agentId: string): HistoryItem[]
+  subAgentEffort?(agentSessionId: string, agentId: string): Promise<string | undefined>
 }

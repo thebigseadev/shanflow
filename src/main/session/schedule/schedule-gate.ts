@@ -42,6 +42,7 @@ export class ScheduleGate {
     if (!p) return undefined
     this.status.gateSettled(p.sessionId, requestId)
     this.emit({ type: 'schedule.decided', sessionId: p.sessionId, requestId })
+    this.emit(closed(p.sessionId, requestId, answer))
     p.resolve(answer)
     return p.sessionId
   }
@@ -53,4 +54,9 @@ export class ScheduleGate {
   public cancel(sessionId: string): void {
     this.gate.cancel(sessionId, (_p, requestId) => this.status.gateSettled(sessionId, requestId))
   }
+}
+
+function closed(sessionId: string, requestId: string, { answer }: ScheduleAnswer): AgentEvent {
+  if (answer === 'edit') return { type: 'gate.cancelled', sessionId, requestId }
+  return { type: 'gate.answered', sessionId, requestId, answer: { kind: 'permission', decision: answer === 'approve' ? 'allow-once' : 'deny' } }
 }

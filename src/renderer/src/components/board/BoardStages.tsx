@@ -1,10 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useState } from 'react'
 import type { Board, BoardItem, BoardStage } from '@shared/protocol'
-import { boardClosedItems } from '@shared/board/board-read'
 import { useBoard } from './board-host'
 import { useT } from '../../i18n'
-import type { BoardStageGroup } from './board-cards'
+import type { BoardShown } from './board-rows'
 import { BoardEyeGlyph, BoardHeadGlyph } from './BoardGlyphs'
 import { BoardClosedCards } from './BoardClosedCards'
 import { BoardEmpty, BoardStageCards } from './BoardStageCards'
@@ -23,20 +22,20 @@ export function ReviewEye({ stage }: { stage: BoardStage }) {
 
 export interface BoardStagesProps {
   board: Board
-  groups: BoardStageGroup[]
-  finished: BoardItem[] | null
+  shown: BoardShown
   drag: BoardDrag
 }
 
-const showsEmpty = ({ board, finished }: BoardStagesProps, index: number): boolean =>
-  !finished && index === 0 && board.items.every((i) => i.closed)
+const showsEmpty = ({ board, shown }: BoardStagesProps, index: number): boolean =>
+  !shown.finished && !shown.filtered && index === 0 && board.items.every((i) => i.closed)
 
-function FinishedGroup({ board, items }: { board: Board; items: BoardItem[] }) {
+function FinishedGroup({ board, items, allUnfolded }: { board: Board; items: BoardItem[]; allUnfolded: boolean }) {
   const t = useT()
-  const [shut, setShut] = useState(false)
+  const [folded, setFolded] = useState(false)
+  const shut = folded && !allUnfolded
   return (
     <section className={`bd-grp${shut ? ' shut' : ''}`}>
-      <button className="bd-grph" aria-expanded={!shut} onClick={() => setShut(!shut)}>
+      <button className="bd-grph" disabled={allUnfolded} aria-expanded={!shut} onClick={() => setFolded(!folded)}>
         <BoardHeadGlyph kind="chevron" />
         {t('board.done.title')}
         <span className="n">{items.length}</span>
@@ -60,45 +59,52 @@ function FinishedColumn({ board, items }: { board: Board; items: BoardItem[] }) 
 }
 
 export function BoardList(props: BoardStagesProps) {
-  const { board, groups, finished, drag } = props
-  const t = useT()
-  const [shut, setShut] = useState<Readonly<Record<string, boolean>>>({})
-  const setBoardView = useBoard((s) => s.setBoardView)
+  const { board, shown, drag } = props
+  const { groups, finished, closed, filtered, allUnfolded } = shown
+  const [folded, setFolded] = useState<Readonly<Record<string, boolean>>>({})
   return (
     <div className="bd-list">
       {groups.map(({ stage, items }, i) => {
         const bare = showsEmpty(props, i)
         const empty = !items.length && !bare
-        if (empty && finished) return null
+        if (empty && (finished || filtered)) return null
+        const shut = !!folded[stage.id] && !allUnfolded
         return (
-          <section key={stage.id} className={`bd-grp${empty ? ' empty' : shut[stage.id] ? ' shut' : ''}`} data-stage={stage.id}>
-            <button className="bd-grph" disabled={empty} aria-expanded={!empty && !shut[stage.id]} onClick={() => setShut({ ...shut, [stage.id]: !shut[stage.id] })}>
+          <section key={stage.id} className={`bd-grp${empty ? ' empty' : shut ? ' shut' : ''}`} data-stage={stage.id}>
+            <button className="bd-grph" disabled={empty || allUnfolded} aria-expanded={!empty && !shut} onClick={() => setFolded({ ...folded, [stage.id]: !shut })}>
               <BoardHeadGlyph kind="chevron" />
               {stage.name}
               <ReviewEye stage={stage} />
               <span className="n">{items.length}</span>
             </button>
-            {bare ? <BoardEmpty /> : !empty && !shut[stage.id] && <BoardStageCards board={board} stage={stage} items={items} drag={drag} />}
+            {bare ? <BoardEmpty /> : !empty && !shut && <BoardStageCards board={board} stage={stage} items={items} drag={drag} />}
           </section>
         )
       })}
-      {finished ? (
-        finished.length > 0 && <FinishedGroup board={board} items={finished} />
-      ) : (
-        <section className="bd-grp shut">
-          <button className="bd-grph" onClick={() => setBoardView('done')}>
-            <BoardHeadGlyph kind="chevron" />
-            {t('board.done.title')}
-            <span className="n">{boardClosedItems(board).length}</span>
-          </button>
-        </section>
-      )}
+      {finished
+        ? finished.length > 0 && <FinishedGroup board={board} items={finished} allUnfolded={allUnfolded} />
+        : (closed > 0 || !filtered) && <DoneGroup count={closed} />}
     </div>
   )
 }
 
+function DoneGroup({ count }: { count: number }) {
+  const t = useT()
+  const setBoardView = useBoard((s) => s.setBoardView)
+  return (
+    <section className="bd-grp shut">
+      <button className="bd-grph" onClick={() => setBoardView('done')}>
+        <BoardHeadGlyph kind="chevron" />
+        {t('board.done.title')}
+        <span className="n">{count}</span>
+      </button>
+    </section>
+  )
+}
+
 export function BoardColumns(props: BoardStagesProps) {
-  const { board, groups, finished, drag } = props
+  const { board, shown, drag } = props
+  const { groups, finished, closed } = shown
   const t = useT()
   const setBoardView = useBoard((s) => s.setBoardView)
   return (
@@ -124,7 +130,7 @@ export function BoardColumns(props: BoardStagesProps) {
         <button className="bd-col strip done" data-tip={t('board.menu.doneList')} onClick={() => setBoardView('done')}>
           <span className="bd-colh">
             <span className="nm">{t('board.done.title')}</span>
-            <span className="n">{boardClosedItems(board).length}</span>
+            <span className="n">{closed}</span>
           </span>
         </button>
       )}

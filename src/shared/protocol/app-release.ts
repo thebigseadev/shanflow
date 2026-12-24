@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 export interface QuitFacts {
   running: number
-  queued: number
   large: number
   scheduled?: number | undefined
   scheduledNext?: number | undefined

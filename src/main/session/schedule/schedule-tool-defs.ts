@@ -58,7 +58,7 @@ export const SCHEDULE_TOOLS: readonly AppToolDef[] = [
     name: 'save_schedule',
     waitsOnUser: true,
     description:
-      "Create a schedule, or change one (pass its id from list_schedules). A task (target new_session) runs its prompt in a new session of this project each time: every run starts fresh, with none of this conversation, so the prompt must stand on its own. A repeat (target this_session) sends the prompt into this session each time, and ends after 7 days. Schedules run only while the app is open: a task's run missed while it's closed runs once at the next launch, so tell the user. Nothing runs more often than every 5 minutes. The user confirms every save on a card; the result says whether it was saved (with its id and next run), declined, or refused and why.",
+      "Create a schedule, or change one (pass its id from list_schedules), when the user wants something at a set time or on a repeat. A background task is not a schedule: it runs now. A scheduled task (target new_session) runs its prompt in a new session of this project each time: every run starts fresh, with none of this conversation, so the prompt must stand on its own. A repeat (target this_session) sends the prompt into this session each time, and ends after 7 days. Schedules run only while the app is open: a task's run missed while it's closed runs once at the next launch, so tell the user. Nothing runs more often than every 5 minutes. The user confirms every save on a card; the result says whether it was saved (with its id and next run), declined, or refused and why.",
     shape: SAVE_SHAPE,
     annotations: { title: 'Save schedule', openWorldHint: false }
   },

@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { app } from 'electron'
 import { join } from 'path'
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'fs'
-import type { AnsweredQuestionEntry, LateSendEntry } from './ports'
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'fs'
+import type { AnsweredQuestionEntry, LateSendEntry, SettledCardEntry, SettledEntry } from './ports'
+import { appendLines } from './platform/append-lines'
 
 let dirReady = false
 
@@ -26,10 +27,10 @@ function file(agentSessionId: string): string {
   return p
 }
 
-export function recordAnsweredQuestion(agentSessionId: string, entry: AnsweredQuestionEntry | LateSendEntry): void {
+export function recordAnsweredQuestion(agentSessionId: string, entry: SettledEntry | LateSendEntry): void {
   if (!agentSessionId || ('questions' in entry && !entry.toolUseId)) return
   try {
-    appendFileSync(file(agentSessionId), JSON.stringify(entry) + '\n', 'utf8')
+    appendLines(file(agentSessionId), JSON.stringify(entry) + '\n')
   } catch {}
 }
 
@@ -39,12 +40,17 @@ const isEntry = (e: Partial<AnsweredQuestionEntry> | null): e is AnsweredQuestio
   Array.isArray(e.questions) &&
   (e.answers === null || Array.isArray(e.answers))
 
-type Entry = AnsweredQuestionEntry | LateSendEntry
+type Entry = SettledEntry | LateSendEntry
 
+const isCard = (e: Partial<Entry> | null): e is SettledCardEntry => !!e && 'card' in e
 const isLateSend = (e: Partial<Entry> | null): e is LateSendEntry => !!e && 'sendId' in e
+const isSettled = (e: Entry): e is SettledEntry => !isLateSend(e)
 
 export const getAnsweredQuestions = (agentSessionId: string): AnsweredQuestionEntry[] =>
-  readEntries(agentSessionId).filter((e) => 'questions' in e)
+  getSettledEntries(agentSessionId).filter((e) => 'questions' in e)
+
+export const getSettledEntries = (agentSessionId: string): SettledEntry[] =>
+  readEntries(agentSessionId).filter(isSettled)
 
 export const getLateSends = (agentSessionId: string): LateSendEntry[] => readEntries(agentSessionId).filter(isLateSend)
 
@@ -57,7 +63,7 @@ function readEntries(agentSessionId: string): Entry[] {
     if (!line.trim()) continue
     try {
       const e = JSON.parse(line) as Partial<Entry> | null
-      if (isEntry(e as Partial<AnsweredQuestionEntry> | null) || isLateSend(e)) out.push(e as Entry)
+      if (isEntry(e as Partial<AnsweredQuestionEntry> | null) || isCard(e) || isLateSend(e)) out.push(e as Entry)
     } catch {
     }
   }

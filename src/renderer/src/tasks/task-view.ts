@@ -129,7 +129,9 @@ const EFFORT_LABEL: Record<string, MessageKey> = {
   medium: 'files.task.effort.medium',
   high: 'files.task.effort.high',
   xhigh: 'files.task.effort.xhigh',
-  max: 'files.task.effort.max'
+  max: 'files.task.effort.max',
+  ultra: 'composer.effort.ultra.label',
+  persistent: 'composer.effort.persistent.label'
 }
 
 export function effortLabel(level: string): string {

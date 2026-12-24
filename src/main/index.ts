@@ -186,7 +186,7 @@ const forgetClaude = (): void => {
 }
 const ctx: HandlerContext = {
   manager,
-  phone: wirePhone({ handlers: withPhase3(() => handlers, () => ctx, emit), emit, observe: observeForPhone, modeOf: (s) => manager.permissionModeOf(s), statusOf: (id) => manager.liveStatus(id), projectOf: (id) => ports.sessionStore.getSession(id)?.projectId, projectOfAgent: (aid) => ports.sessionStore.listSessions().find((s) => s.agentSessionId === aid)?.projectId }),
+  phone: wirePhone({ handlers: withPhase3(() => handlers, () => ctx, emit), emit, usage: analytics, observe: observeForPhone, modeOf: (s) => manager.permissionModeOf(s), statusOf: (id) => manager.liveStatus(id), projectOf: (id) => ports.sessionStore.getSession(id)?.projectId, projectOfAgent: (aid) => ports.sessionStore.listSessions().find((s) => s.agentSessionId === aid)?.projectId }),
   sessionStore: ports.sessionStore,
   projectStore: ports.projectStore,
   projectLinkStore: ports.projectLinks!,
@@ -249,6 +249,7 @@ for (const engine of externalEngines(ports)) {
 wireMcpRosterEvents(ports.mcpRosters, emit)
 const handlers = allHandlers(ctx)
 registerIpcChannels(handlers, (msg, senderId) => terminalWindow.input(msg, senderId), toolWindows)
+manager.messages.restoreQueues()
 
 const checkUpdates =
   appChannel() === 'dev'
@@ -271,10 +272,12 @@ const lifecycle = registerAppLifecycle({
   ensureProxy: () => ports.providers.ensureProxy(),
   reconcileLocalHistory,
   importSessions: () => manager.projectAdmin.importAllSessions(),
-  quitting: (via, busy) => analytics.quit(via, busy),
+  quitting: (via, running) => analytics.quit(via, running || manager.messages.queuedSessionIds().length > 0),
   installUpdate: () => updates.installOnQuit(),
+  restartIntoUpdate: () => updates.restart(),
   shutdown: {
     disposeManager: () => {
+      manager.messages.closeForQuit()
       const gone = externalEngines(ports).flatMap((e) => e.dispose() ?? [])
       manager.dispose()
       return gone.length ? Promise.all(gone).then(() => undefined) : undefined

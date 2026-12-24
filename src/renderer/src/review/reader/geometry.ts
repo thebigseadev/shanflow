@@ -46,6 +46,25 @@ export function visibleRange(top: Tops, scrollTop: number, height: number, overs
   return [lo, hi]
 }
 
+export interface Place {
+  newLine: number
+  underTop: number
+}
+
+const numbered = (r: Row): number => (r.k === 'line' ? (r.n ?? -r.o!) : 0)
+
+export function placeAt(rows: Row[], top: Tops, y: number): Place | null {
+  let i = rows.findIndex((r, k) => top[k]! >= y && numbered(r) > 0)
+  if (i < 0) i = rows.findLastIndex((r) => numbered(r) > 0)
+  if (i < 0) i = rows.findIndex((r, k) => top[k]! >= y && numbered(r) < 0)
+  return i < 0 ? null : { newLine: numbered(rows[i]!), underTop: top[i]! - y }
+}
+
+export function placeY(rows: Row[], top: Tops, place: Place): number | null {
+  const i = rows.findIndex((r) => numbered(r) === place.newLine)
+  return i < 0 ? null : top[i]! - place.underTop
+}
+
 export type Span = [number, number]
 
 export const spanY = (top: Tops, s: Span): [number, number] => [top[s[0]]!, top.ends?.[s[1]] ?? top[s[1] + 1]!]

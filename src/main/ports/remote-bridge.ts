@@ -56,7 +56,8 @@ export interface BridgePermissionMirror {
 }
 
 export interface BridgeInboundSink {
-  onInboundPrompt(sessionId: string, text: string): void
+  onInboundPrompt(sessionId: string, text: string, attachmentLost?: boolean): void
+  onUnreadablePrompt(sessionId: string): void
   onPermissionAnswer(sessionId: string, requestId: string, decision: PermissionDecision): void
   onInterrupt(sessionId: string): void
   onSetModel(sessionId: string, model: ModelId): void
@@ -68,6 +69,7 @@ export interface RemoteBridgePort {
   attach(params: BridgeAttachParams, sink: BridgeInboundSink): Promise<BridgeAttachResult>
   tee(sessionId: string, frame: unknown): void
   mirrorPrompt(sessionId: string, text: string): void
+  appNotice(sessionId: string, text: string): void
   replayHistory(sessionId: string, frames: ReadonlyArray<unknown>): void
   guardResume(sessionId: string, frames: ReadonlyArray<unknown>): void
   sendResult(sessionId: string): void

@@ -2,7 +2,7 @@
 import { randomUUID } from 'crypto'
 import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { AuthReason, WakeTask } from '@shared/protocol'
-import type { PushPromptParams, StartTurnParams, TurnEnd, UnsendCandidate } from '../types'
+import type { PushPromptParams, StartTurnParams, SteerStopVerdict, TurnEnd, UnsendCandidate } from '../types'
 import { SteerRegistry, type CancelSteer, type FoldedSteer, type LiveSteer } from './steer-registry'
 import type { FinishedWork } from './turn-work-meter'
 import { continues, generation, type Generation } from './generation-record'
@@ -26,6 +26,7 @@ export class GenerationTracker {
   private readonly wakes: WakeTask[] = []
   private endedCompacted = false
   private carry: PushPromptParams[] | undefined
+  private returnedSteers: SteerStopVerdict[] = []
 
   public constructor(
     private readonly deps: GenerationDeps,
@@ -166,9 +167,16 @@ export class GenerationTracker {
   }
 
   public enqueueSteer(uuid: string, message: SDKUserMessage, params: PushPromptParams): string {
+    const followsTurn = this.hasPendingTurns()
     const tid = this.pushTurnId()
-    this.steers.add(uuid, message, params, tid)
+    this.steers.add({ uuid, message, params, tid, followsTurn })
     return tid
+  }
+
+  public returnUnread(): void {
+    this.returnedSteers = this.steers.takeUnread()
+    const { sessionId } = this.deps
+    for (const { clientMsgId } of this.returnedSteers) this.deps.emit({ type: 'steer.returned', sessionId, clientMsgId })
   }
 
   public clientMsgIdOf(message: SDKUserMessage): string | undefined {
@@ -212,7 +220,8 @@ export class GenerationTracker {
     const entry = this.steers.byClient(clientMsgId)
     if (entry?.state !== 'withdrawing') return false
     this.steers.delete(entry)
-    this.steers.add(uuid, message, entry.params, entry.tid)
+    const { params, tid, followsTurn } = entry
+    this.steers.add({ uuid, message, params, tid, followsTurn })
     return true
   }
 
@@ -238,7 +247,8 @@ export class GenerationTracker {
       needsContinue: false,
       compacted: false,
       ...(unsend ? { unsend } : {}),
-      ...(unanswered ? { unanswered } : {})
+      ...(unanswered ? { unanswered } : {}),
+      ...(this.returnedSteers.length ? { returnedSteers: this.returnedSteers } : {})
     })
   }
 

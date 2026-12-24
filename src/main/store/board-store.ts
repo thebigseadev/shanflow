@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync } from 'fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync } from 'fs'
 import { basename, join } from 'path'
 import type { Board, BoardActor, BoardHistoryLine, BoardItem } from '@shared/protocol'
 import { freshBoard } from '@shared/board/board-defaults'
 import { boardStatusAction } from '@shared/board/board-items'
 import { numberBoardOutputs } from '@shared/board/board-outputs'
 import type { BoardStore } from '../ports/board-store'
+import { appendLines } from '../platform/append-lines'
 import { atomicWriteSync, keepCorruptFileAside, loadJsonFileSync } from '../platform/atomic-write'
 
 type StoredBoard = Omit<Board, 'topics'> & Partial<Pick<Board, 'topics'>>
@@ -68,7 +69,7 @@ export class BoardJsonStore implements BoardStore {
   public appendHistory(projectId: string, lines: readonly BoardHistoryLine[]): void {
     const folder = this.folder(projectId)
     mkdirSync(folder, { recursive: true })
-    appendFileSync(join(folder, 'history.jsonl'), lines.map((l) => JSON.stringify(l) + '\n').join(''))
+    appendLines(join(folder, 'history.jsonl'), lines.map((l) => JSON.stringify(l) + '\n').join(''))
   }
 
   public readHistory(projectId: string, itemId: string, limit?: number): BoardHistoryLine[] {

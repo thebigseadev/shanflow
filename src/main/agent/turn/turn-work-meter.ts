@@ -20,7 +20,8 @@ export class TurnWorkMeter {
     const at = frameAt(frame) ?? Date.now()
     if (msg.type === 'assistant') this.wakeTally()?.reply(frame.message, at)
     if (msg.type !== 'user') return
-    if (classifyUserFrame(frame)?.kind === 'prompt') this.prompt(String(frame.uuid ?? ''), at)
+    const kind = classifyUserFrame(frame)?.kind
+    if (kind === 'prompt' || kind === 'approval') this.prompt(String(frame.uuid ?? ''), at, kind === 'prompt')
     else this.tally?.touch(at)
   }
 
@@ -42,14 +43,14 @@ export class TurnWorkMeter {
     return work && { work, ...(promptId ? { promptId } : {}) }
   }
 
-  private prompt(uuid: string, at: number | undefined): void {
+  private prompt(uuid: string, at: number | undefined, hasRow: boolean): void {
     if (this.tally) this.tally.touch(at)
     else {
       this.tally = new TurnWorkTally(at)
       this.opener = uuid
       this.wokeAt = undefined
     }
-    this.rider = uuid
+    if (hasRow) this.rider = uuid
   }
 
   private streamed(ev: SdkStreamEvent | undefined): void {

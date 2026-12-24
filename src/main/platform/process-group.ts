@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { spawn, type ChildProcessByStdio } from 'child_process'
 import type { Readable, Writable } from 'stream'
+import { setTimeout as sleep } from 'timers/promises'
 
 export interface ProcessGroupOptions {
   cwd?: string | undefined
@@ -49,6 +50,29 @@ export function spawnProcessGroup(command: string, args: string[], options: Proc
 
 export function endWindowsTree(pid: number): void {
   spawn('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true }).on('error', () => undefined)
+}
+
+const END_GRACE_MS = 5_000
+const END_POLL_MS = 50
+
+export async function endProcessTree(pid: number): Promise<void> {
+  killGroup(pid, 'SIGTERM')
+  if (await goneWithin(pid, END_GRACE_MS)) return
+  killGroup(pid, 'SIGKILL')
+  await goneWithin(pid, END_GRACE_MS)
+}
+
+async function goneWithin(pid: number, ms: number): Promise<boolean> {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(END_POLL_MS)) if (!isAlive(pid)) return true
+  return !isAlive(pid)
+}
+
+function isAlive(pid: number): boolean {
+  try {
+    return process.kill(pid, 0)
+  } catch {
+    return false
+  }
 }
 
 function killGroup(pid: number, signal: NodeJS.Signals): boolean {

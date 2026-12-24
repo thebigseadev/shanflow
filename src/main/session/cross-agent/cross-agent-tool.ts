@@ -9,7 +9,7 @@ import type { CrossAgents } from './cross-agents'
 export const CROSS_AGENT_TOOL = 'run_cross_engine_agent'
 
 const SHAPE = {
-  engine: z.enum(enginesWith((c) => c.subAgents) as [AgentEngine, ...AgentEngine[]]).describe("Another engine than this session's."),
+  engine: z.enum(enginesWith((c) => c.subAgents) as [AgentEngine, ...AgentEngine[]]).describe("The engine the user named, or whose model they named. If called with none named, use this session's own, never another."),
   description: z.string().describe("A short name for the task (3-6 words) in the user's language, shown in the Background tasks list."),
   prompt: z
     .string()
@@ -26,7 +26,7 @@ export const CROSS_AGENT_TOOLS: readonly AppToolDef[] = [
   {
     name: CROSS_AGENT_TOOL,
     description:
-      'Run a sub-agent on another engine in the background, when the user has asked for that engine\'s help. It starts fresh with your prompt, can edit with writes: true and otherwise reads, and shows in the user\'s Background tasks list. Its result comes to you as a task notification when it ends, so carry on and don\'t wait for it or poll. This call\'s reply says whether it started, and if not, why.',
+      'Only for another engine the user named, or one of its models: runs a subagent there. A skill, memory, rules, CLAUDE.md, AGENTS.md or GEMINI.md that says to use one counts as the user naming it. Not for a subagent, a background task or a second opinion with no engine named: use your own subagent tool for that (`Agent` in Claude, `spawn_agent` in Codex, `invoke_subagent` in Antigravity). This one runs in the background. It starts fresh with your prompt, can edit with writes: true and otherwise reads, and shows in the user\'s Background tasks list. Its result comes to you as a task notification when it ends, so carry on and don\'t wait for it or poll. This call\'s reply says whether it started, and if not, why.',
     shape: SHAPE,
     annotations: { title: 'Run sub-agent on another engine', openWorldHint: false }
   }

@@ -20,7 +20,6 @@ export function quitFactLine(facts: QuitFacts, listed = false): { n: number; wha
   const t = getT()
   return [
     { n: facts.running, what: t('chrome.quit.turnsRunning', { count: facts.running }) },
-    { n: facts.queued, what: t('chrome.quit.promptsQueued', { count: facts.queued }) },
     { n: facts.large, what: t('chrome.quit.largeSessions', { count: facts.large }) }
   ].filter((f) => f.n > 0)
 }

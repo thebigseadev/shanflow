@@ -52,6 +52,8 @@ export const STATE_TEXT: Record<McpServerState, string> = textRecord({
   rejected: 'settings.mcp.state.rejected'
 })
 
+export const neverReported = (engine: AgentEngine, state: McpServerState): boolean => engine === 'antigravity' && state === 'unknown'
+
 export type McpMark = 'ok' | 'bad' | 'auth' | 'off' | 'unk' | 'wait' | 'rej' | 'start'
 
 export const MARK: Record<McpServerState, McpMark> = {

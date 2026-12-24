@@ -6,7 +6,7 @@ import { layoutRect } from '../../fontScale'
 import type { MenuPos } from '../sidebar/RailMenu'
 import { boardShapeFor, type BoardShape } from './board-cards'
 import { boardFilterTopic } from './board-filter'
-import { boardRowFolded, boardShown } from './board-rows'
+import { boardShown } from './board-rows'
 import { onBoardAreaKey, onBoardCardKey } from './board-keys'
 import { BoardCardMenu } from './BoardCardMenu'
 import { BoardDoneList } from './BoardDoneList'
@@ -41,15 +41,21 @@ const cardOf = (e: React.SyntheticEvent): HTMLElement | null => (e.target as Ele
 function StagesView({ board, shape }: { board: Board; shape: BoardShape }) {
   const t = useT()
   const host = useBoardHost()
-  const { topic, groups, rows, finished, bare } = boardShown(board, shape, useBoard((s) => s.boardFilter))
+  const shown = boardShown(board, shape, useBoard((s) => s.boardFilter))
+  const { topic, groups, rows, finished, bare } = shown
   const drag = useBoardDrag(board, shape, rows !== null)
   const held = rows && drag.dragging !== null && boardItemByNumber(board, drag.dragging)
-  if (bare) return <div className="bd-bare">{t(topic && !boardTopicCount(board, topic.id).total ? 'board.empty.none' : 'board.filter.noMatches')}</div>
+  if (bare)
+    return (
+      <div className="bd-bare" role="status">
+        {t(topic && !boardTopicCount(board, topic.id).total ? 'board.empty.none' : 'board.filter.noMatches')}
+      </div>
+    )
   const Shape = shape === 'columns' ? BoardColumns : BoardList
-  const keyRows = rows ? rows.filter((r) => !boardRowFolded(board, r)).map((r) => r.groups) : [groups]
+  const keyRows = rows ? rows.filter((r) => !r.folded).map((r) => r.groups) : [groups]
   return (
     <div className="bd-stages" onKeyDown={(e) => onBoardCardKey(e, { surface: host.store.getState(), board, rows: keyRows, finished: finished ?? [], shape })}>
-      {rows ? <BoardRows board={board} groups={groups} rows={rows} drag={drag} /> : <Shape board={board} groups={groups} finished={finished} drag={drag} />}
+      {rows ? <BoardRows board={board} shown={shown} rows={rows} drag={drag} /> : <Shape board={board} shown={shown} drag={drag} />}
       {held && <BoardDragGhost board={board} item={held} drag={drag} />}
     </div>
   )
@@ -64,11 +70,12 @@ export function BoardArea({ board, guess = 'list' }: { board: Board; guess?: Boa
   const [menu, setMenu] = useState<{ itemNumber: number; pos: MenuPos } | null>(null)
   const menuItem = menu && boardItemByNumber(board, menu.itemNumber)
   const topicId = useBoard((s) => boardFilterTopic(board, s.boardFilter)?.id)
+  const query = useBoard((s) => s.boardFilter.query)
   useCardMotion(ref, board.items)
   useLayoutEffect(() => {
     ref.current!.scrollTop = 0
     ref.current!.scrollLeft = 0
-  }, [topicId])
+  }, [topicId, query])
   return (
     <div
       ref={ref}

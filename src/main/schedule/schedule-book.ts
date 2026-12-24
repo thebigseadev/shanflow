@@ -50,6 +50,11 @@ export class ScheduleBook {
     if (task && run) this.put(this.withStreak(withRunPatch(task, runId, end), { ...run, ...end }))
   }
 
+  public runningIn(sessionId: string): string[] {
+    const going = (r: ScheduledRun): boolean => r.outcome === 'running' && r.sessionId === sessionId
+    return this.store.list().flatMap((t) => t.runs.filter(going).map((r) => r.id))
+  }
+
   public settleRuns(runIds: readonly string[], end: RunEnd): void {
     if (!runIds.length) return
     for (const task of this.store.list())

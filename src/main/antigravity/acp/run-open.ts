@@ -6,7 +6,7 @@ import type { RemoteOpenFacts, StartTurnParams } from '../../ports'
 import { BOARD_SERVER, BROWSER_SERVER, CODEX_BUS_SERVER } from '../../app-mcp-names'
 import { AGY_BROWSER_GUIDANCE, AGY_OWN_BROWSER_GUIDANCE } from '../../prompts/browser-guidance'
 import { NEXT_STEP_GUIDANCE } from '../../prompts/next-step-guidance'
-import { EXTERNAL_WORKFLOW_GUIDANCE } from '../../prompts/nested-sessions-guidance'
+import { AGY_AGENTS_GUIDANCE } from '../../prompts/nested-sessions-guidance'
 import { AGY_PLAN_GUIDANCE } from '../../prompts/plan-guidance'
 import { AGY_BOARD_GUIDANCE } from '../../prompts/board-guidance'
 import { mediaCopier } from '../images'
@@ -50,10 +50,11 @@ export async function openRequestOf(deps: Pick<AcpRunDeps, 'appTools' | 'where' 
   const compactAt = ownVar ? undefined : agyStartLimit(params.compactAt, at.window || deps.windows.of(settings.model))
   const guidance = [
     AGY_PLAN_GUIDANCE,
-    ...(specs.some((s) => s.name === CODEX_BUS_SERVER) ? [EXTERNAL_WORKFLOW_GUIDANCE] : []),
+    ...(specs.some((s) => s.name === CODEX_BUS_SERVER) ? [AGY_AGENTS_GUIDANCE] : []),
     ...(params.nextStepsOff === true ? [] : [NEXT_STEP_GUIDANCE]),
     ...browserGuidance(specs, params.chromeExtension === true),
-    ...(specs.some((s) => s.name === BOARD_SERVER) ? [AGY_BOARD_GUIDANCE] : [])
+    ...(specs.some((s) => s.name === BOARD_SERVER) ? [AGY_BOARD_GUIDANCE] : []),
+    ...(params.forkedFolderNote ? [params.forkedFolderNote] : [])
   ].join('\n\n')
   return { cwd: params.cwd, dirs: workspacesOf(params).slice(1), specs, where: deps.where, settings, mode, signal: at.signal, compactAt, compactDefault: params.compactAt === undefined, guidance, mark: at.mark }
 }
@@ -85,7 +86,7 @@ export function newLive(host: LiveHost, session: AcpSession): Live {
   const { sessionId: appId, turnId, cwd } = host
   const polled = { sessionId: appId, pollMs: deps.workflowPollMs ?? WORKFLOW_POLL_MS, agyId: () => session.acpSessionId, emit: (e: AgentEvent) => host.emit(e) }
   const workflows = new AcpWorkflows({ ...polled, agents: deps.workflowAgents })
-  const subAgents = new AcpSubAgents({ ...polled, turnId, cwd, agents: deps.subAgents, linked: (callId, answer) => pipeline.answered(callId, answer) })
+  const subAgents = new AcpSubAgents({ ...polled, turnId, cwd, agents: deps.subAgents, linked: (callId, answer) => pipeline.answered(callId, answer), cutShort: (callId, status) => pipeline.cutShort(callId, status) })
   const pipeline: AcpPipeline = new AcpPipeline({
     cid: () => host.cid(),
     nextIndex: session.meta.nextIndex,

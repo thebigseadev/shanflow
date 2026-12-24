@@ -2,13 +2,12 @@
 import { useEffect } from 'react'
 import type { RequestScope } from '@shared/protocol'
 
-export function useRequestReads(kind: 'session' | 'project', id: string, shown: boolean): void {
+export function useRequestReads(kind: 'session' | 'project', id: string): void {
   useEffect(() => {
-    if (!shown) return
     const scope: RequestScope = kind === 'session' ? { sessionId: id } : { projectId: id }
     const read = (): void => void window.api.refreshRequests(scope)
     read()
     window.addEventListener('focus', read)
     return () => window.removeEventListener('focus', read)
-  }, [kind, id, shown])
+  }, [kind, id])
 }

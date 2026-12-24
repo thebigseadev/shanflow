@@ -18,6 +18,8 @@ import { forgetSessions } from '../forget-sessions'
 import { nestedUnder } from '../nesting'
 import { trace } from '../../components/lib/trace'
 import type { Slice, StoreSet } from './kit'
+import { listedInPinned } from '../pins'
+import { pinActions, type PinActions } from './pins'
 import { historyActions, type HistoryState } from './session-history'
 import { applyBurnRosterImpl, applyPresenceImpl, applyWarmthImpl } from './session-presence'
 import {
@@ -38,7 +40,7 @@ export interface NewCaps {
   mcpOff: string[]
 }
 
-export interface SessionsSlice {
+export interface SessionsSlice extends PinActions {
   sessions: Session[]
   view: View
   activeId: string | null
@@ -179,7 +181,7 @@ export const createSessionsSlice: Slice<SessionsSlice> = (set, get, store) => ({
     await api.archiveSession(id)
     const archivedAt = Date.now()
     forgetSessions(set, get, ids, (s) => ({
-      archivedSessions: [...s.archivedSessions.filter((x) => !ids.has(x.id)), ...family.map((x) => ({ ...x, archived: true, archivedAt }))]
+      archivedSessions: [...s.archivedSessions.filter((x) => !ids.has(x.id)), ...family.map((x) => ({ ...x, archived: true, archivedAt, pinRank: undefined }))]
     }))
   },
 
@@ -215,10 +217,11 @@ export const createSessionsSlice: Slice<SessionsSlice> = (set, get, store) => ({
 
   async openFromHistory(id) {
     const session = get().sessions.find((s) => s.id === id)
-    if (session) set((s) => ({ expanded: { ...s.expanded, [session.projectId]: true } }))
+    if (session && !listedInPinned(get().sessions).has(id)) set((s) => ({ expanded: { ...s.expanded, [session.projectId]: true } }))
     await get().openSession(id)
   },
 
+  ...pinActions(set),
   ...historyActions(set, get),
   applyPresence: (ids) => applyPresenceImpl(set, get, ids),
   applyBurnRoster: (roster) => applyBurnRosterImpl(set, roster),

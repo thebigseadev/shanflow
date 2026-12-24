@@ -24,7 +24,7 @@ import { buildAttachParams, clearLink, linkOf, saveConnectedLink, saveLink } fro
 import { backfillMirror, bridgeState, gateMirror, reconcileMirror } from './remote-sync-mirror'
 import { RemoteSyncRegistry, selfSuperseded } from './remote-sync-registry'
 
-type RemoteSyncPorts = Pick<Ports, 'sessionStore' | 'projectConfig' | 'remoteBridge' | 'transcripts' | 'usage'>
+type RemoteSyncPorts = Pick<Ports, 'sessionStore' | 'projectConfig' | 'remoteBridge' | 'transcripts'>
 type ConnectedResult = Extract<BridgeAttachResult, { ok: true }>
 
 const REFRESH_SKEW_MS = 5 * 60_000
@@ -34,7 +34,8 @@ export interface RemoteSyncHost {
   modelFor(sessionId: string): ModelId
   isRunning(sessionId: string): boolean
   openGates(sessionId: string): ReadonlyArray<PermissionRequest>
-  deliverInbound(sessionId: string, text: string, clientMsgId: string): void
+  deliverInbound(sessionId: string, text: string, clientMsgId: string, attachmentLost: boolean): void
+  tellNotSent(sessionId: string): void
   answerPermission(sessionId: string, requestId: string, decision: PermissionDecision): void
   interrupt(sessionId: string): void
   setModel(sessionId: string, model: ModelId): void
@@ -113,7 +114,6 @@ export class RemoteSyncCoordinator implements BridgeInboundSink {
         return this.snapshot(sessionId)
       }
       this.markConnected(sessionId, result, params.resume !== undefined ? 'resumed' : lostLink ? 'fresh' : undefined)
-      this.ports.usage?.count('remote.started')
       this.backfill(sessionId, params)
     } catch {
       if (this.registry.get(sessionId)?.state === 'connecting') this.fail(sessionId, 'network')
@@ -131,8 +131,12 @@ export class RemoteSyncCoordinator implements BridgeInboundSink {
     return this.snapshot(sessionId)
   }
 
-  public onInboundPrompt(sessionId: string, text: string): void {
-    this.host.deliverInbound(sessionId, text, randomUUID())
+  public onInboundPrompt(sessionId: string, text: string, attachmentLost = false): void {
+    this.host.deliverInbound(sessionId, text, randomUUID(), attachmentLost)
+  }
+
+  public onUnreadablePrompt(sessionId: string): void {
+    this.host.tellNotSent(sessionId)
   }
 
   public onPermissionAnswer(sessionId: string, requestId: string, decision: PermissionDecision): void {

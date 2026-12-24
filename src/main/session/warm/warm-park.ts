@@ -14,7 +14,7 @@ import type { ParkedRun, WarmTrace } from './warm-park-types'
 
 const wlog = logger('warm-park')
 
-const busy = (run: AgentRun): boolean => !!run.hasBackgroundTasks?.() || !!run.hasPendingTurns?.()
+export const busy = (run: AgentRun): boolean => !!run.hasBackgroundTasks?.() || !!run.hasPendingTurns?.()
 const ACCOUNT_AND_FOLDER = ['provider', 'cwd']
 
 type WarmParkManagerPorts = Pick<Ports, 'sessionStore'>

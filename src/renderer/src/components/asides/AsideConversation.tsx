@@ -4,6 +4,8 @@ import type { AsideMessageRef } from '@shared/protocol'
 import { useStore } from '../../store'
 import type { Aside } from '../../store/types'
 import { activateProps } from '../lib/activate'
+import { threadImages } from '../lib/threadImages'
+import { OpenImageContext } from '../thread/prose/MdImage'
 import { dayLabel, timeLabel } from '../browser/menu/when'
 import { ForkGlyph, MsgGlyph } from './asideGlyphs'
 import { AsideExchange } from './AsideExchange'
@@ -73,8 +75,9 @@ export function AsideConversation({ sessionId, aside }: { sessionId: string; asi
         data-va-verbs="copy quote"
       >
         <AsideStart sessionId={sessionId} aside={aside} />
-        {aside &&
-          exchanges.map((_, i) => <AsideExchange key={i} sessionId={sessionId} aside={aside} index={i} />)}
+        <OpenImageContext.Provider value={threadImages}>
+          {aside && exchanges.map((_, i) => <AsideExchange key={i} sessionId={sessionId} aside={aside} index={i} />)}
+        </OpenImageContext.Provider>
       </div>
       <div className="aside-jump">
         <JumpLatest

@@ -7,9 +7,11 @@ import { trace } from '../lib/trace'
 
 const log = trace('sidebar')
 
+const alone = (row: Element): boolean => row.matches('.kid, .pins *')
+
 function pickable(projectId: string): SessionId[] {
-  const rows = document.querySelectorAll<HTMLElement>(`[role="tree"] .s-item[data-project="${projectId}"]:not(.kid)`)
-  return [...rows].map((r) => r.dataset.session as SessionId)
+  const rows = document.querySelectorAll<HTMLElement>(`[role="tree"] .s-item[data-project="${projectId}"]`)
+  return [...rows].filter((r) => !alone(r)).map((r) => r.dataset.session as SessionId)
 }
 
 function run(projectId: string, anchor: SessionId, to: SessionId): SessionId[] {
@@ -44,9 +46,9 @@ function toggle(projectId: Session['projectId'], from: RowSel | null, id: Sessio
   set(left.length > 1 ? { projectId, ids: left, anchor: id } : null)
 }
 
-export function selectClick(e: React.MouseEvent, session: Session, child: boolean): boolean {
+export function selectClick(e: React.MouseEvent, session: Session): boolean {
   const add = isCmdOrCtrl(e)
-  if ((!add && !e.shiftKey) || child) return false
+  if ((!add && !e.shiftKey) || alone(e.currentTarget)) return false
   const cur = useStore.getState().rowSel
   if (cur && cur.projectId !== session.projectId) return false
   const from = cur ?? seed(session.projectId)
@@ -57,11 +59,18 @@ export function selectClick(e: React.MouseEvent, session: Session, child: boolea
 
 export function selectByKey(row: HTMLElement, to: HTMLElement | undefined): boolean {
   const projectId = row.dataset.project as ProjectId | undefined
-  if (!projectId || !to || to.dataset.project !== projectId || row.classList.contains('kid') || to.classList.contains('kid')) return false
+  if (!projectId || !to || to.dataset.project !== projectId || alone(row) || alone(to)) return false
   const cur = useStore.getState().rowSel
   const from = cur?.projectId === projectId ? cur : { projectId, ids: [], anchor: row.dataset.session as SessionId }
   extend(projectId, from, to.dataset.session as SessionId)
   return true
+}
+
+export function draggedRows(id: SessionId): SessionId[] {
+  const sel = useStore.getState().rowSel
+  if (!sel?.ids.includes(id)) return [id]
+  const order = pickable(sel.projectId)
+  return [...sel.ids].sort((a, b) => order.indexOf(a) - order.indexOf(b))
 }
 
 export function endSelection(): void {

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { SessionStatus } from '@shared/protocol'
 import { relTime } from '../../store/format'
-import { needLabel } from '../lib/presence'
+import { needLabel, waitsOnYou } from '../lib/presence'
 import { getT } from '../../i18n'
 
 export interface RecentRow {
@@ -14,9 +14,10 @@ export interface RecentRow {
   ask: string | undefined
 }
 
+const rank = (r: RecentRow): number => (waitsOnYou(r.status) ? 0 : r.status === 'running' ? 1 : 2)
+
 export function recentRows(rows: readonly RecentRow[]): RecentRow[] {
-  const live = (r: RecentRow): number => (r.status === 'running' ? 1 : 0)
-  return [...rows].sort((a, b) => live(b) - live(a) || b.since - a.since)
+  return [...rows].sort((a, b) => rank(a) - rank(b) || b.since - a.since)
 }
 
 export function recentTip(r: RecentRow): string {

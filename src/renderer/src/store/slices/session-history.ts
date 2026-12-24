@@ -71,7 +71,7 @@ function enterSession(set: StoreSet, get: StoreGet, id: string): void {
     magnify: null,
     focusedPeerId: null,
     changesScope: null,
-    ...(switching ? { compareBase: null, reviewWalk: null } : {}),
+    ...(switching ? { compareBase: null, reviewWalk: null, prReceipt: null } : {}),
     freshStop: {}
   })
   if (get().unseen[id]) set((s) => ({ unseen: { ...s.unseen, [id]: false } }))

@@ -12,4 +12,11 @@ export class GuidedCodexThreadsStore {
     this.persist.data.guidedCodexThreads = [...(this.persist.data.guidedCodexThreads ?? []), threadId]
     this.persist.flush()
   }
+
+  public delete(threadId: string): void {
+    const held = this.persist.data.guidedCodexThreads
+    if (!held?.includes(threadId)) return
+    this.persist.data.guidedCodexThreads = held.filter((id) => id !== threadId)
+    this.persist.flush()
+  }
 }

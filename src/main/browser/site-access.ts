@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { PermissionMode } from '@shared/protocol'
 import type { SavedSites } from '../ports'
+import { isMoneySite } from './money-sites'
 
 export type GrantScope = 'once' | 'turn' | 'session'
 
@@ -26,8 +27,11 @@ export class SiteAccess {
   public constructor(private readonly saved: Pick<SavedSites, 'has'> = NONE_SAVED) {}
 
   public allows(sessionId: string, host: string, own: boolean): boolean {
-    const grants = this.bySession.get(sessionId)
-    return this.granted(sessionId, host, own) || (!!grants?.bypass && !grants.denied.has(host))
+    return this.granted(sessionId, host, own) || (!!this.bySession.get(sessionId)?.bypass && this.unasked(sessionId, host))
+  }
+
+  public unasked(sessionId: string, host: string): boolean {
+    return !isMoneySite(host) && !this.deniedThisTurn(sessionId, host)
   }
 
   public granted(sessionId: string, host: string, own: boolean): boolean {
@@ -49,7 +53,7 @@ export class SiteAccess {
 
   public openItself(sessionId: string, host: string): boolean {
     const grants = this.bySession.get(sessionId)
-    if (!grants?.opens || grants.denied.has(host)) return false
+    if (!grants?.opens || !this.unasked(sessionId, host)) return false
     grants.opened.add(host)
     return true
   }

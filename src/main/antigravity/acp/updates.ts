@@ -107,6 +107,11 @@ export class AcpAccumulator {
     return [{ k: 'step', update: step }]
   }
 
+  public cutShort(toolCallId: string, status: 'ERROR' | 'CANCELED'): AccumulatorOut[] {
+    const step = this.calls.get(toolCallId)
+    return step ? [this.settle(step, status)] : []
+  }
+
   public finish(how: 'done' | 'stopped' | 'canceled'): AccumulatorOut[] {
     const out = this.closeSegment(how === 'done' ? 'DONE' : 'CANCELED', how === 'stopped')
     for (const step of this.calls.values()) if (isOpen(step)) out.push(this.settle(step, 'CANCELED'))

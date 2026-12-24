@@ -16,6 +16,8 @@ function named(profiles: readonly BrowserProfile[], wanted: string): BrowserProf
 
 const quoted = (profiles: readonly BrowserProfile[]): string => profiles.map((p) => `"${p.label}"`).join(', ')
 
+const OTHER_NAMES = "The user may see other names for these browsers, so if they mention one you don't know, don't say it doesn't exist: ask which of these it is."
+
 export interface ProfileLists {
   known: () => readonly BrowserProfile[]
   on: (sessionId: string) => readonly BrowserProfile[]
@@ -32,15 +34,15 @@ export function profileRequests(
       if (known().length < 2) return undefined
       const now = seat.now(sessionId)
       const used = 'profile' in now ? now.profile : undefined
-      const others = on(sessionId).filter((p) => p !== used)
+      const others = on(sessionId).filter((p) => p.id !== used?.id)
       const using = used ? `This conversation uses the browser "${used.label}".` : ''
-      return [using, others.length ? `Others it may use: ${quoted(others)}.` : ''].filter(Boolean).join(' ') || undefined
+      return [using, others.length ? `Others it may use: ${quoted(others)}. ${OTHER_NAMES}` : ''].filter(Boolean).join(' ') || undefined
     },
     switchBrowser: async (sessionId, wanted, signal) => {
       const allowed = on(sessionId)
       const profile = named(known(), wanted)
-      if (!profile) return `The user has no browser named "${wanted}" here. This conversation may use: ${quoted(allowed)}.`
-      if (!allowed.includes(profile)) return `${profile.label} is off for this project. Tell the user: turn it on in Settings › Project › Browser.`
+      if (!profile) return `You know no browser named "${wanted}". This conversation may use: ${quoted(allowed)}. ${OTHER_NAMES}`
+      if (!allowed.some((p) => p.id === profile.id)) return `${profile.label} is off for this project. Tell the user: turn it on in Settings › Project › Browser.`
       const now = seat.now(sessionId)
       const used = 'profile' in now ? now.profile : undefined
       if (used?.id === profile.id) return undefined

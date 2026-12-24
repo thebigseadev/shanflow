@@ -2,6 +2,7 @@
 import type { Session } from '@shared/protocol'
 import { BROWSER_SERVER } from '../../app-mcp-names'
 import { clip } from '../../browser/errors'
+import { isMoneySite } from '../../browser/money-sites'
 import type { BrowserToolDeps } from '../../browser/tools'
 import type { TurnGates } from './turn-seams'
 
@@ -26,7 +27,8 @@ export function siteCard(
         approvalKind: 'browserSite',
         summary: ask.host,
         detail: clip(ask.url, CARD_URL_CHARS),
-        ...(browserProfile && { browserProfile })
+        ...(browserProfile && { browserProfile }),
+        ...(isMoneySite(ask.host) && { movesMoney: true })
       }
     })
     if (outcome.decision !== 'allow') return 'deny'

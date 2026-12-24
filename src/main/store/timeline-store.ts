@@ -1,9 +1,11 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { join } from 'path'
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'fs'
 import type { FileChange, TimelineGloss, TimelinePoint, TimelinePointFile } from '@shared/protocol'
+import { appendLines } from '../platform/append-lines'
 import { atomicWriteSync } from '../platform/atomic-write'
 import { logger } from '../platform/logger'
+import { isApprovalPreview } from '../transcript'
 import { readRange, readStoredPoints, summarize, type StoredPoint } from './timeline-file'
 
 const tmlog = logger('timeline-store')
@@ -52,9 +54,7 @@ export class TimelineStore {
     const line = JSON.stringify(record)
     try {
       mkdirSync(this.dir, { recursive: true })
-      const path = this.pointsPath(projectId)
-      const offset = existsSync(path) ? statSync(path).size : 0
-      appendFileSync(path, line + '\n', 'utf8')
+      const offset = appendLines(this.pointsPath(projectId), line + '\n')
       const length = Buffer.byteLength(line)
       points.push({ point: summarize(record), offset, length })
       this.capSize(projectId, points, offset + length + 1)
@@ -147,7 +147,7 @@ export class TimelineStore {
       files,
       additions: files.reduce((n, f) => n + f.additions, 0),
       deletions: files.reduce((n, f) => n + f.deletions, 0),
-      promptPreview: r.promptPreview,
+      promptPreview: isApprovalPreview(r.promptPreview) ? '' : r.promptPreview,
       gloss: liveGloss ?? this.gloss(projectId, r.pointId)
     }
   }

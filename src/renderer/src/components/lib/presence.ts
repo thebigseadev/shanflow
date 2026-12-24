@@ -10,11 +10,15 @@ export function tasksActive(tasks: Record<string, SessionTask> | undefined): boo
   return !!tasks && Object.values(tasks).some((t) => t.status === 'running' || t.status === 'pending')
 }
 
+export function liveBackgroundTaskIds(tasks: Record<string, SessionTask> = {}): string[] {
+  return Object.keys(tasks).filter((id) => {
+    const { status, isBackgrounded } = tasks[id]!
+    return (status === 'running' || status === 'pending') && isBackgrounded
+  })
+}
+
 export function liveBackgroundTasks(tasks: Record<string, SessionTask> | undefined): number {
-  if (!tasks) return 0
-  return Object.values(tasks).filter(
-    (t) => (t.status === 'running' || t.status === 'pending') && t.isBackgrounded
-  ).length
+  return liveBackgroundTaskIds(tasks).length
 }
 
 export function stopBackgroundShown(

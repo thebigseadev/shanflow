@@ -418,6 +418,8 @@
   "dictation.retry": "Thử lại",
   "dictation.downloading": "Đang tải mô hình giọng nói · {progress}",
   "dictation.progress": "{done} / {size}",
+  "dictation.getting": "Đang chuẩn bị…",
+  "dictation.gettingTip": "Đang chuẩn bị mô hình giọng nói…",
   "dictation.cancel": "Huỷ",
   "dictation.denied.title": "ShanFlow không dùng được micrô",
   "dictation.denied.mac": "Hãy cho phép trong Cài đặt hệ thống › Quyền riêng tư & Bảo mật › Micrô, rồi thử lại.",
@@ -432,5 +434,8 @@
   "dictation.note.nospeech": "Không nghe thấy gì",
   "dictation.note.limit": "Đã dừng sau 5 phút",
   "dictation.note.nomic": "Không tìm thấy micrô",
+  "dictation.note.notready": "Chưa sẵn sàng. Hãy thử lại.",
+  "dictation.note.lastwords": "Có thể thiếu vài từ cuối",
+  "dictation.note.notsent": "Chưa gửi. Có thể thiếu vài từ cuối.",
   "dictation.sr.on": "Đang nghe"
 }

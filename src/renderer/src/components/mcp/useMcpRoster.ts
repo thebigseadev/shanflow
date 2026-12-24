@@ -12,6 +12,7 @@ import type {
 } from '@shared/protocol'
 import { useStore } from '../../store'
 import { trace } from '../lib/trace'
+import { latestCheck } from './latest-check'
 import { useRowSignIns } from './useRowSignIns'
 
 const log = trace('mcp')
@@ -27,12 +28,19 @@ export interface RowLocal {
   decided?: boolean
   removed?: boolean
   failed?: boolean
+  during?: number
 }
 
-function keptAcrossRead(l: RowLocal): RowLocal | null {
-  const kept: RowLocal = { ...(l.decided ? { decided: true } : {}), ...(l.removed ? { removed: true } : {}) }
-  return Object.keys(kept).length ? kept : null
+function keptAcrossRead(local: Record<string, RowLocal>, check: number): Record<string, RowLocal> {
+  const kept = (l: RowLocal): RowLocal =>
+    l.during === check ? l : { ...(l.decided ? { decided: true } : {}), ...(l.removed ? { removed: true } : {}) }
+  return Object.fromEntries(Object.entries(local).map(([name, l]) => [name, kept(l)]))
 }
+
+const asStarting = (r: McpRoster, name: string): McpRoster => ({
+  ...r,
+  servers: r.servers.map((s) => (s.name === name ? { ...s, state: 'starting' } : s))
+})
 
 const TESTED: Record<McpServerStatus['status'], McpServerState> = {
   connected: 'connected',
@@ -54,39 +62,40 @@ export function useMcpRoster(projectId: string | undefined, engine: AgentEngine,
   const [readFailed, setReadFailed] = useState(false)
   const [local, setLocal] = useState<Record<string, RowLocal>>({})
   const readFor = useRef<string | null>(null)
+  const [checks] = useState(latestCheck)
   const scope: EngineScope | undefined = engine === 'claude' || !projectId ? undefined : { engine, projectId }
-  const signIns = useRowSignIns(projectId, scope, undefined, (name) => signedIn.add(signedInKey(engine, name)))
+  const signIns = useRowSignIns(projectId, scope, undefined, { checks, onDone: (name) => signedIn.add(signedInKey(engine, name)) })
 
-  const patch = (name: string, next: RowLocal | null): void =>
+  const patch = (name: string, next: RowLocal | null): void => {
+    const during = checks.current()
+    if (next?.state) signIns.dropFinished(name)
     setLocal((prev) => {
       const rest = { ...prev }
-      if (next) rest[name] = { ...prev[name], ...next }
+      if (next) rest[name] = { ...prev[name], ...next, during }
       else delete rest[name]
       return rest
     })
+  }
 
   const read = (): Promise<void> => {
     if (!projectId) return Promise.resolve()
+    const ifLatest = checks.start()
     setReading(true)
     return api.mcpRoster(projectId, scope).then(
-      (r) => {
+      ifLatest((r) => {
         setRoster(r)
         setReadAt(Date.now())
         setReading(false)
         setReadFailed(false)
-        signIns.afterRead()
-        setLocal((prev) =>
-          Object.fromEntries(Object.entries(prev).flatMap(([name, l]) => {
-            const kept = keptAcrossRead(l)
-            return kept ? [[name, kept]] : []
-          }))
-        )
-      },
-      (err: unknown) => {
+        const check = checks.current()
+        signIns.afterRead(check)
+        setLocal((prev) => keptAcrossRead(prev, check))
+      }),
+      ifLatest((err: unknown) => {
         log.warn('roster-failed', { projectId, err: String(err) })
         setReading(false)
         setReadFailed(true)
-      }
+      })
     )
   }
 
@@ -96,11 +105,11 @@ export function useMcpRoster(projectId: string | undefined, engine: AgentEngine,
     const full = read().then(() => {
       landed = true
     })
-    void api.mcpRoster(projectId, scope, 'cached').then((r) => {
+    void api.mcpRoster(projectId, scope, 'cached').then(checks.join()((r) => {
       if (landed) return
-      setRoster(r)
-      if (starting) patch(starting, { state: 'starting' })
-    }, () => {})
+      setRoster(starting ? asStarting(r, starting) : r)
+      if (starting) patch(starting, null)
+    }), () => {})
     return full
   }
 
@@ -118,10 +127,10 @@ export function useMcpRoster(projectId: string | undefined, engine: AgentEngine,
   const pushes = !!roster?.capabilities.pushesStatus
   useEffect(() => {
     if (!pushes || rev === 0 || !projectId) return
-    api.mcpRoster(projectId, scope, 'cached').then(setRoster, (err: unknown) => log.warn('roster-push-read-failed', { projectId, err: String(err) }))
+    api.mcpRoster(projectId, scope, 'cached').then(checks.join()(setRoster), (err: unknown) => log.warn('roster-push-read-failed', { projectId, err: String(err) }))
   }, [rev, pushes, projectId])
 
-  const deps: RowDeps = { projectId: projectId ?? '', scope, engine, local, patch, setLocal, read }
+  const deps: RowDeps = { projectId: projectId ?? '', scope, engine, local, patch, read }
 
   const rowLocal = (row: McpServerView): RowLocal => ({
     ...(signedIn.has(signedInKey(engine, row.name)) ? { signedIn: true } : {}),
@@ -148,11 +157,10 @@ interface RowDeps {
   engine: AgentEngine
   local: Record<string, RowLocal>
   patch: (name: string, next: RowLocal | null) => void
-  setLocal: (update: (prev: Record<string, RowLocal>) => Record<string, RowLocal>) => void
   read: () => Promise<void>
 }
 
-function writeActions({ projectId, scope, engine, local, patch, setLocal, read }: RowDeps) {
+function writeActions({ projectId, scope, engine, local, patch, read }: RowDeps) {
   const writeFailed = (name: string) => (err: unknown) => {
     log.error('write-failed', { name, err: String(err) })
     patch(name, { failed: true })
@@ -162,7 +170,8 @@ function writeActions({ projectId, scope, engine, local, patch, setLocal, read }
     const was = local[row.name]
     patch(row.name, { state: on ? 'not-running' : 'disabled', decided: on, failed: false })
     api.setProjectMcpServerEnabled(projectId, row.name, on, scope).catch((err: unknown) => {
-      setLocal((prev) => ({ ...prev, [row.name]: { ...was, failed: true } }))
+      patch(row.name, null)
+      patch(row.name, { ...was, failed: true })
       log.error('write-failed', { name: row.name, err: String(err) })
     })
   }
@@ -195,8 +204,9 @@ function signOutActions({ projectId, engine, patch }: RowDeps) {
   const signOut = (row: McpServerView): void => {
     log('sign-out', { name: row.name })
     api.signOutMcpServer(projectId, row.name).then((out) => {
+      if (out.kind === 'failed') return patch(row.name, { failed: true })
       signedIn.delete(signedInKey(engine, row.name))
-      patch(row.name, out.kind === 'use-terminal' ? { terminal: out.command } : { state: 'needs-auth' })
+      patch(row.name, out.kind === 'use-terminal' ? { terminal: out.command, failed: false } : { state: 'needs-auth', failed: false })
     })
   }
   return { signOut }

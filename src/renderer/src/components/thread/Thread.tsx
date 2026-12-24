@@ -66,20 +66,22 @@ export function Thread({ sessionId }: { sessionId: string }) {
     (chart: string) => glanceInline(diagramName(chart), diagramDoc(chart)),
     [glanceInline]
   )
+  const historyRead = useStore((s) => !!s.historyState[sessionId])
   useEffect(() => {
-    if (!pendingOpenAt || pendingOpenAt.sessionId !== sessionId || !items.length) return
+    if (!pendingOpenAt || pendingOpenAt.sessionId !== sessionId || !historyRead) return
     useStore.getState().clearPendingOpenAt()
     const target = passageTarget(items, pendingOpenAt)
     log('open-at-passage', { sessionId, anchor: pendingOpenAt.anchor, target })
     if (target) scroll.revealItem(target, { flash: true })
-  }, [pendingOpenAt, items, sessionId])
+  }, [pendingOpenAt, historyRead, items, sessionId])
   const asideReveal = useStore((s) => s.asideReveal)
   useEffect(() => {
-    if (!asideReveal || asideReveal.sessionId !== sessionId) return
+    if (!asideReveal || asideReveal.sessionId !== sessionId || !historyRead) return
     useStore.getState().clearAsideReveal()
     const target = messageTarget(items, asideReveal.message)
     if (target) scroll.revealItem(target, { flash: true })
-  }, [asideReveal, items, sessionId])
+  }, [asideReveal, historyRead, items, sessionId])
+  useEffect(() => () => useStore.getState().clearAsideReveal(), [sessionId])
 
   const metas = turnMeta(view.blocks)
   const last = view.blocks.length - 1

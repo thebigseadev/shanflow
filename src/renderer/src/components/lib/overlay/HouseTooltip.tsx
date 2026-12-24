@@ -25,6 +25,7 @@ export function HouseTooltip(): React.JSX.Element | null {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
     let open = false
+    let typing = false
     let warmUntil = 0
     let anchor: HTMLElement | null = null
     const dropped = new MutationObserver(() => anchor?.dataset.tip || hide())
@@ -45,7 +46,7 @@ export function HouseTooltip(): React.JSX.Element | null {
     const over = (e: PointerEvent): void => {
       if (open && !anchor?.isConnected) hide()
       const el = anchorOf(e.target)
-      if (!el || !leftFor(e, el)) return
+      if (typing || !el || !leftFor(e, el)) return
       clearTimeout(timer)
       const own = el.dataset.tipDelay
       timer = setTimeout(() => show(el), own ? Number(own) : Date.now() < warmUntil ? 0 : OPEN_MS)
@@ -53,6 +54,15 @@ export function HouseTooltip(): React.JSX.Element | null {
     const out = (e: PointerEvent): void => {
       const el = anchorOf(e.target)
       if (el && leftFor(e, el)) hide()
+    }
+    const movedAfterTyping = (e: PointerEvent): void => {
+      typing = false
+      over(e)
+    }
+    const typed = (): void => {
+      typing = true
+      hide()
+      window.addEventListener('pointermove', movedAfterTyping, { once: true })
     }
     const focus = (e: FocusEvent): void => {
       const el = anchorOf(e.target)
@@ -63,6 +73,7 @@ export function HouseTooltip(): React.JSX.Element | null {
     window.addEventListener('focusin', focus)
     window.addEventListener('focusout', hide)
     window.addEventListener('pointerdown', hide, true)
+    window.addEventListener('input', typed, true)
     const offEsc = onEveryEsc(hide)
     return () => {
       offEsc()
@@ -73,6 +84,8 @@ export function HouseTooltip(): React.JSX.Element | null {
       window.removeEventListener('focusin', focus)
       window.removeEventListener('focusout', hide)
       window.removeEventListener('pointerdown', hide, true)
+      window.removeEventListener('input', typed, true)
+      window.removeEventListener('pointermove', movedAfterTyping)
     }
   }, [])
 

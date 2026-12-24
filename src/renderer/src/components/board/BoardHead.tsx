@@ -8,6 +8,7 @@ import { RailMenu } from '../sidebar/RailMenu'
 import { boardFilterCount } from './board-filter'
 import { BoardFilterMenu } from './BoardFilterMenu'
 import { BoardHeadGlyph } from './BoardGlyphs'
+import { BoardTitleFilter } from './BoardTitleFilter'
 import { useBoard, useBoardHost } from './board-host'
 
 const below = (e: React.MouseEvent<HTMLElement>): MenuPos => {
@@ -65,6 +66,7 @@ export function BoardActions({ board }: { board: Board }) {
   const filterName = filters ? t('board.head.filterOn', { count: filters }) : t('board.head.filter')
   return (
     <>
+      <BoardTitleFilter beside={filterRef} />
       <button ref={filterRef} className={`ico-btn bd-ib${filters ? ' on' : ''}`} aria-label={filterName} data-tip={filterName} aria-haspopup="menu" aria-expanded={menu?.kind === 'filter'} onClick={open('filter')}>
         <BoardHeadGlyph kind="filter" />
         {filters > 0 && <span className="n">{filters}</span>}

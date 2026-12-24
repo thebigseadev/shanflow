@@ -1,19 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { CreatedRequest, RequestState } from '@shared/protocol'
-import { useStore } from '../../store'
+import type { CreatedRequest } from '@shared/protocol'
 import { useNow } from '../lib/useNow'
 import { isJustNow, relTime } from '../lib/rel-time'
-import { prHost } from '../review/reviewLogic'
 import { useT } from '../../i18n'
 import { ChatGlyph, OutGlyph, StateGlyph } from './glyphs'
+import { requestLabel, requestNumber, requestState } from './requestLabel'
 
 const WEEK_MS = 7 * 24 * 60 * 60_000
-const STATE_KEY = {
-  open: 'chrome.requests.open',
-  draft: 'chrome.requests.draft',
-  merged: 'chrome.requests.merged',
-  closed: 'chrome.requests.closed'
-} as const satisfies Record<RequestState, string>
 
 function createdWhen(t: ReturnType<typeof useT>, at: number, now: number): string {
   if (isJustNow(at, now)) return t('chrome.time.justNow')
@@ -22,14 +15,16 @@ function createdWhen(t: ReturnType<typeof useT>, at: number, now: number): strin
 
 const repoOf = (url: string): string => url.replace(/^https?:\/\//, '').replace(/\/(?:pull|(?:-\/)?merge_requests)\/\d+$/, '')
 
-export function RequestRow({ request: r, onSession }: { request: CreatedRequest; onSession?: (() => void) | undefined }) {
+export function RequestRow({ request: r, sessionName, onSession }: {
+  request: CreatedRequest
+  sessionName?: string | undefined
+  onSession?: () => void
+}) {
   const now = useNow()
   const t = useT()
-  const sessionName = useStore((s) => onSession && (s.sessions.find((x) => x.id === r.sessionId) ?? s.archivedSessions.find((x) => x.id === r.sessionId))?.title)
-  const openSearchHit = useStore((s) => s.openSearchHit)
-  const number = `${r.host === 'gitlab' ? '!' : '#'}${r.number}`
-  const title = r.title ?? t('chrome.requests.unnamed', { ...prHost(r.host === 'gitlab'), number })
-  const state = r.state && t(STATE_KEY[r.state])
+  const number = requestNumber(r)
+  const title = r.title ?? requestLabel(r, t)
+  const state = requestState(r, t)
   const when = createdWhen(t, r.createdAt, now)
   return (
     <div className="rq">
@@ -65,10 +60,7 @@ export function RequestRow({ request: r, onSession }: { request: CreatedRequest;
               className="rq-ses"
               aria-label={t('chrome.requests.openSession', { name: sessionName })}
               data-tip={t('chrome.requests.openSession', { name: sessionName })}
-              onClick={() => {
-                onSession!()
-                void openSearchHit(r.sessionId)
-              }}
+              onClick={onSession}
             >
               <ChatGlyph />
               <span>{sessionName}</span>

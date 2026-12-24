@@ -1244,6 +1244,30 @@
   text-overflow: ellipsis;
 }
 
+.rw-commit .cmt-err .cmt-err-txt {
+  flex-basis: 0;
+}
+.rw-commit .cmt-err:has(.cmt-err-link) .cmt-err-txt {
+  white-space: normal;
+}
+.rw-commit .cmt-err .cmt-err-link {
+  flex: 1 1 100%;
+  min-width: 0;
+  margin-left: 14px;
+  overflow-wrap: anywhere;
+  color: inherit;
+}
+.rw-commit .pr-exists {
+  margin: 0 0 8px;
+  font-size: var(--fs-label);
+}
+.rw-commit .pr-exists a {
+  color: var(--text-2);
+}
+.rw-commit .pr-exists a:hover {
+  color: var(--text);
+}
+
 .rw-commit .vcs-out {
   flex: 1 1 100%;
   margin: 2px 0 0;

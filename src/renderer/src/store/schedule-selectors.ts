@@ -42,8 +42,8 @@ export function runRowSessionIds(schedules: readonly ScheduleView[], sessions: r
 const lastFinished = (t: ScheduleView): ScheduledRun | undefined => t.runs.find((r) => r.outcome !== 'running')
 
 export function taskHasProblem(t: ScheduleView): boolean {
-  if (t.target.kind === 'session') return false
   const run = lastFinished(t)
+  if (t.target.kind === 'session') return t.when.kind === 'once' && run?.outcome === 'failed'
   if (run?.outcome === 'failed') return true
   return run?.outcome === 'not-started' && run.why?.kind !== 'usage-limit'
 }

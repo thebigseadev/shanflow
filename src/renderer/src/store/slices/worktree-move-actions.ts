@@ -19,6 +19,10 @@ export async function moveImpl(set: StoreSet, get: StoreGet, sessionId: SessionI
   const projectId = get().sessions.find((x) => x.id === sessionId)!.projectId
   const res: MoveToWorktreeResult = moveHeldBy(get(), projectId) ? { ok: false, reason: 'busy' } : await moving(set, projectId, sessionId, name)
   if (!res.ok) {
+    if (!get().sessions.some((x) => x.id === sessionId)) {
+      set({ wtMaking: null, wtMove: null })
+      return res
+    }
     const retry: WorktreeRetry = { projectId, name, pick: null, error: refusalOf(res) }
     set((s) => ({ wtMaking: null, ...(s.wtNaming ? {} : { wtNaming: projectId, wtRetry: retry }) }))
     return res

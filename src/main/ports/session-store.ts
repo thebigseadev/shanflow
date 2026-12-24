@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { Project, Session } from '@shared/protocol'
+import type { Project, Session, SessionId } from '@shared/protocol'
 
 export interface SessionStore {
   listSessions(open?: string): Session[]
@@ -14,5 +14,7 @@ export interface SessionStore {
   retireAgentSessionId?(sessionId: string): void
   saveSessionOrder(projectId: string, orderedIds: string[]): Project | undefined
   saveSendTrust(sessionId: string, targets: string[]): void
+  pinSession(sessionId: string, pinned: boolean): void
+  savePinOrder(sessionIds: SessionId[]): void
   withBatch?<T>(fn: () => T): T
 }

@@ -4,6 +4,7 @@ import type { EngineScope, McpAuthOutcome, McpServerState, McpServerView } from 
 import { useStore } from '../../store'
 import { getT } from '../../i18n'
 import { trace } from '../lib/trace'
+import type { LatestCheck } from './latest-check'
 import { openTerminalTyped } from './mcp-terminal'
 import { signInInAgy } from '../signin/agy-mcp-sign-in'
 import { signInReason, type SignInFailed } from './sign-in-reason'
@@ -11,6 +12,16 @@ import { signInReason, type SignInFailed } from './sign-in-reason'
 const log = trace('mcp')
 
 export type SignInLocal = 'waiting' | 'done' | 'new-sessions' | { failed: SignInFailed } | { terminal: string }
+
+interface Held {
+  is: SignInLocal
+  during: number | undefined
+}
+
+interface SignInList {
+  checks: LatestCheck
+  onDone: (name: string) => void
+}
 
 export type SignInShow =
   | { kind: 'needs'; retry: boolean; tip?: string }
@@ -43,18 +54,20 @@ function terminalSession(projectId: string, sessionId: string | undefined): stri
 
 const keyOf = (owner: string, name: string): string => `${owner}\n${name}`
 
-export function useRowSignIns(projectId: string | undefined, scope: EngineScope | undefined, sessionId?: string, onDone?: (name: string) => void) {
-  const [local, setLocal] = useState<Record<string, SignInLocal>>({})
+export function useRowSignIns(projectId: string | undefined, scope: EngineScope | undefined, sessionId?: string, list?: SignInList) {
+  const [local, setLocal] = useState<Record<string, Held>>({})
   const [viaTerminal, setViaTerminal] = useState<ReadonlySet<string>>(new Set())
   const owner = sessionId ?? ''
   const mine = (key: string): boolean => key.startsWith(`${owner}\n`)
-  const put = (key: string, next: SignInLocal | null): void =>
+  const put = (key: string, next: SignInLocal | null): void => {
+    const during = list?.checks.current()
     setLocal((prev) => {
       const rest = { ...prev }
-      if (next) rest[key] = next
+      if (next) rest[key] = { is: next, during }
       else delete rest[key]
       return rest
     })
+  }
 
   const inTerminal = (key: string, command: string): void => {
     const session = projectId ? terminalSession(projectId, sessionId) : undefined
@@ -71,7 +84,7 @@ export function useRowSignIns(projectId: string | undefined, scope: EngineScope 
     put(key, 'waiting')
     window.api.signInMcpServer(projectId, row.name, scope).then(
       (out) => {
-        if (out.kind === 'signed-in') onDone?.(row.name)
+        if (out.kind === 'signed-in') list?.onDone(row.name)
         if (out.kind === 'use-terminal') inTerminal(key, out.command)
         else put(key, afterOutcome(out))
       },
@@ -80,18 +93,21 @@ export function useRowSignIns(projectId: string | undefined, scope: EngineScope 
   }
 
   return {
-    of: (name: string): SignInLocal | undefined => local[keyOf(owner, name)],
-    show: (row: McpServerView): SignInShow | null => signInShow(row.state, local[keyOf(owner, row.name)]),
+    of: (name: string): SignInLocal | undefined => local[keyOf(owner, name)]?.is,
+    show: (row: McpServerView): SignInShow | null => signInShow(row.state, local[keyOf(owner, row.name)]?.is),
     viaTerminal: (name: string): boolean => viaTerminal.has(keyOf(owner, name)),
     start,
     inAgy: (): void => {
       const at = (projectId && terminalSession(projectId, sessionId)) ?? scope
       if (at !== undefined) void signInInAgy(at)
     },
-    afterRead: (): void => setLocal((prev) => Object.fromEntries(Object.entries(prev).filter(([key, l]) => !mine(key) || l === 'new-sessions'))),
+    dropFinished: (name: string): void =>
+      setLocal((prev) => Object.fromEntries(Object.entries(prev).filter(([key, l]) => key !== keyOf(owner, name) || l.is === 'waiting'))),
+    afterRead: (check: number): void =>
+      setLocal((prev) => Object.fromEntries(Object.entries(prev).filter(([key, l]) => !mine(key) || l.is === 'new-sessions' || l.during === check))),
     reported: (rows: readonly McpServerView[]): void =>
       setLocal((prev) => {
-        const ended = rows.filter((r) => r.state !== 'needs-auth' && prev[keyOf(owner, r.name)] === 'waiting').map((r) => keyOf(owner, r.name))
+        const ended = rows.filter((r) => r.state !== 'needs-auth' && prev[keyOf(owner, r.name)]?.is === 'waiting').map((r) => keyOf(owner, r.name))
         return ended.length ? Object.fromEntries(Object.entries(prev).filter(([key]) => !ended.includes(key))) : prev
       })
   }

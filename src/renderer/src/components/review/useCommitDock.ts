@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { PrDraft } from '@shared/protocol'
 import { useStore } from '../../store'
 import { sessionStatus } from '../../store/session-status'
+import { prReceiptOf } from '../../store/slices/review-vcs'
 import { usePushFlow } from '../changes/push/usePushFlow'
 import { commitReceipt, computeBuildNote } from './reviewLogic'
 import type { CommitVM } from './reviewVm'
@@ -10,7 +11,10 @@ import type { CommitVM } from './reviewVm'
 export function useCommitDock(activeId: string | null): CommitVM {
   const changes = useStore((s) => (activeId ? s.changes[activeId] : undefined))
   const status = useStore((s) => (activeId ? sessionStatus(s, activeId) : undefined))
+  const worktree = useStore((s) => s.sessions.find((x) => x.id === activeId)?.worktree ?? null)
   const rv = useStore((s) => s.reviewVcs)
+  const prReceipt = useStore(prReceiptOf)
+  const createdRequests = useStore((s) => s.createdRequests)
   const setMessage = useStore((s) => s.setReviewMessage)
   const [pushOpen, setPushOpen] = useState(false)
   const dockOpen = rv.commitOpen
@@ -44,6 +48,10 @@ export function useCommitDock(activeId: string | null): CommitVM {
   }
 
   return {
+    activeId,
+    prReceipt,
+    createdRequests,
+    worktree,
     turnRunning: status === 'running',
     vcs: rv.vcs,
     pushOpen,

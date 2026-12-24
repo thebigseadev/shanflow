@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { PermissionMode } from '@shared/protocol'
-import type { StartTurnParams } from '../../ports'
+import type { QuestionAnchor, StartTurnParams } from '../../ports'
 import { workspacesOf } from '../conversation'
 import type { AcpNormalizer } from './normalize'
 import { AcpPermissions, type PermissionHost } from './permissions'
@@ -30,12 +30,13 @@ export function runListener(host: ListenerHost, live: Live): AcpListener {
     },
     request: async (req, signal) => {
       if (req.method === 'session/request_permission') return { outcome: await permissions.answer(req.params, signal) }
-      const anchor = { turnId: host.turnId, afterItemId: host.normalizer.lastItemId }
-      return answerElicitation(req.params, { askUserInput: host.params.askUserInput, signal: AbortSignal.any([signal, host.signal]), anchor, id: host.nextQuestionId() })
+      return answerElicitation(req.params, { askUserInput: host.params.askUserInput, signal: AbortSignal.any([signal, host.signal]), anchor: anchorOf(host), id: host.nextQuestionId() })
     },
     closed: (why) => host.lost(why)
   }
 }
+
+const anchorOf = (host: ListenerHost): QuestionAnchor => ({ turnId: host.turnId, afterItemId: host.normalizer.lastItemId })
 
 function permissionsOf(host: ListenerHost, { session, pipeline }: Live): AcpPermissions {
   const { params, normalizer } = host
@@ -47,7 +48,7 @@ function permissionsOf(host: ListenerHost, { session, pipeline }: Live): AcpPerm
     toolNames: session.profile.toolNames,
     signal: host.signal,
     mode: () => host.mode(),
-    requestPermission: (r) => params.requestPermission(session.shared ? { ...r, foreign: true } : r),
+    requestPermission: (r) => params.requestPermission({ ...r, anchor: anchorOf(host), ...(session.shared ? { foreign: true } : {}) }),
     commandApproved: (id) => pipeline.commands.approved(id),
     known: (id) => pipeline.known(id),
     itemIdOf: (id) => normalizer.itemIdOfHook(id),

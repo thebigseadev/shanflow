@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AgentRun, McpRosterHandle, Ports } from '../ports'
+import { isTimeout, withTimeout } from '../platform/with-timeout'
 
 export type McpRuntime = Pick<
   AgentRun,
@@ -20,16 +21,37 @@ const asRuntime = (h: McpRosterHandle): McpRuntime => ({
   mcpClearAuth: (n) => h.clearAuth(n)
 })
 
-export async function toggleAll(handles: McpRuntime[], names: string[], enabled: boolean): Promise<string[]> {
+const MCP_CONNECT_MS = 60_000
+const ONE_REQUEST_MS = 30_000
+export const ENGINE_ANSWER_MS = MCP_CONNECT_MS + ONE_REQUEST_MS
+
+async function toggle(h: McpRuntime, name: string, enabled: boolean): Promise<void> {
+  if (!h.toggleMcpServer) throw new Error('no toggle')
+  await withTimeout(h.toggleMcpServer(name, enabled), ENGINE_ANSWER_MS)
+}
+
+export async function toggleInSessions(sessions: McpRuntime[], names: string[], enabled: boolean): Promise<string[]> {
+  const left: string[] = []
+  for (const [i, name] of names.entries()) {
+    const errors = await Promise.any(sessions.map((h) => toggle(h, name, enabled))).then(
+      () => null,
+      (e: AggregateError) => e.errors
+    )
+    if (errors?.some(isTimeout)) return [...left, ...names.slice(i)]
+    if (errors) left.push(name)
+  }
+  return left
+}
+
+export async function toggleOrThrowIfSilent(h: McpRuntime, names: string[], enabled: boolean): Promise<string[]> {
   const refused: string[] = []
   for (const name of names) {
-    const results = await Promise.allSettled(
-      handles.map(async (h) => {
-        if (!h.toggleMcpServer) throw new Error('no toggle')
-        await h.toggleMcpServer(name, enabled)
-      })
-    )
-    if (!results.some((r) => r.status === 'fulfilled')) refused.push(name)
+    try {
+      await toggle(h, name, enabled)
+    } catch (e) {
+      if (isTimeout(e)) throw e
+      refused.push(name)
+    }
   }
   return refused
 }
@@ -42,14 +64,9 @@ export class McpProjectHandles {
     private readonly sources: McpHandleSources
   ) {}
 
-  public async use<T>(
-    projectId: string,
-    projectPath: string,
-    call: (first: McpRuntime, others: McpRuntime[]) => Promise<T>
-  ): Promise<T> {
-    const [first, ...others] = this.sources.runs(projectId)
-    if (first) return call(first, others)
-    return this.useHandle(projectPath, (h) => call(h, []))
+  public async use<T>(projectId: string, projectPath: string, call: (handle: McpRuntime) => Promise<T>): Promise<T> {
+    const [first] = this.sources.runs(projectId)
+    return first ? call(first) : this.useHandle(projectPath, call)
   }
 
   public async useHandle<T>(projectPath: string, call: (handle: McpRuntime) => Promise<T>): Promise<T> {
@@ -83,7 +100,12 @@ export class McpProjectHandles {
     if (!open) throw new Error('no engine to reach MCP servers through')
     const disabledMcpjson = await this.sources.rejectedMcpjson(projectPath)
     const handle = open({ cwd: projectPath, disabledMcpjson, ...(this.sources.connectorsOff() ? { connectorsOff: true } : {}) })
-    await handle.settled().catch(() => [])
+    try {
+      await handle.settled()
+    } catch (e) {
+      handle.close()
+      throw e
+    }
     return handle
   }
 }

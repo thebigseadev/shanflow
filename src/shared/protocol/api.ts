@@ -30,7 +30,7 @@ import type { ProjectLinkApi } from './project-links'
 import type { RemoteSyncApi } from './remote-sync'
 import type { RequestsApi } from './requests'
 import type { PhoneApi } from './phone'
-import type { ImageApi, SessionApi } from './session-api'
+import type { ImageApi, PinApi, SessionApi } from './session-api'
 import type { SearchApi } from './search'
 import type { SessionToolsApi } from './session-tools'
 import type { TurnApi } from './session-options'
@@ -69,6 +69,7 @@ export interface Api
     ProjectApi,
     ProjectLinkApi,
     SessionApi,
+    PinApi,
     ImageApi,
     SearchApi,
     SessionToolsApi,

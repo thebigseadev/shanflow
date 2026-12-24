@@ -1,12 +1,14 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useMemo } from 'react'
 import { useStore, projectsForWorkspace } from '../store'
+import { arrangedProjects } from '../store/session-sort'
+import { listedInPinned } from '../store/pins'
 import { Plus, Search, BarChart, FolderPlus } from './icons'
 import { AccountFoot } from './sidebar/AccountFoot'
 import { SelectionLayer } from './sidebar/SelectionBar'
 import { EngineUsageBox } from './sidebar/EngineUsageBox'
-import { ProjectRow } from './sidebar/ProjectRow'
-import { focusedProject } from '../store/slices/project-focus'
+import { PinnedList } from './sidebar/PinnedList'
+import { ProjectList } from './sidebar/ProjectList'
 import { ScheduledNavRow } from './sidebar/ScheduledNavRow'
 import { ListLabel, useSideFind } from './sidebar/SideFind'
 import { startResize } from './sidebar/resize'
@@ -30,22 +32,20 @@ export function Sidebar() {
   const openNew = useStore((s) => s.openNew)
   const openSearch = useStore((s) => s.openSearch)
   const openDashboard = useStore((s) => s.openDashboard)
-  const sessionSort = useStore((s) => s.sessionSort)
+  const projectOrder = useStore((s) => s.workspaces.find((w) => w.id === s.activeWorkspaceId)?.projectOrder)
   const engAlways = useStore((s) => s.sessionEngineIcons === 'always')
-  const focus = useStore(focusedProject)
   const tree = useSessionTree()
   const find = useSideFind(tree.focus)
   useAltPeek()
 
-  const projects = useMemo(
-    () => projectsForWorkspace(allProjects, activeWorkspaceId).filter((p) => !focus || p.id === focus),
-    [allProjects, activeWorkspaceId, focus]
-  )
+  const projects = useMemo(() => projectsForWorkspace(allProjects, activeWorkspaceId), [allProjects, activeWorkspaceId])
+  const arranged = useMemo(() => arrangedProjects(projects, projectOrder), [projects, projectOrder])
 
   const q = find.q
-  const visibleProjects = q
-    ? projects.filter((p) => allSessions.some((s) => s.projectId === p.id && s.title.toLowerCase().includes(q)))
-    : projects
+  const matches = q ? allSessions.filter((s) => s.title.toLowerCase().includes(q)) : []
+  const inPins = listedInPinned(allSessions)
+  const visibleProjects = q ? arranged.filter((p) => matches.some((s) => s.projectId === p.id && !inPins.has(s.id))) : arranged
+  const noMatch = !!q && !projects.some((p) => matches.some((s) => s.projectId === p.id))
   function newSession() {
     const pid = projects.some((p) => p.id === selectedProjectId)
       ? selectedProjectId!
@@ -100,31 +100,21 @@ export function Sidebar() {
           <ScheduledNavRow />
         </nav>
 
-        <ListLabel find={find} empty={projects.length === 0} />
-        {projects.length === 0 && (
-          <div className="projects">
-            <button className="proj-h add-proj" data-tip={t('chrome.sidebar.addProjectTip')} onClick={addProject}>
-              <FolderPlus className="pfolder" />
-              <span className="pname">{t('chrome.palette.addProject')}</span>
-            </button>
-          </div>
-        )}
-
         {}
-        <div
-          ref={tree.ref}
-          hidden={projects.length === 0}
-          className={`projects${sessionSort === 'none' ? ' manual' : ''}`}
-          role="tree"
-          aria-label={t('chrome.palette.scope.sessions')}
-          onKeyDown={tree.onKeyDown}
-          onFocus={tree.onFocus}
-          onBlur={tree.onBlur}
-        >
-          {q && visibleProjects.length === 0 && <p className="side-none">{t('chrome.recent.noMatch')}</p>}
-          {visibleProjects.map((p) => (
-            <ProjectRow key={p.id} project={p} filter={q} />
-          ))}
+        <div ref={tree.ref} onKeyDown={tree.onKeyDown} onFocus={tree.onFocus} onBlur={tree.onBlur}>
+          <PinnedList q={q} />
+          <div className="proj-room" />
+          <ListLabel find={find} empty={projects.length === 0} />
+          {projects.length === 0 ? (
+            <div className="projects">
+              <button className="proj-h add-proj" data-tip={t('chrome.sidebar.addProjectTip')} onClick={addProject}>
+                <FolderPlus className="pfolder" />
+                <span className="pname">{t('chrome.palette.addProject')}</span>
+              </button>
+            </div>
+          ) : (
+            <ProjectList projects={visibleProjects} filter={q} noMatch={noMatch} />
+          )}
         </div>
       </div>
 

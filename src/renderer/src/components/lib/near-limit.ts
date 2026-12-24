@@ -2,10 +2,11 @@
 import type { AgentEngine, NearLimitSessionRow, NearLimitWarning, QueueItemView, Session, SessionStatus } from '@shared/protocol'
 import { nearLimitLine } from '@shared/near-limit'
 import { sessionEngine } from '@shared/codex'
-import type { SessionTask } from '../../store/types'
+import type { SessionTask, ThreadItem } from '../../store/types'
+import { taskKind } from '../../tasks/task-kind'
 import { isJustNow, relTime } from '../../store/format'
 import { getT } from '../../i18n'
-import { liveBackgroundTasks } from './presence'
+import { liveBackgroundTaskIds } from './presence'
 
 const RECENT_READING_MS = 2 * 60_000
 
@@ -37,8 +38,24 @@ export function spendsNearLimit(sessions: readonly Session[], sessionId: string,
 
 export interface NearLimitLiveState {
   statuses: Record<string, SessionStatus>
-  tasks: Record<string, Record<string, SessionTask>>
   queueView: Record<string, { items: QueueItemView[]; paused: boolean }>
+}
+
+interface BackgroundWork {
+  tasks: Record<string, Record<string, SessionTask>>
+  threads: Record<string, ThreadItem[]>
+}
+
+const isMonitor = (task: SessionTask, items: readonly ThreadItem[]): boolean =>
+  items.some((it) => it.role === 'action' && it.card.id === task.toolUseId && taskKind(task, it.card.tool) === 'monitor')
+
+const outlivesStop = (task: SessionTask, items: readonly ThreadItem[] = []): boolean =>
+  taskKind(task) === 'command' && !isMonitor(task, items)
+
+export function tasksStopEnds({ tasks, threads }: BackgroundWork): Record<string, number> {
+  return Object.fromEntries(
+    Object.entries(tasks).map(([id, own]) => [id, liveBackgroundTaskIds(own).filter((t) => !outlivesStop(own[t]!, threads[id])).length])
+  )
 }
 
 export interface NearLimitRow {
@@ -65,10 +82,9 @@ export function nearLimitListed(row: NearLimitListing, stoppedHere: boolean): bo
 const LIVE_TURN: ReadonlySet<SessionStatus> = new Set(['running', 'awaiting-input', 'awaiting-permission'])
 const WAITING: ReadonlySet<SessionStatus> = new Set(['awaiting-input', 'awaiting-permission'])
 
-export function nearLimitRow(r: NearLimitSessionRow, s: NearLimitLiveState): NearLimitRow {
+export function nearLimitRow(r: NearLimitSessionRow, s: NearLimitLiveState, tasks: number): NearLimitRow {
   const status = s.statuses[r.sessionId]
   const turn = status === undefined ? r.state === 'running' : LIVE_TURN.has(status)
-  const tasks = liveBackgroundTasks(s.tasks[r.sessionId])
   const queue = s.queueView[r.sessionId]
   return {
     sessionId: r.sessionId,
@@ -83,9 +99,13 @@ export function nearLimitRow(r: NearLimitSessionRow, s: NearLimitLiveState): Nea
   }
 }
 
-export function nearLimitRunningCount(s: NearLimitLiveState & { sessions: readonly Session[] }, engine?: AgentEngine): number {
+export function nearLimitRunningCount(
+  s: Pick<NearLimitLiveState, 'statuses'> & BackgroundWork & { sessions: readonly Session[] },
+  engine?: AgentEngine
+): number {
   const ids = Object.keys(s.statuses).filter((id) => LIVE_TURN.has(s.statuses[id]!))
-  const busy = Object.keys(s.tasks).filter((id) => liveBackgroundTasks(s.tasks[id]) > 0)
+  const tasks = tasksStopEnds(s)
+  const busy = Object.keys(tasks).filter((id) => tasks[id]! > 0)
   return new Set([...ids, ...busy].filter((id) => spendsNearLimit(s.sessions, id, engine))).size
 }
 

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { beginSteerFold, prefersReducedMotion, returnSteer, settleSteerRow } from '../helpers'
+import { bareCommand } from '@shared/slash-commands'
 import type { EventHandlers } from './kit'
 import { trace } from '../../components/lib/trace'
 import { resolveForecast } from './composer'
@@ -76,8 +77,12 @@ export const runEvents: EventHandlers<
     )
   },
 
-  'steer.returned': (set, _get, e) => {
-    evlog('steer.returned', { sid: e.sessionId, clientMsgId: e.clientMsgId })
-    set((s) => returnSteer(s, e.sessionId, e.clientMsgId))
+  'steer.returned': (set, get, e) => {
+    const { sessionId: sid, clientMsgId } = e
+    evlog('steer.returned', { sid, clientMsgId })
+    const released = get().releasedPrompt[sid]
+    const commandFailed = released?.id === clientMsgId && !!bareCommand(released.prompt.text)
+    if (commandFailed) set((s) => patchPhase(s, sid, { awaitingCompact: undefined, clearingContext: undefined }))
+    set((s) => returnSteer(s, sid, clientMsgId))
   }
 }

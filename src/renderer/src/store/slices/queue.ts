@@ -16,6 +16,7 @@ const log = trace('store')
 export interface QueueSlice {
   queueView: Record<string, { items: QueueItemView[]; paused: boolean; held?: boolean }>
   queuedPayloads: Record<string, Record<string, QueuedPrompt>>
+  releasedPrompt: Record<string, { id: string; prompt: QueuedPrompt }>
 
   removeQueued(sessionId: string, clientMsgId: string): void
   editQueued(sessionId: string, clientMsgId: string): void
@@ -29,6 +30,7 @@ export interface QueueSlice {
 export const createQueueSlice: Slice<QueueSlice> = (set, get) => ({
   queueView: {},
   queuedPayloads: {},
+  releasedPrompt: {},
 
   declineInbound: (sessionId, id) => {
     log('declineInbound', { sid: sessionId, id })
@@ -149,19 +151,19 @@ export const queueEvents: EventHandlers<'queue.state' | 'queue.injected'> = {
     const { command } = e
     if (command) {
       get().restorePageNotes(get().queuedPayloads[sid]?.[e.clientMsgId]?.pageNotes)
-      return set((s) => ({ ...dropQueued(s, sid, e.clientMsgId), ...commandRun(s, sid, command) }))
+      const released = { id: e.clientMsgId, prompt: { text: e.text } }
+      return set((s) => ({ ...dropQueued(s, sid, e.clientMsgId), ...commandRun(s, sid, command), releasedPrompt: { ...s.releasedPrompt, [sid]: released } }))
     }
-    const cached = get().queuedPayloads[sid]?.[e.clientMsgId]
+    const cached = get().queuedPayloads[sid]?.[e.clientMsgId] ?? e.attachments
     const { text, terminalOutput } = ownText(e.text)
     const inFlight = !!e.steer
     const bubble = userBubble(e.clientMsgId, { ...cached, text, terminalOutput }, inFlight)
-    showUserRow(set, get, sid, {
-      row: e.answer ? { ...bubble, answer: e.answer } : bubble,
-      steer: inFlight ? { ...cached, text: e.text } : undefined
-    })
+    const payload = { ...cached, text: e.text }
+    showUserRow(set, get, sid, { row: e.answer ? { ...bubble, answer: e.answer } : bubble, steer: inFlight ? payload : undefined })
     set((s) => {
       const { [e.clientMsgId]: _drop, ...payloads } = s.queuedPayloads[sid] ?? {}
-      return { queuedPayloads: { ...s.queuedPayloads, [sid]: payloads } }
+      const releasedPrompt = { ...s.releasedPrompt, [sid]: { id: e.clientMsgId, prompt: payload } }
+      return { queuedPayloads: { ...s.queuedPayloads, [sid]: payloads }, releasedPrompt }
     })
     refreshConversations(get, sid)
   }

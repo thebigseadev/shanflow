@@ -357,11 +357,12 @@ html[data-theme='light'] .from-msg .user-bubble,
   background: none;
   border: 0;
 }
-.s-item:not(:hover, :focus-visible) > .s-dot.idle {
+.s-item:not(:hover, :focus-visible, .menu-on) > .s-dot.idle,
+.s-item > .s-dot.idle:has(+ .iso) {
   display: none;
 }
-.sidebar.eng-always .s-item > .s-dot.idle,
-.s-item:has(> .iso) > .s-dot.idle {
+.sidebar.eng-always .s-item > .s-dot.idle:not(:has(+ .iso)),
+.s-item:has(> .s-from) > .s-dot.idle:not(:has(+ .iso)) {
   display: block;
 }
 .s-dot.wait {
@@ -419,7 +420,10 @@ html[data-theme='light'] .from-msg .user-bubble,
 .proj {
   margin-bottom: 1px;
 }
-.proj ~ .proj {
+.proj-seat {
+  position: relative;
+}
+.proj-seat ~ .proj-seat {
   margin-top: 8px;
 }
 .proj-h {
@@ -432,6 +436,9 @@ html[data-theme='light'] .from-msg .user-bubble,
 }
 .proj-h:hover {
   background: var(--sidebar-hover);
+}
+.pfolder.open + .pfolder.shut {
+  display: none;
 }
 .proj-h .pfolder {
   width: 15px;
@@ -522,32 +529,47 @@ html[data-theme='light'] .from-msg .user-bubble,
   width: 14px;
   height: 14px;
 }
-.proj-h .proj-focus[aria-pressed='true'] {
-  background: var(--sidebar-sel);
-  color: var(--text);
-}
-.proj-h:has(.proj-focus[aria-pressed='true']) .proj-actions {
-  opacity: 1;
-  width: auto;
-  min-width: calc(3 * 22px + 2px);
-}
-.proj-h:has(.proj-focus[aria-pressed='true']) .proj-badge {
-  order: 1;
-  justify-content: flex-end;
-  min-width: calc(2 * 22px + 1px);
-  margin-left: calc(-2 * 22px - 1px - 7px);
-}
-.proj-h:has(.proj-focus[aria-pressed='true']):not(:hover, :focus-visible, :has(:focus-visible), :has(:is(.proj-link, .proj-rq)[aria-expanded='true']))
-  .proj-actions
-  > .proj-action-btn:not(.proj-focus) {
-  display: none;
-}
 .proj-sessions {
   display: none;
   padding: 1px 0 4px 0;
 }
 .proj.open .proj-sessions {
   display: block;
+}
+.projects.moving .proj-sessions,
+.projects.moving .pfolder.open {
+  display: none;
+}
+.projects.moving .proj-h .proj-actions {
+  opacity: 0;
+  width: 0;
+}
+.projects.moving .pfolder.shut {
+  display: block;
+}
+.projects.moving .proj-h:hover {
+  background: none;
+}
+.projects.moving .proj-h .proj-badge {
+  display: inline-flex;
+}
+.proj-seat.held {
+  opacity: 0.45;
+}
+.proj-seat:is(.line-up, .line-down)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--text-2);
+}
+.proj-seat.line-up::before {
+  top: -5px;
+}
+.proj-seat.line-down::before {
+  bottom: -5px;
 }
 .proj.loading .proj-h {
   cursor: default;
@@ -621,7 +643,7 @@ html[data-theme='light'] .from-msg .user-bubble,
   align-items: center;
   gap: 6px;
 }
-.s-item:hover {
+.s-item:is(:hover, .menu-on) {
   background: var(--sidebar-hover);
 }
 .s-item.active {
@@ -638,7 +660,7 @@ html[data-theme='light'] .from-msg .user-bubble,
   text-overflow: ellipsis;
   flex: 1;
 }
-:is(.s-item:hover, .s-item.active) .s-title {
+.s-item:is(:hover, .menu-on, .active) .s-title {
   color: var(--text);
 }
 .s-item.ms-sel {
@@ -660,7 +682,7 @@ html[data-theme='light'] .from-msg .user-bubble,
   width: 12px;
   height: 12px;
 }
-.s-item:is(:hover, :focus-visible, :has(:focus-visible)) .s-eng,
+.s-item:is(:hover, :focus-visible, :has(:focus-visible), .menu-on) .s-eng,
 .alt-held .sidebar:is(:hover, :focus-within) .s-item .s-eng {
   display: block;
 }
@@ -668,7 +690,7 @@ html[data-theme='light'] .from-msg .user-bubble,
   display: block;
   opacity: 0.55;
 }
-.sidebar.eng-always .s-item:is(:hover, :focus-visible, :has(:focus-visible), .active) .s-eng {
+.sidebar.eng-always .s-item:is(:hover, :focus-visible, :has(:focus-visible), .active, .menu-on) .s-eng {
   opacity: 1;
 }
 .s-item > .s-dot {
@@ -715,10 +737,10 @@ html[data-theme='light'] .from-msg .user-bubble,
   color: var(--text);
   background: var(--sidebar-sel);
 }
-:is(.s-item, .group-h):is(:hover, :focus-visible) > .row-more {
+:is(.s-item, .group-h):is(:hover, :focus-visible, .menu-on) > .row-more {
   opacity: 1;
 }
-.s-item:is(:hover, :focus-visible) > .s-dot,
+.s-item:is(:hover, :focus-visible, .menu-on) > :is(.iso, .s-dot:not(:has(+ .iso))),
 .group-h:is(:hover, :focus-visible) > .gchev {
   visibility: hidden;
 }
@@ -815,6 +837,33 @@ html[data-theme='light'] .from-msg .user-bubble,
 .group-sessions .s-item {
   --seat-x: 22.5px;
   padding-left: 42px;
+}
+.pins-label {
+  min-height: 38px;
+}
+.pins {
+  padding: 0 8px;
+}
+.pins .s-item {
+  --seat-x: 0.5px;
+  padding-left: 14px;
+}
+.pins .s-item.kid {
+  --seat-x: 6.5px;
+  padding-left: 26px;
+}
+.s-from {
+  flex: 0 0 auto;
+  max-width: max(calc(64px * var(--ui-k, 1)), 30%);
+  font-size: var(--fs-label);
+  line-height: calc(18px * var(--ui-k, 1));
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.s-item:is(:hover, :focus-visible, :has(:focus-visible), .menu-on) > .s-from {
+  display: none;
 }
 .group-h.drag-over {
   background: var(--surface-hover);

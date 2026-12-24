@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AgentEvent, PermissionMode, PlanDecision, PlanExitMode, PlanRecord } from '@shared/protocol'
-import { PLAN_APPROVED_LATER, type PlanGateResolution } from '../gates/permission-broker'
+import { PLAN_APPROVED_LATER } from '../../transcript'
+import type { PlanGateResolution } from '../gates/permission-broker'
 import type { PlanDecisionEntry } from '../../transcript/plan-decision-sidecar'
 
 export interface PlanDecisionHost {

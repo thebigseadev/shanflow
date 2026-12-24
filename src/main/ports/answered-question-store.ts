@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { AgentQuestion, SendOutcome } from '@shared/protocol'
+import type { AgentQuestion, SendOutcome, SettledCard } from '@shared/protocol'
 
 export interface QuestionAnchor {
   turnId: string
@@ -16,9 +16,17 @@ export interface AnsweredQuestionEntry {
   questions: AgentQuestion[]
   answers: string[][] | null
   at: number
+  late?: true | undefined
   turnId?: string | undefined
   afterItemId?: string | undefined
 }
+
+export interface SettledCardEntry extends QuestionAnchor {
+  card: SettledCard
+  at: number
+}
+
+export type SettledEntry = AnsweredQuestionEntry | SettledCardEntry
 
 export interface LateSendEntry {
   sendId: string
@@ -27,7 +35,7 @@ export interface LateSendEntry {
 }
 
 export interface AnsweredQuestionStore {
-  record(agentSessionId: string, entry: AnsweredQuestionEntry | LateSendEntry): void
+  record(agentSessionId: string, entry: SettledEntry | LateSendEntry): void
   delete(agentSessionId: string): void
   copy(fromAgentSessionId: string, toAgentSessionId: string): void
 }

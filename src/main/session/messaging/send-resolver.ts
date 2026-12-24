@@ -11,15 +11,16 @@ import {
   type SendOutcome,
   type Session
 } from '@shared/protocol'
-import { familyRelation, startTitle } from '@shared/nesting'
-import { sessionEngine } from '@shared/codex'
+import { familyRelation } from '@shared/nesting'
 import type { PeerSendOptions, Ports } from '../../ports'
 import type { ConfirmVerdict, MessagingBroker, SendDraft } from './messaging'
 import type { AgentSessionRow } from './cross-session-tools'
 import type { TurnHost } from './messaging-delivery'
 import { UnifiedQueue, type QueuedMessage } from './message-queue'
 import type { PeerLoopGuard } from './peer-loop-guard'
-import type { CarryResult, InjectedMessage } from './message-delivery'
+import type { UnavailableCheck } from './engine-unavailable'
+import type { Carried, InjectedMessage } from './message-delivery'
+import { sentRow } from './report-message'
 import { outcomeSaid } from './send-outcome'
 import { offeredFor, pickTarget } from './target-match'
 import { liveSteering } from '../turn/live-steering'
@@ -57,10 +58,13 @@ export interface SendResolverDeps {
   queue: UnifiedQueue
   loop: PeerLoopGuard
   bumpInbox: (targetId: string, fromId: string) => void
-  inject: (targetId: string, message: InjectedMessage) => void
-  reportSend: (parentId: string, row: ChildReportRow, inTurn: boolean) => { queued: boolean }
-  steerIn: (targetId: string, message: Omit<QueuedMessage, 'seq'>) => Promise<CarryResult>
+  unavailable: UnavailableCheck
+  wake: (targetId: string, message: InjectedMessage, unavailable: string | undefined) => Carried
+  reportSend: (parentId: string, row: ChildReportRow, inTurn: boolean, unavailable: string | undefined) => Carried
+  steerIn: (targetId: string, message: Omit<QueuedMessage, 'seq'>) => Promise<Carried>
 }
+
+type Delivered = Pick<Carried, 'why'> & { outcome: SendOutcome | 'lost' }
 
 export class SendResolver {
   public constructor(private readonly deps: SendResolverDeps) {}
@@ -134,12 +138,8 @@ export class SendResolver {
 
     if (targetId === fromSessionId) return 'Cannot message yourself.'
 
-    const targetSession = this.deps.ports.sessionStore.getSession(targetId)
-    if (!targetSession || targetSession.archived) {
-      const goneName = candidates.find((c) => c.id === targetId)?.title ?? target
-      this.deps.emit({ type: 'message.blocked', sessionId: fromSessionId, targetTitle: goneName, body })
-      return 'Failed: that session was archived or deleted — nothing was sent.'
-    }
+    const targetSession = this.openSession(targetId)
+    if (!targetSession) return this.blocked(from, candidates.find((c) => c.id === targetId)?.title ?? target, body)
 
     const mentioned = pinned && pinned.id !== targetId ? pinned.title : undefined
     const delivery = options.delivery ?? (familyRelation(from, targetSession) === 'child' ? 'steer' : 'queue')
@@ -156,9 +156,21 @@ export class SendResolver {
     return this.complete(send, verdict.editedBody, verdict.auto)
   }
 
+  private openSession(id: string): Session | undefined {
+    const session = this.deps.ports.sessionStore.getSession(id)
+    return session?.archived ? undefined : session
+  }
+
+  private blocked(from: Session, targetTitle: string, body: string): string {
+    this.deps.emit({ type: 'message.blocked', sessionId: from.id, targetTitle, body })
+    return 'Failed: that session was archived or deleted — nothing was sent.'
+  }
+
   private async complete(send: ConfirmedSend, editedBody: string | undefined, auto: boolean): Promise<string> {
     const { from, target } = send
     const outBody = editedBody ?? send.body
+    const unavailable = await this.deps.unavailable(target.id)
+    if (!this.openSession(target.id)) return this.blocked(from, target.title, outBody)
     const titled = send.title ? { title: send.title } : {}
     const reply = send.needsResponse !== undefined ? { needsResponse: send.needsResponse } : {}
     const project = this.deps.ports.projectStore.getProject(from.projectId)
@@ -166,7 +178,7 @@ export class SendResolver {
     this.deps.ports.chatStore.appendMessage(from.id, target.id, { fromTitle: from.title, text: outBody, ...titled })
 
     const relation = familyRelation(from, target)
-    if (relation === 'parent') return this.reportToParent(send, outBody, auto)
+    if (relation === 'parent') return this.reportToParent(send, outBody, auto, unavailable)
     const msg: Omit<QueuedMessage, 'seq'> = {
       from: { title: from.title, project: project?.name ?? '' },
       fromId: from.id,
@@ -177,9 +189,10 @@ export class SendResolver {
       hopsSinceUser: this.deps.loop.outboundHops(from.id)
     }
     this.deps.bumpInbox(target.id, from.id)
-    const outcome = await this.deliver(target, msg, send.delivery)
+    const { outcome, why } = await this.deliver(target, msg, send.delivery, unavailable)
+    if (outcome === 'lost') return this.blocked(from, target.title, outBody)
     this.announce(send, msg.sendId, outcome, skipMark(auto, relation))
-    return outcomeSaid(outcome, target.title, this.deps.queue.isPaused(target.id)) + skipNote(auto, relation)
+    return outcomeSaid(outcome, target.title, this.deps.queue.isPaused(target.id), why) + skipNote(auto, relation)
   }
 
   private announce({ from, target, title, heldId }: ConfirmedSend, sendId: string, outcome: SendOutcome, skipped: ReturnType<typeof skipMark>): void {
@@ -199,39 +212,32 @@ export class SendResolver {
     })
   }
 
-  private reportToParent(send: ConfirmedSend, body: string, auto: boolean): string {
-    const { from, target, title, needsResponse } = send
-    const row: ChildReportRow = {
-      childId: from.id,
-      title: startTitle(from.title, 0),
-      engine: sessionEngine(from),
-      outcome: { kind: 'finished' },
-      gist: body,
-      sent: { ...(title && { subject: title }), ...(needsResponse && { needsResponse: true as const }) }
-    }
-    const { queued } = this.deps.reportSend(target.id, row, this.deps.host.isMidTurn(from.id))
+  private reportToParent(send: ConfirmedSend, body: string, auto: boolean, unavailable: string | undefined): string {
+    const { from, target } = send
+    const { as, why } = this.deps.reportSend(target.id, sentRow(from, body, send), this.deps.host.isMidTurn(from.id), unavailable)
+    const queued = as === 'queued'
     const outcome = queued ? this.waiting(target.id, 'queue') : 'started'
     this.announce(send, send.heldId ?? randomUUID(), outcome, skipMark(auto, 'parent'))
-    const said = queued ? outcomeSaid(outcome, target.title, this.deps.queue.isPaused(target.id)) : `Delivered to "${target.title}".`
+    const said = queued ? outcomeSaid(outcome, target.title, this.deps.queue.isPaused(target.id), why) : `Delivered to "${target.title}".`
     return said + skipNote(auto, 'parent')
   }
 
-  private async deliver(target: Session, msg: Omit<QueuedMessage, 'seq'>, delivery: SendDelivery): Promise<SendOutcome> {
+  private async deliver(target: Session, msg: Omit<QueuedMessage, 'seq'>, delivery: SendDelivery, unavailable: string | undefined): Promise<Delivered> {
     const tag = `[${target.id.slice(0, 8)}] inbound message`
     if (delivery === 'steer' && this.steerable(target.id)) {
-      const carried = await this.deps.steerIn(target.id, msg)
-      dlog.debug(`${tag} steer → ${carried}`)
-      return carried === 'queued' ? this.waiting(target.id, delivery) : carried
+      const { as, why } = await this.deps.steerIn(target.id, msg)
+      dlog.debug(`${tag} steer → ${as}`)
+      return { outcome: as === 'queued' ? this.waiting(target.id, delivery) : as, why }
     }
     if (!this.busy(target.id)) {
-      dlog.debug(`${tag} delivered now`)
-      this.deps.inject(target.id, msg)
-      return 'started'
+      const { as, why } = this.deps.wake(target.id, msg, unavailable)
+      dlog.debug(`${tag} idle → ${as}`)
+      return { outcome: as, why }
     }
     this.deps.queue.enqueueInbound(target.id, this.deps.host.isStopped(target.id) ? { ...msg, held: true } : msg)
     const outcome = this.waiting(target.id, delivery)
     dlog.debug(`${tag} ${outcome}`)
-    return outcome
+    return { outcome, why: unavailable }
   }
 
   private waiting(targetId: string, delivery: SendDelivery): SendOutcome {

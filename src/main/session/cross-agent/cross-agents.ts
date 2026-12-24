@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { randomUUID } from 'crypto'
-import { ENGINE_NAME, sessionEngine } from '@shared/engines'
+import { ENGINE_NAME } from '@shared/engines'
 import { UNAVAILABLE_WHY } from '@shared/nesting'
 import type { ActionCard, AgentEvent, HistoryItem, PermissionMode, Session, WakeTask } from '@shared/protocol'
 import type { CrossAgentOutcome, CrossAgentRunner, CrossAgentSpec, Ports } from '../../ports'
@@ -20,7 +20,8 @@ export interface CrossAgentRequest extends AgentAsk {
 export interface CrossAgentHost {
   permissionMode(session: Session): PermissionMode
   emit(event: AgentEvent): void
-  wake(sessionId: string, prompt: string, wake: WakeTask): void
+  wake(sessionId: string, prompt: string, wake: WakeTask): Promise<void>
+  track(sessionId: string, work: Promise<void>): void
 }
 
 type CrossAgentPorts = Pick<Ports, 'sessionStore' | 'settings' | 'projectStore' | 'crossAgents' | 'worktreeGit' | 'providers'>
@@ -53,8 +54,6 @@ export class CrossAgents {
     const pending = this.calls.starting(sessionId)
     const cardId = await this.calls.take(sessionId, req)
     if (pending.aborted) return 'Not started: stopped.'
-    const own = sessionEngine(initial)
-    if (req.engine === own) return `Not started: this session runs on ${ENGINE_NAME[own]}, so use your own sub-agent tool for that.`
     const runner = this.ports.crossAgents?.[req.engine]
     const why = runner ? await this.engines.unavailable(req.engine) : 'missing'
     const session = this.ports.sessionStore.getSession(sessionId)
@@ -100,7 +99,7 @@ export class CrossAgents {
       engine: req.engine
     })
     this.host.emit({ type: 'task.updated', sessionId, taskId: spec.taskId, patch: { isBackgrounded: true } })
-    void this.run(spec, req, runner, tree)
+    this.host.track(sessionId, this.run(spec, req, runner, tree))
     const access = spec.writes ? `It can edit in ${spec.cwd}.` : "It reads and searches but can't change files."
     return `Started "${req.description}" on ${ENGINE_NAME[req.engine]} in the background (task ${spec.taskId}). ${access} Its result reaches you as a task notification when it ends, so don't wait for it or poll.`
   }
@@ -123,10 +122,6 @@ export class CrossAgents {
 
   public effortOf(taskId: string): string | undefined {
     return this.efforts.get(taskId)
-  }
-
-  public get running(): number {
-    return this.live.size
   }
 
   public dispose(): void {
@@ -166,6 +161,6 @@ export class CrossAgents {
     log.info(`[${sessionId.slice(0, 8)}] ${taskId} on ${req.engine} ${status} (${usage.toolUses} tools, ${usage.totalTokens} tokens)`)
     if (status === 'stopped') return
     const prompt = buildTaskNotification({ taskId, title: req.description, engine: req.engine, status, result, durationMs: usage.durationMs })
-    this.host.wake(sessionId, prompt, { taskId, toolUseId: taskId, kind: 'agent', title: req.description, status, durationMs: usage.durationMs, engine: req.engine })
+    await this.host.wake(sessionId, prompt, { taskId, toolUseId: taskId, kind: 'agent', title: req.description, status, durationMs: usage.durationMs, engine: req.engine })
   }
 }

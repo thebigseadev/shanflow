@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import type { ProjectId, SessionId } from '@shared/protocol'
 import { freeName, typedWorktreeName, worktreeBranch, worktreeNameFromTitle } from '@shared/worktree-names'
 import { useStore, freeBandName, bandNameTaken } from '../../store'
@@ -8,9 +8,11 @@ import { isComposing } from '../lib/keyboard'
 import { useModalFocus } from '../lib/overlay/useModalFocus'
 import { onEscape } from '../lib/overlay/escape'
 import { nameUsed, type WorktreeRetry } from '../../store/slices/worktree'
+import type { State as AppState } from '../../store/types'
 import { trace } from '../lib/trace'
 import { BranchList } from './BranchList'
 import { nameFromBranch, type BranchChoice } from './branch-pick'
+import { CopiedLine, EngineRow, useForkEngine } from './ForkRows'
 import './worktree.css'
 import type { MessageKey } from '@shared/i18n'
 import { useT } from '../../i18n'
@@ -37,9 +39,41 @@ function BranchFact({ branch, base }: { branch: string; base: string | null }) {
   return (
     <div className="pick fact" id="wf-br-v">
       <span className="ic"><Plus /></span>
-      <span className="v">{branch}</span>
+      <span className="v" data-tip={branch}>{branch}</span>
       <span className="m">{base ? t('chrome.wt.newFrom', { base }) : t('chrome.setup.new')}</span>
     </div>
+  )
+}
+
+interface BranchPickProps {
+  buttonRef: RefObject<HTMLButtonElement | null>
+  branch: string
+  base: string | null
+  existing: boolean
+  open: boolean
+  onToggle: () => void
+}
+
+function BranchPick({ buttonRef, branch, base, existing, open, onToggle }: BranchPickProps) {
+  const t = useT()
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      className="pick"
+      aria-haspopup="menu"
+      aria-expanded={open}
+      aria-labelledby="wf-br-k wf-br-v"
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={onToggle}
+    >
+      <span className="ic">{existing ? <IsoMark /> : <Plus />}</span>
+      <span className="v" id="wf-br-v">{branch}</span>
+      {!existing && <span className="m">{base ? t('chrome.wt.newFrom', { base }) : t('chrome.setup.new')}</span>}
+      <svg className="chev" viewBox="0 0 10 10" aria-hidden="true">
+        <path d="M2 4l3 3 3-3" />
+      </svg>
+    </button>
   )
 }
 
@@ -53,19 +87,30 @@ function CarryLine({ carry }: { carry: number | null | undefined }) {
   )
 }
 
-const COPY: Record<'create' | 'move', { title: MessageKey; go: MessageKey; cls: string }> = {
+const COPY: Record<'create' | 'move' | 'fork', { title: MessageKey; go: MessageKey; cls: string }> = {
   create: { title: 'chrome.palette.newWorktree', go: 'chrome.wt.create', cls: 'sheet wt-form' },
-  move: { title: 'chrome.wt.moveTitle', go: 'chrome.wt.move', cls: 'sheet wt-form move' }
+  move: { title: 'chrome.wt.moveTitle', go: 'chrome.wt.move', cls: 'sheet wt-form move' },
+  fork: { title: 'chrome.wt.forkTitle', go: 'chrome.wt.fork', cls: 'sheet wt-form fork' }
 }
+
+const kindOf = (s: Pick<AppState, 'wtFork' | 'wtMove'>): keyof typeof COPY => (s.wtFork ? 'fork' : s.wtMove ? 'move' : 'create')
+
+const baseOf = (s: Pick<AppState, 'wtFork' | 'gitInfo'>, projectId: ProjectId): string | null =>
+  s.wtFork ? s.wtFork.base : (s.gitInfo[projectId]?.branch ?? null)
 
 function Form({ projectId }: { projectId: ProjectId }) {
   const git = useStore((s) => s.gitInfo[projectId])
   const createWorktree = useStore((s) => s.createWorktree)
   const moveToWorktree = useStore((s) => s.moveToWorktree)
   const move = useStore((s) => s.wtMove)
+  const fork = useStore((s) => s.wtFork)
+  const kind = useStore(kindOf)
+  const base = useStore((s) => baseOf(s, projectId))
+  const forkToWorktree = useStore((s) => s.forkToWorktree)
+  const forkEngine = useForkEngine(fork)
   const close = useStore((s) => s.endWorktreeName)
   const [retry] = useState(() => useStore.getState().wtRetry)
-  const [name, setName] = useState(() => retry?.name ?? firstName(projectId, useStore.getState().wtMove?.sessionId))
+  const [name, setName] = useState(() => retry?.name ?? firstName(projectId, (fork ?? move)?.sessionId))
   const [typed, setTyped] = useState(!!retry)
   const [pick, setPick] = useState<BranchChoice>(retry?.pick ?? null)
   const [error, setError] = useState<WorktreeRetry['error'] | null>(retry?.error ?? null)
@@ -87,9 +132,8 @@ function Form({ projectId }: { projectId: ProjectId }) {
     })
   }
 
-  const copy = move ? COPY.move : COPY.create
+  const copy = COPY[kind]
   const branch = worktreeBranch(pick, name)
-  const base = git?.branch ?? null
   const branchError = git?.isGit === false ? t('chrome.git.notRepo') : error?.field === 'branch' ? error.text : null
 
   const create = (): void => {
@@ -97,6 +141,10 @@ function Form({ projectId }: { projectId: ProjectId }) {
     if (bandNameTaken(useStore.getState(), projectId, name)) {
       setError({ field: 'name', text: nameUsed() })
       return selectName()
+    }
+    if (fork) {
+      log('worktree-fork', { projectId, sessionId: fork.sessionId, engine: forkEngine.picked })
+      return void forkToWorktree(name, forkEngine.picked)
     }
     if (move) {
       log('worktree-move', { projectId, sessionId: move.sessionId })
@@ -157,23 +205,11 @@ function Form({ projectId }: { projectId: ProjectId }) {
           </div>
           <span className="k" id="wf-br-k">{t('chrome.setup.branch')}</span>
           <div className="c">
-            {move ? <BranchFact branch={branch} base={base} /> : <button
-              ref={pickRef}
-              type="button"
-              className="pick"
-              aria-haspopup="menu"
-              aria-expanded={listOpen}
-              aria-labelledby="wf-br-k wf-br-v"
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={() => setListOpen((o) => !o)}
-            >
-              <span className="ic">{pick?.existing ? <IsoMark /> : <Plus />}</span>
-              <span className="v" id="wf-br-v">{branch}</span>
-              {!pick?.existing && <span className="m">{base ? t('chrome.wt.newFrom', { base }) : t('chrome.setup.new')}</span>}
-              <svg className="chev" viewBox="0 0 10 10" aria-hidden="true">
-                <path d="M2 4l3 3 3-3" />
-              </svg>
-            </button>}
+            {kind === 'create' ? (
+              <BranchPick buttonRef={pickRef} branch={branch} base={base} existing={!!pick?.existing} open={listOpen} onToggle={() => setListOpen((o) => !o)} />
+            ) : (
+              <BranchFact branch={branch} base={base} />
+            )}
             {listOpen && (
               <BranchList
                 git={git}
@@ -189,8 +225,9 @@ function Form({ projectId }: { projectId: ProjectId }) {
             )}
             {branchError && <div className="wf-err" role="alert">{branchError}</div>}
           </div>
+          {fork && <EngineRow {...forkEngine} />}
         </div>
-        <CarryLine carry={move?.carry} />
+        {fork ? <CopiedLine fork={fork} /> : <CarryLine carry={move?.carry} />}
         <div className="sheet-actions">
           <Button keys={{ key: 'Escape' }} onClick={close}>
             {t('common.cancel')}

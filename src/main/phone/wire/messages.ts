@@ -99,7 +99,7 @@ export type PhoneSession = Session & {
   need?: SessionNeed
 }
 
-export type SessionNeed = 'command' | 'edit' | 'plan' | 'question'
+export type SessionNeed = 'command' | 'edit' | 'plan' | 'question' | 'message' | 'mcpInput' | 'startSession' | 'schedule'
 
 export interface SessionLabels {
   model?: string

@@ -5,5 +5,5 @@ export function frontmatterField(text: string, key: 'name' | 'description'): str
 }
 
 export function skillDescription(text: string): string {
-  return ((frontmatterField(text, 'description') ?? '').split(/\\n|\. /)[0] ?? '').slice(0, 110)
+  return (frontmatterField(text, 'description') ?? '').split(/\\n|\. /)[0]!
 }

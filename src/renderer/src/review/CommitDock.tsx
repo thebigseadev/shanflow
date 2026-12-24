@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useRef } from 'react'
-import type { BranchInfo, PrDraft, PrParticipant, UnpushedCommit } from '@shared/protocol'
+import type { BranchInfo, OpenRequest, PrDraft, PrParticipant, UnpushedCommit } from '@shared/protocol'
+import { RequestLink } from '../components/requests/RequestLink'
 import { prHost, type CommitReceipt } from '../components/review/reviewLogic'
 import { ChevronDown } from '../components/icons'
 import { isComposing } from '../components/lib/keyboard'
@@ -21,12 +22,14 @@ const Clock = (): React.JSX.Element => (
 )
 
 export function CommitDock({
+  request = null,
   fileCount,
   includedCount,
   hasRemote,
   gh,
   gitlab,
   branch,
+  prBase,
   branches,
   participants,
   unpushedCount,
@@ -58,12 +61,14 @@ export function CommitDock({
   setPushOpen,
   push
 }: {
+  request?: OpenRequest | null
   fileCount: number
   includedCount: number
   hasRemote: boolean
   gh: boolean
   gitlab?: boolean | undefined
   branch: string | null
+  prBase?: string | undefined
   branches: BranchInfo[] | null
   participants: PrParticipant[] | null
   unpushedCount: number
@@ -102,12 +107,13 @@ export function CommitDock({
     setOpen(false)
     toggleRef.current?.focus()
   }
+  const leavePr = (): void => (fileCount === 0 && lastCommit == null ? close() : setPrOpen(false))
   const onDockKey = (e: React.KeyboardEvent<HTMLDivElement>): void => {
     if (!open || e.key !== 'Escape' || e.defaultPrevented || isComposing(e)) return
     if (e.currentTarget.querySelector('.commit-body [aria-expanded="true"]')) return
     e.preventDefault()
     e.stopPropagation()
-    if (prOpen) setPrOpen(false)
+    if (prOpen) leavePr()
     else close()
   }
 
@@ -139,22 +145,30 @@ export function CommitDock({
           </div>
         )}
         {error && <CommitError error={error} />}
+        {prOpen && request && (
+          <div className="pr-exists" role="status">
+            <RequestLink request={request} />
+          </div>
+        )}
         {prOpen ? (
           <PrForm
+            exists={request != null}
             gitlab={gitlab}
             branch={branch}
+            startBase={prBase}
             branches={branches}
             participants={participants}
             busy={prBusy}
             draftBusy={prDraftBusy}
             onSubmit={onCreatePr}
-            onCancel={() => setPrOpen(false)}
+            onCancel={leavePr}
             onGenerate={onGeneratePr}
             onLoadBranches={onLoadBranches}
             onLoadParticipants={onLoadParticipants}
           />
         ) : (
           <CommitBox
+            request={request}
             active={open}
             lastCommit={lastCommit}
             includedCount={includedCount}
@@ -192,13 +206,22 @@ function headLine(o: { flash: string | null; shipping: boolean; included: number
   return t('review.commitDock.count', { included: o.included, files: o.files })
 }
 
+const REQUEST_URL = /https?:\/\/\S+\/(?:pull|merge_requests)\/\d+/
+
 function CommitError({ error }: { error: string }): React.JSX.Element {
-  const headline = error.split('\n', 1)[0]!
-  const multiline = error.length > headline.length
+  const url = REQUEST_URL.exec(error)?.[0]
+  const text = url ? error.replace(url, '').trim() : error
+  const headline = text.split('\n', 1)[0]!
+  const multiline = text.length > headline.length
   return (
     <div className="cmt-err" role="alert" data-tip={error}>
       <span className="x">✕</span>
       <span className="cmt-err-txt">{headline}</span>
+      {url && (
+        <a className="cmt-err-link" href={url} target="_blank" rel="noreferrer">
+          {url.replace(/^https?:\/\//, '')}
+        </a>
+      )}
       {multiline && <VcsOutput text={error} />}
     </div>
   )

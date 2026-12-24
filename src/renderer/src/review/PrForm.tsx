@@ -51,8 +51,10 @@ function titleFromBranch(branch: string | null): string {
 }
 
 export function PrForm({
+  exists = false,
   gitlab,
   branch,
+  startBase,
   branches,
   busy,
   draftBusy,
@@ -63,8 +65,10 @@ export function PrForm({
   onLoadBranches,
   onLoadParticipants
 }: {
+  exists?: boolean
   gitlab?: boolean | undefined
   branch: string | null
+  startBase?: string | undefined
   branches: BranchInfo[] | null
   participants: PrParticipant[] | null
   busy: boolean
@@ -91,8 +95,8 @@ export function PrForm({
   useEffect(() => onLoadParticipants(), [])
   useEffect(() => {
     if (base != null || !branches?.length) return
-    setBase((branches.find((b) => b.isDefault) ?? branches[0])!.name)
-  }, [branches, base])
+    setBase((branches.find((b) => b.name === startBase) ?? branches.find((b) => b.isDefault) ?? branches[0])!.name)
+  }, [branches, base, startBase])
 
   useDismiss(baseOpen, baseWrapRef, () => setBaseOpen(false))
 
@@ -118,7 +122,7 @@ export function PrForm({
       ...(assignees.length ? { assignees } : {})
     })
   }
-  const canSubmit = !busy && title.trim() !== ''
+  const canSubmit = !busy && !exists && title.trim() !== ''
 
   return (
     <div className="pr-form" role="dialog" aria-label={t('review.pr.open', h)}>

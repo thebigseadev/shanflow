@@ -3,7 +3,7 @@ import type { ChangeType, DiffLine } from '@shared/protocol'
 import { pathInProject } from '../../platform/project-path'
 import { logger } from '../../platform/logger'
 import { diffFromToolUse } from '../../history/history-diff'
-import { isTaskNotification } from '../../transcript'
+import { classifyUserFrame, isTaskNotification, type TranscriptFrame } from '../../transcript'
 import type { TurnChangeFile, TurnChangePoint } from '../types'
 import type { SdkMessage } from '../messages'
 
@@ -125,7 +125,7 @@ export class ChangePointTracker {
       if (isTaskNotification(text)) this.wake ??= msg.uuid ? { uuid: msg.uuid, prompt: text } : undefined
       else {
         if (!this.checkpointUuid && msg.uuid) this.checkpointUuid = msg.uuid
-        if (!this.prompt) this.prompt = text
+        if (!this.prompt && classifyUserFrame(msg as unknown as TranscriptFrame)?.kind !== 'approval') this.prompt = text
       }
       return
     }

@@ -24,7 +24,7 @@ export const sessionsEvents: EventHandlers<
     get().refreshSessions()
   },
 
-  'transcript.changed': (_set, get, e) => {
+  'transcript.changed': (set, get, e) => {
     const sess = get().sessions.find((x) => x.agentSessionId === e.agentSessionId)
     if (!sess) return
     const sid = sess.id
@@ -36,11 +36,12 @@ export const sessionsEvents: EventHandlers<
         reloadSettleTimers.delete(sid)
         const tail = tailOnly.delete(sid)
         const s = get()
+        const loaded = s.historyState[sid] === 'loaded'
         if (sid === s.activeId && !turnRunning(s, sid)) {
           log('transcript.changed', { sid, reload: true, tail })
-          if (tail && s.historyState[sid] === 'loaded') void get().reloadHistory(sid, { tail: true })
+          if (tail && loaded) void get().reloadHistory(sid, { tail: true })
           else get().reloadHistory(sid)
-        }
+        } else if (loaded && !tail) set({ historyState: { ...s.historyState, [sid]: 'owed' } })
       }, TRANSCRIPT_SETTLE_MS)
     )
   },

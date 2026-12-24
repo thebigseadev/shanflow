@@ -10,6 +10,7 @@ export const organizationCommands: { [K in keyof (WorktreeApi & GroupApi & Works
   createWorktree: command('createWorktree'),
   changedFileCount: command('changedFileCount'),
   moveToWorktree: command('moveToWorktree'),
+  forkToWorktree: command('forkToWorktree'),
   removeWorktree: command('removeWorktree'),
   deletableWorktrees: command('deletableWorktrees'),
 
@@ -25,6 +26,7 @@ export const organizationCommands: { [K in keyof (WorktreeApi & GroupApi & Works
   createWorkspace: command('createWorkspace'),
   renameWorkspace: command('renameWorkspace'),
   setWorkspaceColor: command('setWorkspaceColor'),
+  saveProjectOrder: command('saveProjectOrder'),
   removeWorkspace: command('removeWorkspace'),
   moveProjectToWorkspace: command('moveProjectToWorkspace'),
   saveWorkspaceTabs: command('saveWorkspaceTabs')

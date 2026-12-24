@@ -90,10 +90,12 @@ export function returnSteer(s: State, sid: string, clientMsgId: string): Partial
   const items = s.threads[sid] ?? []
   log('returnSteer', { sid, clientMsgId })
   const inbound = items.some((it) => it.role === 'user' && it.from && it.id === clientMsgId)
-  const { [clientMsgId]: payload, ...kept } = s.steerPayloads[sid] ?? {}
+  const { [clientMsgId]: steered, ...kept } = s.steerPayloads[sid] ?? {}
+  const released = s.releasedPrompt[sid]
+  const payload = steered ?? (released?.id === clientMsgId ? released.prompt : undefined)
   const moved = payload && !inbound ? { [clientMsgId]: payload } : {}
   return {
-    threads: { ...s.threads, [sid]: items.filter((it) => !(it.role === 'user' && it.steer && it.id === clientMsgId)) },
+    threads: { ...s.threads, [sid]: items.filter((it) => !(it.role === 'user' && !it.steeredIn && it.id === clientMsgId)) },
     steerPayloads: { ...s.steerPayloads, [sid]: kept },
     queuedPayloads: { ...s.queuedPayloads, [sid]: { ...(s.queuedPayloads[sid] ?? {}), ...moved } }
   }

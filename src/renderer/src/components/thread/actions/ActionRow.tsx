@@ -7,6 +7,7 @@ import { ActionBody } from './ActionBody'
 import { Delta, FailMark } from './StatusMarks'
 import { LivePhrase, VerbTarget } from './VerbTarget'
 import { bodyPlan, rowHeader } from './row-plan'
+import { useShownStep } from '../../lib/profile-name'
 import { useNow } from '../../lib/useNow'
 import { fmtDuration } from '../../lib/format'
 import type { ActionItem } from '../units'
@@ -87,7 +88,7 @@ export const ActionRow = memo(function ActionRow({
     setManualOpen(!open)
   }
   const plan = bodyPlan(item, !!nested)
-  const head = rowHeader(item)
+  const head = rowHeader(useShownStep(item))
   const doorway = useBrowserDoorway(card)
 
   const asked = extensionAskRecord(card, item.output)

@@ -5,10 +5,10 @@ import type { ScanItems as Items, SearchableSession } from './transcript-search'
 const MAX_CHARS = 64_000_000
 const NEGATIVE_MS = 30_000
 
-export type CachedSession = Pick<SearchableSession, 'sessionId' | 'agentSessionId' | 'lastActiveAt'> & { version?: string }
-type Entry = { key: string; activeAt: number; chars: number; items: Items; readAt: number }
+export type CachedSession = Pick<SearchableSession, 'sessionId' | 'agentSessionId' | 'lastActiveAt'> & { version?: string; rewinds?: number }
+type Entry = { key: string; rewinds: number | undefined; activeAt: number; chars: number; items: Items; readAt: number }
 
-const keyOf = (s: CachedSession): string => `${s.agentSessionId}@${s.version ?? s.lastActiveAt}`
+const keyOf = (s: CachedSession): string => `${s.agentSessionId}@${s.version ?? s.lastActiveAt}#${s.rewinds ?? 0}`
 const charsOf = (items: Items): number => items.reduce((n, it) => n + (it?.kind === 'user' || it?.kind === 'assistant' ? it.text.length : 0), 0)
 
 function textOnly(items: readonly HistoryItem[]): Items {
@@ -38,7 +38,7 @@ export class SearchTextCache<S extends CachedSession = CachedSession> {
 
   public recent(s: S, ms: number): Items | undefined {
     const text = this.texts.get(s.agentSessionId)
-    return text && this.now() - text.readAt < ms ? text.items : undefined
+    return text && text.rewinds === s.rewinds && this.now() - text.readAt < ms ? text.items : undefined
   }
 
   public get full(): boolean {
@@ -63,7 +63,7 @@ export class SearchTextCache<S extends CachedSession = CachedSession> {
       .then(
         (page) => {
           const items = textOnly(page.items)
-          return this.remember(id, { key, activeAt: s.lastActiveAt, chars: charsOf(items), items, readAt: this.now() })
+          return this.remember(id, { key, rewinds: s.rewinds, activeAt: s.lastActiveAt, chars: charsOf(items), items, readAt: this.now() })
         },
         () => this.fail(id, key)
       )

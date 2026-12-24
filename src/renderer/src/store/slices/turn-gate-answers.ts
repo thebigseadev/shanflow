@@ -35,6 +35,14 @@ export const settledPermission = (it: PermItem, decision: PermissionDecision): P
   decision
 })
 
+export const settledElsewhere = (it: ThreadItem, requestId: string, decision: PermissionDecision): ThreadItem => {
+  if (it.role === 'elicitation' && it.elicitation.requestId === requestId && it.status === 'pending')
+    return { ...it, status: isDenyDecision(decision) ? 'decline' : 'accept', settledAt: Date.now() }
+  if ((it.role !== 'confirm' && it.role !== 'disambiguate') || it.requestId !== requestId || it.status !== 'pending') return it
+  if (isDenyDecision(decision)) return { ...it, status: 'cancelled' }
+  return it.role === 'confirm' ? { ...it, status: 'sent' } : { ...it, status: 'done' }
+}
+
 export const settledQuestion = (it: QuestionItem, answers: string[][] | null): QuestionItem => ({
   ...it,
   status: 'answered',

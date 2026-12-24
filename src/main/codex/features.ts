@@ -20,6 +20,7 @@ export interface RequestsHost {
   readonly requestPermission: StartTurnParams['requestPermission']
   readonly askUserInput: StartTurnParams['askUserInput']
   readonly elicit?: StartTurnParams['elicit']
+  readonly onAutoDenied?: StartTurnParams['onAutoDenied']
   emit(e: AgentEvent): void
   rootThreadId(): string | undefined
   generation(): number | undefined

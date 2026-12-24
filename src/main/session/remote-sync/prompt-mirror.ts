@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { Ports } from '../../ports'
+import { isApprovalPrompt } from '../../transcript'
 
 export const MAX_SHOWN_PER_SESSION = 256
 
@@ -19,7 +20,7 @@ export class PromptMirror {
   }
 
   public speak(sessionId: string, text: string, ids: ReadonlyArray<string | undefined>): void {
-    if (/^\s*\//.test(text)) return
+    if (/^\s*\//.test(text) || isApprovalPrompt(text)) return
     const own = ids.filter((id) => id !== undefined)
     const seen = this.shown.get(sessionId)
     const already = own.some((id) => seen?.has(id))

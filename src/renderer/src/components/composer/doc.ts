@@ -80,11 +80,7 @@ function textOf(r: Range): string {
   return f.textContent ?? ''
 }
 
-export function insertLine(el: HTMLElement, kept: Range | null, token: HTMLElement): void {
-  el.focus()
-  let tail = el.lastChild
-  while (tail instanceof Text && !tail.data) tail = tail.previousSibling
-  if (tail?.nodeName === 'BR') tail.remove()
+function keptSpot(el: HTMLElement, kept: Range | null): { at: Range; before: string; after: string } {
   const at = document.createRange()
   at.selectNodeContents(el)
   if (kept && el.contains(kept.endContainer)) at.setEnd(kept.endContainer, kept.endOffset)
@@ -96,20 +92,43 @@ export function insertLine(el: HTMLElement, kept: Range | null, token: HTMLEleme
     else r.setEnd(at.startContainer, at.startOffset)
     return textOf(r)
   }
-  const [before, after] = [side(false), side(true)]
+  return { at, before: side(false), after: side(true) }
+}
+
+function caretPast(put: Text): void {
+  const rest = put.nextSibling
+  if (rest instanceof Text && rest.data.startsWith(' ')) rest.data = rest.data.slice(1)
+  const caret = document.createRange()
+  caret.setStartAfter(put)
+  caret.collapse(true)
+  window.getSelection()?.removeAllRanges()
+  window.getSelection()?.addRange(caret)
+}
+
+export function insertWords(el: HTMLElement, kept: Range | null, tokens: HTMLElement[]): void {
+  el.focus()
+  const { at, before } = keptSpot(el, kept)
+  const end = document.createTextNode('\u00a0')
+  const frag = document.createDocumentFragment()
+  if (/\S$/.test(before)) frag.append(' ')
+  tokens.forEach((token, i) => frag.append(token, i < tokens.length - 1 ? '\u00a0' : end))
+  at.insertNode(frag)
+  caretPast(end)
+}
+
+export function insertLine(el: HTMLElement, kept: Range | null, token: HTMLElement): void {
+  el.focus()
+  let tail = el.lastChild
+  while (tail instanceof Text && !tail.data) tail = tail.previousSibling
+  if (tail?.nodeName === 'BR') tail.remove()
+  const { at, before, after } = keptSpot(el, kept)
   const nl = document.createTextNode('\n')
   const frag = document.createDocumentFragment()
   if (before && !before.endsWith('\n')) frag.append('\n')
   frag.append(token, nl)
   if (!after) frag.append(document.createElement('br'))
   at.insertNode(frag)
-  const rest = nl.nextSibling
-  if (rest instanceof Text && rest.data.startsWith(' ')) rest.data = rest.data.slice(1)
-  const caret = document.createRange()
-  caret.setStartAfter(nl)
-  caret.collapse(true)
-  window.getSelection()?.removeAllRanges()
-  window.getSelection()?.addRange(caret)
+  caretPast(nl)
 }
 
 export function focusEditor(el: HTMLElement): void {

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ReleaseChannel } from './app-release'
+import type { RemoteSyncReason } from './remote-sync'
 
 export const USAGE_SCHEMA_VERSION = 2
 
@@ -44,7 +45,23 @@ export const USAGE_DIMENSIONS = {
   show: ['hover', 'always'],
   labels: ['names', 'icons'],
   answer: ['chrome', 'edge', 'in_app'],
-  input: ['click', 'key']
+  input: ['click', 'key'],
+  reason: [
+    'stopped',
+    'superseded',
+    'jwt-expired',
+    'creds-untrusted',
+    'creds-stale-login',
+    'creds-invalid',
+    'not-entitled',
+    'no-token',
+    'network',
+    'engine-unsupported',
+    'chatgpt-sign-in',
+    'policy-disabled',
+    'codex-unavailable',
+    'command-refused'
+  ] satisfies RemoteSyncReason[]
 } as const
 
 export type UsageDimension = keyof typeof USAGE_DIMENSIONS
@@ -77,7 +94,15 @@ export const USAGE_COUNTERS = {
   'resend.made': [],
   'nested.started': [],
   'message.sent': [],
-  'remote.started': [],
+  'remote.tried': ['engine'],
+  'remote.connected': ['engine'],
+  'remote.failed': ['engine', 'reason'],
+  'phone.settingsOpened': [],
+  'phone.turnedOn': [],
+  'phone.failed': [],
+  'phone.codeOpened': [],
+  'phone.paired': [],
+  'phone.used': [],
   'worktree.started': [],
   'attachment.added': ['attachment'],
   'keepAwake.enabled': [],
@@ -108,7 +133,6 @@ export const USAGE_COUNTERS = {
   'gitHistory.fileOpened': [],
   'compaction.viewed': ['how'],
   'trust.enabled': [],
-  'project.focused': [],
   'rail.mode': ['show', 'labels'],
   'smartRun.opened': [],
   'smartRun.created': [],

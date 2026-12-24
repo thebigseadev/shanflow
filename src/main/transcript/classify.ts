@@ -1,8 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { isApprovalPrompt } from './approval-frame'
+import { isLateAnswer } from './late-answer-frame'
 import { decodeOwnText } from './user-item'
 import type { BoardReviewNote, MessageProvenance, SentPageNote, TerminalOutputPart, UserNest, WakeTask } from '@shared/protocol'
 import { extractText } from '../tool-format'
-import { imageDataUrl } from './image-blocks'
+import { imageDataUrls } from './image-blocks'
 import { isTaskNotification, wakeTasksFromText } from './wake'
 import type { FrameContentBlock, FrameMessage, FrameOrigin, TranscriptFrame } from '../history/transcript-frame'
 import { parseInjectPrompt } from './inject-frame'
@@ -38,6 +40,7 @@ const isMachineTag = (text: string): boolean => MACHINE_TAG_RE.test(text.trimSta
 
 export type UserFrameKind =
   | 'prompt'
+  | 'approval'
   | 'compact-summary'
   | 'interrupt'
   | 'tool-denial'
@@ -66,6 +69,7 @@ export interface ClassifiedUserFrame {
   carried?: ClassifiedUserFrame
   wake?: WakeTask[]
   carry?: CarryFrame
+  lateAnswers?: string[]
 }
 
 const classified = (kind: UserFrameKind, over: Partial<ClassifiedUserFrame> = {}): ClassifiedUserFrame => ({
@@ -87,7 +91,7 @@ export function classifyQueuedCommandFrame(frame: TranscriptFrame): ClassifiedUs
   if (peer) return peer
   if (!Array.isArray(att.prompt)) return null
   const steer = classifyBlocks(att.prompt, frame)
-  return steer.kind === 'prompt' ? steer : null
+  return steer.kind === 'prompt' || steer.lateAnswers ? steer : null
 }
 
 export function classifyUserFrame(frame: TranscriptFrame): ClassifiedUserFrame | null {
@@ -158,7 +162,12 @@ function classifyString(content: string, frame: TranscriptFrame): ClassifiedUser
   if (LOCAL_COMMAND_RE.test(text)) return classified('local-command')
   if (!text || frame.isMeta || isMachineTag(text)) return classified('silent')
   const { own, ...carried } = ownText(text)
-  return classified('prompt', { ...decodeOwnText(own), ...carried })
+  return sentByApp(own, carried) ?? classified('prompt', { ...decodeOwnText(own), ...carried })
+}
+
+function sentByApp(own: string, over: Partial<ClassifiedUserFrame>): ClassifiedUserFrame | undefined {
+  if (isLateAnswer(own)) return classified('approval', { ...over, lateAnswers: [...(over.lateAnswers ?? []), own] })
+  return isApprovalPrompt(own) ? classified('approval', over) : undefined
 }
 
 function ownText(entry: string): { own: string; carried?: ClassifiedUserFrame } {
@@ -172,34 +181,32 @@ function sortText(t: string, texts: string[], framed: ClassifiedUserFrame[]): vo
   else if (t && !isMachineTag(t)) texts.push(t)
 }
 
-function classifyBlocks(content: FrameContentBlock[], frame: TranscriptFrame): ClassifiedUserFrame {
+function sortBlocks(content: FrameContentBlock[]) {
   const toolResults: FrameContentBlock[] = []
   const texts: string[] = []
-  const images: string[] = []
   const framed: ClassifiedUserFrame[] = []
   for (const block of content) {
-    if (block?.type === 'tool_result') {
-      toolResults.push(block)
-    } else if (block?.type === 'text' && typeof block.text === 'string') {
-      sortText(block.text.trim(), texts, framed)
-    } else {
-      const url = imageDataUrl(block)
-      if (url) images.push(url)
-    }
+    if (block?.type === 'tool_result') toolResults.push(block)
+    if (block?.type === 'text' && typeof block.text === 'string') sortText(block.text.trim(), texts, framed)
   }
+  return { toolResults, texts, images: imageDataUrls(content), framed }
+}
+
+function classifyBlocks(content: FrameContentBlock[], frame: TranscriptFrame): ClassifiedUserFrame {
+  const { toolResults, texts, images, framed } = sortBlocks(content)
   if (!texts.length && !images.length) return classified('silent', { toolResults })
-  const entry = texts.join('\n')
+  const lateAnswers = texts.filter((t) => isLateAnswer(t) && !splitAttachedReport(t))
+  const typed = texts.filter((t) => !isApprovalPrompt(t) && !lateAnswers.includes(t))
+  const merged = { ...(framed.length ? { framed } : {}), ...(lateAnswers.length ? { lateAnswers } : {}) }
+  if (!typed.length && !images.length) return classified('approval', { toolResults, ...merged })
+  const entry = typed.join('\n')
   const onlyImages = !!entry && entry.replace(IMG_REF_RE, '').trim() === ''
   if (entry === TOOL_DENIAL_INTERRUPT_TEXT) return classified('tool-denial', { toolResults })
   if (isInterruptNotice(entry)) return classified('interrupt', { text: entry, toolResults })
   if (frame.isMeta && !onlyImages) return classified('meta', { toolResults })
   const { own, ...carried } = ownText(entry)
-  return classified('prompt', {
-    ...decodeOwnText(own),
-    images,
-    onlyImages,
-    toolResults,
-    ...(framed.length ? { framed } : {}),
-    ...carried
-  })
+  return (
+    sentByApp(own, { toolResults, ...merged, ...carried }) ??
+    classified('prompt', { ...decodeOwnText(own), images, onlyImages, toolResults, ...merged, ...carried })
+  )
 }

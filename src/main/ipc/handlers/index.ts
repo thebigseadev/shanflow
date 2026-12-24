@@ -3,6 +3,7 @@ import type { HandlerContext, HandlerMap } from '../handler-context'
 import { lifecycleHandlers } from './lifecycle'
 import { projectHandlers } from './projects'
 import { sessionHandlers } from './sessions'
+import { pinHandlers } from './pins'
 import { worktreeHandlers } from './worktrees'
 import { groupHandlers } from './groups'
 import { workspaceHandlers } from './workspaces'
@@ -45,6 +46,7 @@ export {
   lifecycleHandlers,
   projectHandlers,
   sessionHandlers,
+  pinHandlers,
   worktreeHandlers,
   groupHandlers,
   workspaceHandlers,
@@ -88,6 +90,7 @@ export const HANDLER_FACTORIES: ((ctx: HandlerContext) => Partial<HandlerMap>)[]
   lifecycleHandlers,
   projectHandlers,
   sessionHandlers,
+  pinHandlers,
   worktreeHandlers,
   groupHandlers,
   workspaceHandlers,
@@ -132,6 +135,7 @@ export function allHandlers(ctx: HandlerContext): HandlerMap {
     ...lifecycleHandlers(ctx),
     ...projectHandlers(ctx),
     ...sessionHandlers(ctx),
+    ...pinHandlers(ctx),
     ...worktreeHandlers(ctx),
     ...groupHandlers(ctx),
     ...workspaceHandlers(ctx),

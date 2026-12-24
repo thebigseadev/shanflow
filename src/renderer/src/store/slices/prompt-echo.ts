@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { without } from '../session-sweep'
 import { userBubble } from '../steer-state'
 import { trace } from '../../components/lib/trace'
 import { refreshConversations } from './messaging'
@@ -10,6 +11,7 @@ const log = trace('store')
 export const promptEchoEvents: EventHandlers<'prompt.sent'> = {
   'prompt.sent': (set, get, e) => {
     const sid = e.sessionId
+    if (get().releasedPrompt[sid]?.id === e.clientMsgId) set((s) => ({ releasedPrompt: without(s.releasedPrompt, sid) }))
     const s = get()
     if (s.threads[sid] === undefined) return
     const known =

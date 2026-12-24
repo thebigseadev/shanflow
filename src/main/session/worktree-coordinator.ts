@@ -14,11 +14,11 @@ import type {
   WorktreeBranchPick,
   WorktreeSetupInfo
 } from '@shared/protocol'
-import { asProjectId, ownsWorktree } from '@shared/protocol'
-import type { Ports } from '../ports'
+import { asProjectId, ownsWorktree, sessionRoot } from '@shared/protocol'
+import type { Ports, WorktreeTake } from '../ports'
 import { listedWorktree, relisted, type PersistedWorktree } from '../store/worktrees-meta'
 import { worktreeBranch } from '@shared/worktree-names'
-import { requireProject } from './session-lookup'
+import { requireProject, requireSession } from './session-lookup'
 import { logger } from '../platform/logger'
 import { isWithinPath, nativePath } from '../platform/path-key'
 import { reconcileWithGit } from './worktree-git-sync'
@@ -77,18 +77,18 @@ export class WorktreeCoordinator {
     return this.ports.worktreeMetaStore.listWorktreeMeta(projectId).filter((m) => listedWorktree(m) && !nested.has(m.path)).map(listedOf)
   }
 
-  public async changedFilesForProject(projectId: string): Promise<number> {
-    const project = requireProject(this.ports, projectId)
-    return (await this.ports.worktreeGit.changedFiles?.(project.path).catch(() => 0)) ?? 0
+  public async changedFiles(projectId: string, sessionId?: string): Promise<number> {
+    const path = sessionId ? sessionRoot(requireSession(this.ports, sessionId)) : requireProject(this.ports, projectId).path
+    return (await this.ports.worktreeGit.changedFiles?.(path).catch(() => 0)) ?? 0
   }
 
-  public async createForProject(projectId: string, name: string, pick?: WorktreeBranchPick, carry = false): Promise<CreateWorktreeResult> {
+  public async createForProject(projectId: string, name: string, pick?: WorktreeBranchPick, take?: WorktreeTake): Promise<CreateWorktreeResult> {
     const project = requireProject(this.ports, projectId)
     if (!NAME_RE.test(name)) return { ok: false, reason: 'invalid' }
     if (this.nameTaken(project.id, name)) return { ok: false, reason: 'duplicate' }
     const existing = !!pick?.existing
-    const base = await this.ports.changes.gitBranch(project.path)
-    if (!base && !existing) return { ok: false, reason: 'git', message: 'Not a git repo', field: 'branch' }
+    const base = await this.ports.changes.gitBranch(take?.from ?? project.path)
+    if (!base && !existing) return { ok: false, reason: 'git', message: 'Not on a branch', field: 'branch' }
     const branch = worktreeBranch(pick, name)
     const folder = join(project.path, WORKTREES_DIR, name)
     let path: string
@@ -98,10 +98,10 @@ export class WorktreeCoordinator {
       const message = e instanceof Error ? e.message : String(e)
       return { ok: false, reason: 'git', message, field: message.includes(join(WORKTREES_DIR, name)) ? 'name' : 'branch' }
     }
-    const refused = carry ? await this.carryInto(project, path, branch) : undefined
+    const refused = take && (await this.takeInto(project, take, path, branch))
     if (refused) return refused
     await this.seed(project, path, name)
-    const meta: PersistedWorktree = { projectId: project.id, path, name, branch, base: base ?? '', createdBranch: !existing, createdAt: Date.now() }
+    const meta: PersistedWorktree = { projectId: project.id, path, name, branch, base: base ?? '', createdBranch: !existing, madeBranch: existing ? undefined : branch, createdAt: Date.now() }
     this.ports.worktreeMetaStore.upsertWorktreeMeta(meta)
     this.emitList(project)
     return { ok: true, worktree: listedOf(meta) }
@@ -110,8 +110,7 @@ export class WorktreeCoordinator {
   public async factsForPath(path: string): Promise<WorktreeFacts> {
     const meta = this.ports.worktreeMetaStore.getWorktreeMeta(path)
     if (!meta) throw new Error('Unknown worktree')
-    const facts = await this.ports.worktreeGit.facts(path, meta.branch, meta.base)
-    return meta.createdBranch ? facts : { ...facts, branchOnlyCommits: 0 }
+    return this.ports.worktreeGit.facts(path, meta.createdBranch ? meta.branch : 'HEAD', meta.base)
   }
 
   public isOutside(path: string): boolean {
@@ -134,13 +133,13 @@ export class WorktreeCoordinator {
     this.ports.worktreeMetaStore.deleteWorktreeMeta(path)
   }
 
-  private async carryInto(project: Project, path: string, branch: string): Promise<CreateWorktreeResult | undefined> {
+  private async takeInto(project: Project, take: WorktreeTake, path: string, branch: string): Promise<CreateWorktreeResult | undefined> {
     try {
-      await this.ports.worktreeGit.carry?.(project.path, path)
+      await this.ports.worktreeGit[take.by]?.(take.from, path)
       return undefined
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e)
-      wlog.warn(`changes not carried into ${path}: ${message}`)
+      wlog.warn(`changes not brought into ${path}: ${message}`)
       await this.ports.worktreeGit
         .remove(project.path, path, { force: true, deleteBranch: branch, forceDeleteBranch: true })
         .catch((err) => wlog.warn(`refused worktree ${path} not removed: ${err instanceof Error ? err.message : err}`))
@@ -189,7 +188,8 @@ export class WorktreeCoordinator {
       base: isolation.base,
       createdBranch: isolation.createBranch
     }
-    this.ports.worktreeMetaStore.upsertWorktreeMeta({ projectId: project.id, ...wt, createdAt: Date.now(), ...(isolation.nested && { nested: true }) })
+    const madeBranch = wt.createdBranch ? wt.branch : undefined
+    this.ports.worktreeMetaStore.upsertWorktreeMeta({ projectId: project.id, ...wt, madeBranch, createdAt: Date.now(), ...(isolation.nested && { nested: true }) })
     this.emitList(project)
     return wt
   }

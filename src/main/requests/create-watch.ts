@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ActionCard, AgentEvent, TaskEndStatus } from '@shared/protocol'
-import { createsRequest, requestLinks } from './created-links'
+import { createsRequest, isConnectorCreate, requestLinks } from './created-links'
 
 interface Call {
   sessionId: string
@@ -14,10 +14,8 @@ export interface CreateWatchDeps {
   now?: () => number
 }
 
-const CONNECTOR_CREATE = /^mcp__.+__create_pull_request$/
-
-const creates = (card: ActionCard): boolean =>
-  card.kind === 'bash' ? createsRequest(card.detail ?? '') : CONNECTOR_CREATE.test(card.tool ?? '')
+export const creates = (card: ActionCard): boolean =>
+  card.kind === 'bash' ? createsRequest(card.detail ?? '') : isConnectorCreate(card.tool ?? '')
 
 export class CreateWatch {
   private readonly calls = new Map<string, Call>()

@@ -13,7 +13,7 @@ export interface NearLimitSlice {
   loadNearLimit(): Promise<void>
   loadNearLimitSessions(): Promise<void>
   keepGoingNearLimit(engine?: AgentEngine): void
-  stopForPlanLimit(sessionId: string): void
+  stopForPlanLimit(sessionId: string): Promise<void>
 }
 
 export const createNearLimitSlice: Slice<NearLimitSlice> = (set, get) => ({
@@ -45,7 +45,7 @@ export const createNearLimitSlice: Slice<NearLimitSlice> = (set, get) => ({
     const held = queue && !queue.paused ? queue.items.length : 0
     if (held) get().setQueuePaused(sessionId, true)
     log('stop', { sid: sessionId, held })
-    api.interrupt(sessionId, { endAgents: true }).catch(() => {})
+    return api.interrupt(sessionId, { endAgents: true }).catch(() => {})
   }
 })
 

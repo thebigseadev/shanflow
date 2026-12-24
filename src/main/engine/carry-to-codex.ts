@@ -18,20 +18,20 @@ export interface CarryToCodexDeps {
 
 const scratchDir = (): string => join(homedir(), '.claude', 'projects', 'shanflow-carry')
 
-export async function carryToCodex(deps: CarryToCodexDeps, source: CarrySource): Promise<CarriedConversation | undefined> {
+export async function carryToCodex(deps: CarryToCodexDeps, source: CarrySource, into = source.cwd): Promise<CarriedConversation | undefined> {
   const copy = await deps.claude.forkBefore(source.agentSessionId, source.anchor, source.cwd)
   if (copy.kind === 'fresh') return undefined
-  return importClaudeCopy(deps, copy.agentSessionId, source.cwd)
+  return importClaudeCopy(deps, copy.agentSessionId, source.cwd, into)
 }
 
-export async function importClaudeCopy(deps: CarryToCodexDeps, copyId: string, cwd: string): Promise<CarriedConversation> {
+export async function importClaudeCopy(deps: CarryToCodexDeps, copyId: string, cwd: string, into = cwd): Promise<CarriedConversation> {
   const { raw, roots } = await takeCopy(deps.claude, copyId, cwd)
   const { lines, ...carried } = cleanCarry(raw, roots)
   const file = join(scratchDir(), `${copyId}.jsonl`)
   try {
     mkdirSync(scratchDir(), { recursive: true })
-    writeFileSync(file, `${[JSON.stringify({ cwd }), ...lines].join('\n')}\n`)
-    return { agentSessionId: codexAgentSessionId(await deps.codex.importClaude(file, cwd)), ...carried }
+    writeFileSync(file, `${[JSON.stringify({ cwd: into }), ...lines].join('\n')}\n`)
+    return { agentSessionId: codexAgentSessionId(await deps.codex.importClaude(file, into)), ...carried }
   } finally {
     rmSync(file, { force: true })
   }

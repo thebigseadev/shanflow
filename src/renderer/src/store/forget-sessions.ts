@@ -17,7 +17,7 @@ export function forgetSessions(
     releaseHolds(id)
   }
   set((s) => ({
-    ...[...ids].reduce<State>((acc, id) => ({ ...acc, ...sweepSessionRecords(acc, id) }), s),
+    ...sweepSessionRecords(s, ids),
     sessions: s.sessions.filter((x) => !ids.has(x.id)),
     ...extra(s)
   }))

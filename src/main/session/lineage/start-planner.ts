@@ -80,7 +80,7 @@ export class StartPlanner {
   }
 
   private async fallback(call: PlanCall, asked: AgentEngine): Promise<AgentEngine | undefined> {
-    for (const other of enginesWith((c) => c.nests)) if (other !== asked && !(await this.unavailable(call, other))) return other
+    for (const other of [sessionEngine(call.parent), ...enginesWith((c) => c.nests)]) if (other !== asked && !(await this.unavailable(call, other))) return other
     return undefined
   }
 

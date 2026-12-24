@@ -41,6 +41,7 @@ export interface CachePrefixInputs {
   skills?: string[] | undefined
   chrome?: boolean | undefined
   nextStepsOff?: boolean | undefined
+  forkedFolderNote?: string | undefined
 }
 
 export const APP_PROMPT_APPEND =
@@ -64,7 +65,8 @@ function promptAppend(inputs: CachePrefixInputs): string {
     ...(inputs.nextStepsOff ? [] : [NEXT_STEP_GUIDANCE]),
     ...(inputs.chrome ? [CLAUDE_CHROME_GUIDANCE] : []),
     ...(inputs.chromeExt ? [CLAUDE_OWN_BROWSER_GUIDANCE] : []),
-    ...(inputs.board ? [CLAUDE_BOARD_GUIDANCE] : [])
+    ...(inputs.board ? [CLAUDE_BOARD_GUIDANCE] : []),
+    ...(inputs.forkedFolderNote ? [inputs.forkedFolderNote] : [])
   ].join('\n\n')
 }
 

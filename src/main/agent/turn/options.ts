@@ -143,7 +143,8 @@ export function buildTurnOptions(params: StartTurnParams, deps: TurnOptionDeps):
       disallowedTools: params.disallowedMcpTools,
       skills: params.skills,
       chrome: !!params.chrome,
-      nextStepsOff: !!params.nextStepsOff
+      nextStepsOff: !!params.nextStepsOff,
+      forkedFolderNote: params.forkedFolderNote
     }),
     spawnClaudeCodeProcess: makeClaudeSpawn(onStderr),
     permissionMode: (bypass ? 'bypassPermissions' : params.permissionMode) as NonNullable<Options['permissionMode']>,

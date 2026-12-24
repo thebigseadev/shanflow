@@ -89,7 +89,7 @@ export class EngineWorkflows {
     this.live.set(run.taskId, run)
     this.announce(run, req.script)
     this.ports.usage?.count('workflow.started', { engine: sessionEngine(session) })
-    void this.run(run, session, req)
+    this.host.track(sessionId, this.run(run, session, req))
     return `Started workflow "${title}" in the background (task ${run.taskId}). Its result reaches you as a task notification when it ends, so don't wait for it or poll.`
   }
 
@@ -111,10 +111,6 @@ export class EngineWorkflows {
 
   public effortOf(agentId: string): string | undefined {
     return this.efforts.get(agentId)
-  }
-
-  public get running(): number {
-    return this.live.size
   }
 
   public dispose(): void {
@@ -157,10 +153,10 @@ export class EngineWorkflows {
     if (!this.ports.sessionStore.getSession(run.sessionId)) return
     const answer = (result.ok ? answerText(result.value) : result.error).slice(0, RESULT_CAP)
     const text = [answer, ...run.reports.filter((report) => !answer.includes(report))].join('\n\n')
-    this.end(run, status, text)
+    await this.end(run, status, text)
   }
 
-  private end(run: Run, status: TaskEndStatus, text: string): void {
+  private async end(run: Run, status: TaskEndStatus, text: string): Promise<void> {
     const { sessionId, taskId, title, rows, meta } = run
     this.host.emit({ type: 'task.notification', sessionId, taskId, toolUseId: taskId, status, outputFile: '', summary: text, usage: this.usage(run) })
     log.info(`[${sessionId.slice(0, 8)}] ${taskId} ${status} (${rows.length} agents)`)
@@ -168,7 +164,7 @@ export class EngineWorkflows {
     const durationMs = Date.now() - run.startedAt
     const prompt = buildWorkflowNotification({ taskId, title, status, result: text, durationMs, agents: rows.length })
     const phases = meta.phases.length ? { phases: meta.phases.length } : {}
-    this.host.wake(sessionId, prompt, { taskId, toolUseId: taskId, kind: 'workflow', title, status, durationMs, ...phases, agents: rows.length })
+    await this.host.wake(sessionId, prompt, { taskId, toolUseId: taskId, kind: 'workflow', title, status, durationMs, ...phases, agents: rows.length })
   }
 
   private async agent(run: Run, session: Session, prompt: string, opts: Record<string, unknown>): Promise<unknown> {

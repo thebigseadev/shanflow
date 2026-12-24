@@ -15,9 +15,11 @@ export interface BrowserSlice extends ExtensionAskSlice {
   browserPop: boolean
   browserFlash: number
   chromeExtension: ChromeExtensionStatus | null
+  browserOwnNames: Record<string, string>
 
   hydrateBrowser(): Promise<void>
   hydrateChromeExtension(): Promise<void>
+  hydrateBrowserOwnNames(profiles: string, again: boolean): Promise<void>
   toggleBrowser(): void
   closeBrowser(): void
   focusBrowserAddress(): void
@@ -32,6 +34,8 @@ export type BrowserPlacement = InAppPlacement | 'popover'
 
 const revealBrowser = (s: State): void => s.summonTool('browser')
 
+let ownNamesOf = ''
+
 export const createBrowserSlice: Slice<BrowserSlice> = (set, get, store) => ({
   ...createExtensionAskSlice(set, get, store),
   browserFull: false,
@@ -39,10 +43,16 @@ export const createBrowserSlice: Slice<BrowserSlice> = (set, get, store) => ({
   browserPop: false,
   browserFlash: 0,
   chromeExtension: null,
+  browserOwnNames: {},
 
   hydrateChromeExtension: async () => {
     const status = await api.chromeExtensionStatus()
     set({ chromeExtension: status })
+  },
+  hydrateBrowserOwnNames: async (profiles, again) => {
+    if (profiles === ownNamesOf && !again) return
+    ownNamesOf = profiles
+    set({ browserOwnNames: await api.chromeExtensionOwnNames() })
   },
   hydrateBrowser: async () => {
     const listed = bySession(await api.browserList())

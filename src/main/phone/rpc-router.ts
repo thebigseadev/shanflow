@@ -1,11 +1,13 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { AgentEngine, Api, ApprovalKind, PermissionMode, PermissionRequest, PlanDecision, Session, Workspace } from '@shared/protocol'
-import { isLoopCommand } from '@shared/slash-commands'
-import { CALLS, fromBase64Url, PHONE_DECISIONS, type CallName, type ChangedFile, type FileDiff, type HistoryReply, type NewSessionSetup, type PhoneSession, type PhoneWorkspace, type PushSubscriptionData, type SessionChoice, type SessionChoices, type SessionFile, type SessionLabels } from './wire'
+import type { AgentEngine, Api, ApprovalKind, HistoryItem, PermissionMode, PermissionRequest, PlanDecision, Session, Workspace } from '@shared/protocol'
+import { isConfigCommand, isLoopCommand } from '@shared/slash-commands'
+import { CALLS, fromBase64Url, PHONE_DECISIONS, type PhoneDecision, type CallName, type ChangedFile, type DecidedCard, type FileDiff, type HistoryReply, type NewSessionSetup, type PhoneSession, type PhoneWorkspace, type PushSubscriptionData, type SessionChoice, type SessionChoices, type SessionFile, type SessionLabels } from './wire'
 import { CallError, desktopOnly, id, MAX_ID, MAX_TEXT } from './call-error'
 import { isPhase3, Phase3Route } from './phase3-route'
 import { isPhase4, Phase4Route, type Picks } from './phase4-route'
 import { isPushEndpoint } from './push/web-push'
+import { denyCard } from './deny-card'
+import { isClaudeEdit } from './phone-card'
 import type { SessionLedger } from './session-ledger'
 
 export type PhoneCommand =
@@ -18,6 +20,11 @@ export type PhoneCommand =
   | 'answerPermission'
   | 'answerPlanDecision'
   | 'answerQuestion'
+  | 'answerSendConfirm'
+  | 'answerDisambiguation'
+  | 'answerElicitation'
+  | 'answerStartSessions'
+  | 'answerScheduleProposal'
   | 'setQueuePaused'
 
 export type PhoneHandlers = {
@@ -56,8 +63,13 @@ const MAX_PAGE = 500
 const DEFAULT_PAGE = 200
 const COMPUTER_ONLY_KINDS = new Set<ApprovalKind | undefined>(['permissions', 'computerEnable', 'computerApps', 'computerAccess'])
 
-const answerOnComputer = (r: PermissionRequest | undefined): boolean =>
-  (!!r?.danger && r.danger !== 'egress') || COMPUTER_ONLY_KINDS.has(r?.approvalKind)
+const answerOnComputer = (r: PermissionRequest): boolean =>
+  (!!r.danger && r.danger !== 'egress') || COMPUTER_ONLY_KINDS.has(r.approvalKind)
+
+function drawnByEveryPhone(items: HistoryItem[], decided: DecidedCard[]): HistoryItem[] {
+  const told = new Set(decided.map((d) => d.request.id))
+  return items.filter((i) => i.kind !== 'cancelled' && i.kind !== 'auto-denied' && !(i.kind === 'denied' && told.has(i.request.id)))
+}
 
 export class PhoneRouter {
   private readonly phase3: Phase3Route
@@ -122,10 +134,11 @@ export class PhoneRouter {
   private async history(sessionId: string, opts: unknown): Promise<HistoryReply> {
     const o = (opts ?? {}) as { before?: unknown; limit?: unknown }
     const limit = typeof o.limit === 'number' && Number.isInteger(o.limit) ? Math.min(Math.max(1, o.limit), MAX_PAGE) : DEFAULT_PAGE
-    const all = (await this.handlers().getHistory(sessionId)).items
+    const extras = this.ledger.historyExtras(sessionId)
+    const all = drawnByEveryPhone((await this.handlers().getHistory(sessionId)).items, extras.decided)
     const end = typeof o.before === 'string' ? Math.max(0, all.findIndex((it) => it.id === o.before)) : all.length
     const start = Math.max(0, end - limit)
-    return { items: all.slice(start, end), more: start > 0, ...this.ledger.historyExtras(sessionId) }
+    return { items: all.slice(start, end), more: start > 0, ...extras }
   }
 
   private async session(args: unknown[], i: number): Promise<Session> {
@@ -161,6 +174,7 @@ export class PhoneRouter {
     if (typeof p?.clientMsgId !== 'string' || !p.clientMsgId || p.clientMsgId.length > MAX_ID) throw new CallError('bad-args', 'clientMsgId')
     const s = await this.session(args, 0)
     if (isLoopCommand(text)) throw desktopOnly('schedules are made on the computer')
+    if (isConfigCommand(text)) throw desktopOnly('settings are changed on the computer')
     if (this.modeOf(s) === 'bypass') throw desktopOnly('bypass session')
     const receipt = await this.handlers().sendPrompt(s.id, text, { clientMsgId: p.clientMsgId, steer: p.steer === true })
     host.via(s.id, p.clientMsgId)
@@ -174,17 +188,14 @@ export class PhoneRouter {
     return this.handlers().setQueuePaused(s.id, args[1])
   }
 
-  private async answerPermission(requestId: string, decision: unknown, host: PhoneCallHost): Promise<unknown> {
+  private async answerPermission(requestId: string, decision: unknown, host: PhoneCallHost): Promise<void> {
     const card = this.ledger.openCard(requestId)
-    if (!card || card.kind !== 'permission') throw new CallError('not-found', 'already answered')
+    if (!card?.event || card.kind === 'plan') throw new CallError('not-found', 'already answered')
     await this.session([card.sessionId], 0)
-    if (!(PHONE_DECISIONS as readonly unknown[]).includes(decision)) throw new CallError('bad-args', 'decision')
-    if ((decision === 'allow-session' && card.request?.canSession === false) || (decision === 'allow-turn' && card.request?.canTurn === false))
-      throw new CallError('bad-args', 'decision')
-    if (decision !== 'deny' && answerOnComputer(card.request)) throw desktopOnly('answer on the computer')
-    const done = await this.handlers().answerPermission(requestId, decision as (typeof PHONE_DECISIONS)[number])
+    if (decision === 'deny') await denyCard(this.handlers(), card.event)
+    else if (card.event.type !== 'permission.request') throw desktopOnly('answer on the computer')
+    else await this.handlers().answerPermission(requestId, allowed(decision, card.event.request))
     host.via(card.sessionId, requestId)
-    return done
   }
 
   private async answerPlan(requestId: string, decision: unknown): Promise<unknown> {
@@ -195,6 +206,15 @@ export class PhoneRouter {
     if (d.kind === 'approve' && d.mode !== 'default') throw desktopOnly('a phone never widens the mode')
     return this.handlers().answerPlanDecision(requestId, d)
   }
+}
+
+function allowed(decision: unknown, card: PermissionRequest): PhoneDecision {
+  if (!(PHONE_DECISIONS as readonly unknown[]).includes(decision)) throw new CallError('bad-args', 'decision')
+  if (answerOnComputer(card)) throw desktopOnly('answer on the computer')
+  if (decision !== 'allow-once' && isClaudeEdit(card)) throw desktopOnly('a phone never widens the mode')
+  if ((decision === 'allow-session' && card.canSession === false) || (decision === 'allow-turn' && card.canTurn === false))
+    throw new CallError('bad-args', 'decision')
+  return decision as PhoneDecision
 }
 
 function phoneOnly(call: CallName, args: unknown[], host: PhoneCallHost): void {

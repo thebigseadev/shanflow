@@ -1,14 +1,15 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { execFile } from 'child_process'
 import { promisify } from 'util'
-import type { PrDraft, PrParticipant } from '@shared/protocol'
+import type { OpenRequest, PrDraft, PrParticipant } from '@shared/protocol'
+import { fromExists, saysExists } from './already-exists'
 import { parseRemoteUrl } from './push/remote-url'
-import { toolEnv } from './push/net-env'
+import { DIAG_TIMEOUT_MS, toolEnv } from './push/net-env'
 import { cached } from './push/gh'
 
 const exec = promisify(execFile)
-const glab = async (args: string[], cwd?: string) =>
-  exec('glab', args, { cwd, env: { ...(await toolEnv()), NO_COLOR: '1' }, timeout: 60_000, maxBuffer: 32 * 1024 * 1024 })
+const glab = async (args: string[], cwd?: string, timeout = 60_000) =>
+  exec('glab', args, { cwd, env: { ...(await toolEnv()), NO_COLOR: '1' }, timeout, maxBuffer: 32 * 1024 * 1024 })
 
 export async function isGitLabRemote(cwd: string): Promise<boolean> {
   try {
@@ -39,8 +40,35 @@ export function mrCreateArgs(draft: PrDraft): string[] {
 }
 
 export async function createMr(cwd: string, draft: PrDraft): Promise<string> {
-  const { stdout, stderr } = await glab(mrCreateArgs(draft), cwd)
-  return `${stdout}\n${stderr}`
+  try {
+    const { stdout, stderr } = await glab(mrCreateArgs(draft), cwd)
+    return `${stdout}\n${stderr}`
+  } catch (e) {
+    const { stderr, message } = e as Error & { stderr?: string }
+    const said = fromExists(stderr?.trim() || message)
+    const existing = saysExists(said) && (await openMr(cwd, (await exec('git', ['branch', '--show-current'], { cwd })).stdout.trim()))
+    throw new Error(existing ? `${said}\n${existing.url}` : said)
+  }
+}
+
+interface GlabMr {
+  iid: number
+  web_url: string
+  title: string
+  draft: boolean
+  source_project_id: number
+  target_project_id: number
+}
+
+export async function openMr(cwd: string, branch: string): Promise<OpenRequest | null> {
+  try {
+    const query = `state=opened&source_branch=${encodeURIComponent(branch)}`
+    const { stdout } = await glab(['api', `projects/:fullpath/merge_requests?${query}`], cwd, DIAG_TIMEOUT_MS)
+    const mr = (JSON.parse(stdout) as GlabMr[]).find((m) => m.source_project_id === m.target_project_id)
+    return mr ? { url: mr.web_url, host: 'gitlab', number: mr.iid, title: mr.title, state: mr.draft ? 'draft' : 'open' } : null
+  } catch {
+    return null
+  }
 }
 
 interface GlabMember {

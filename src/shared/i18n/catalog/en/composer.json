@@ -418,6 +418,8 @@
   "dictation.retry": "Try again",
   "dictation.downloading": "Downloading speech model · {progress}",
   "dictation.progress": "{done} of {size}",
+  "dictation.getting": "Getting ready…",
+  "dictation.gettingTip": "Getting the speech model ready…",
   "dictation.cancel": "Cancel",
   "dictation.denied.title": "ShanFlow can't use the microphone",
   "dictation.denied.mac": "Allow it in System Settings › Privacy & Security › Microphone, then try again.",
@@ -432,5 +434,8 @@
   "dictation.note.nospeech": "Didn't hear anything",
   "dictation.note.limit": "Stopped after 5 minutes",
   "dictation.note.nomic": "No microphone found",
+  "dictation.note.notready": "Wasn't ready. Try again.",
+  "dictation.note.lastwords": "Words may be missing",
+  "dictation.note.notsent": "Not sent. Words may be missing.",
   "dictation.sr.on": "Listening"
 }

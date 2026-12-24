@@ -8,6 +8,7 @@ export interface HostFacts {
   title: string
   state: RequestState
   createdAt: number
+  branch: string
 }
 
 export interface HostsRead {
@@ -23,6 +24,8 @@ interface WireRequest {
   isDraft?: boolean
   draft?: boolean
   createdAt: string
+  headRefName?: string
+  sourceBranch?: string
 }
 
 interface Asked extends RequestAddress {
@@ -42,13 +45,13 @@ const HOSTS = {
   github: {
     tool: 'gh',
     query: (asked: Asked[]) =>
-      `query{${asked.map((a, i) => `r${i}:resource(url:"${a.url}"){...on PullRequest{title state isDraft createdAt}}`).join(' ')}}`,
+      `query{${asked.map((a, i) => `r${i}:resource(url:"${a.url}"){...on PullRequest{title state isDraft createdAt headRefName}}`).join(' ')}}`,
     pick: (row: unknown) => row as WireRequest | null
   },
   gitlab: {
     tool: 'glab',
     query: (asked: Asked[]) =>
-      `query{me:currentUser{username} ${asked.map((a, i) => `r${i}:project(fullPath:"${a.repo}"){mergeRequest(iid:"${a.number}"){title state draft createdAt}}`).join(' ')}}`,
+      `query{me:currentUser{username} ${asked.map((a, i) => `r${i}:project(fullPath:"${a.repo}"){mergeRequest(iid:"${a.number}"){title state draft createdAt sourceBranch}}`).join(' ')}}`,
     pick: (row: unknown) => (row as { mergeRequest: WireRequest | null } | null)?.mergeRequest ?? null
   }
 } as const
@@ -84,7 +87,13 @@ async function readHost(asked: Asked[], run: RunHostTool, into: HostsRead): Prom
   }
   const rows = asked.map((_, i) => pick(reply[`r${i}`]))
   rows.forEach((w, i) => {
-    if (w) into.facts.set(asked[i]!.url, { title: w.title, state: stateOf(w), createdAt: Date.parse(w.createdAt) })
+    if (w)
+      into.facts.set(asked[i]!.url, {
+        title: w.title,
+        state: stateOf(w),
+        createdAt: Date.parse(w.createdAt),
+        branch: (w.headRefName ?? w.sourceBranch)!
+      })
   })
   into.unread[host] = host === 'gitlab' && !reply.me && rows.includes(null) ? 'signed-out' : undefined
 }

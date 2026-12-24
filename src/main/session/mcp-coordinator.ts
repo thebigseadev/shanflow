@@ -19,7 +19,8 @@ import type { Ports } from '../ports'
 import { McpRosterReader } from './mcp-roster-reader'
 import { noRoster, portOf, type OwnRoster } from './mcp-own-roster'
 import type { McpApprovalCache } from './mcp-approval-cache'
-import { McpProjectHandles, toggleAll } from './mcp-project-handles'
+import { McpProjectHandles, toggleInSessions, toggleOrThrowIfSilent } from './mcp-project-handles'
+import { watchSwitches } from './mcp-switch-saved'
 import { McpProjectAuth } from './mcp-project-auth'
 import { McpEngineConfigs } from './mcp-engine-configs'
 import { spawnRejectedMcpjson } from '../mcp/mcpjson-spawn-gate'
@@ -116,9 +117,11 @@ export class McpCoordinator {
   }
 
   private async toggle(projectId: string, projectPath: string, names: string[], enabled: boolean): Promise<string[]> {
-    const refused = await this.handles.use(projectId, projectPath, (first, others) => toggleAll([first, ...others], names, enabled))
-    if (!refused.length || !this.host.projectRuns(projectId).length) return refused
-    return this.handles.useHandle(projectPath, (h) => toggleAll([h], refused, enabled))
+    const unsaved = watchSwitches(() => this.ports.projectConfig.readEngineDisabledMcp(projectPath), enabled)
+    const runs = this.host.projectRuns(projectId)
+    const left = runs.length ? await unsaved(await toggleInSessions(runs, names, enabled)) : names
+    if (!left.length) return []
+    return unsaved(await this.handles.useHandle(projectPath, (h) => toggleOrThrowIfSilent(h, left, enabled)))
   }
 
   public async migrateOverrides(projectId: string): Promise<void> {

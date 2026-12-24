@@ -2,10 +2,13 @@
 import type { RequestScope } from '@shared/protocol'
 import type { HandlerContext, HandlersFor } from '../handler-context'
 
-export function requestHandlers(ctx: HandlerContext): HandlersFor<'listRequests' | 'refreshRequests' | 'requestsHome'> {
+export function requestHandlers(
+  ctx: HandlerContext
+): HandlersFor<'listRequests' | 'refreshRequests' | 'requestsHome' | 'openRequest'> {
   return {
     listRequests: () => ctx.requests.list(),
     refreshRequests: (scope: RequestScope) => ctx.requests.refresh(scope),
-    requestsHome: (projectId: string) => ctx.requests.home(projectId)
+    requestsHome: (projectId: string) => ctx.requests.home(projectId),
+    openRequest: (sessionId: string) => ctx.requests.openOn(sessionId)
   }
 }

@@ -4,6 +4,8 @@ import type {
   BranchChanges,
   BranchInfo,
   ChangesSummary,
+  CreatedRequest,
+  CreatedRequests,
   DiffIgnore,
   DiffLayout,
   DiffScope,
@@ -64,6 +66,8 @@ export interface ReviewVM extends DockHeadVM {
   commitError: string | null
   committed: CommitReceipt | null
   lastCommit: CommitReceipt | null
+  prReceipt: CreatedRequest | null
+  createdRequests?: CreatedRequests | undefined
   branches: BranchInfo[] | null
   participants: PrParticipant[] | null
 
@@ -110,6 +114,10 @@ export interface ReviewVM extends DockHeadVM {
 
 export type CommitVM = Pick<
   ReviewVM,
+  | 'activeId'
+  | 'prReceipt'
+  | 'createdRequests'
+  | 'worktree'
   | 'turnRunning'
   | 'vcs'
   | 'pushOpen'

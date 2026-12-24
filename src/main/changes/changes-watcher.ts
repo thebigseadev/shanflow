@@ -31,7 +31,12 @@ const SKIP_DIRS = new Set([
   '.next',
   '.cache',
   'coverage',
-  'target'
+  'target',
+  '.vite',
+  '.turbo',
+  '.parcel-cache',
+  'test-results',
+  'playwright-report'
 ])
 
 const APP_WORKTREES = '.claude/worktrees/'

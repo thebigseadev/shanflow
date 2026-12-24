@@ -16,6 +16,7 @@ import type { ComposerDoc, HeldFile } from '../types'
 import { trace } from '../../components/lib/trace'
 import type { StoreGet, StoreSet } from './kit'
 import { jumpOnNextSend } from './thread-snap'
+import { forkPoint } from '../fork-point'
 import { seedSendTrust } from './messaging'
 import { keptSessions } from '../kept-sessions'
 import { forgetSessions } from '../forget-sessions'
@@ -67,11 +68,9 @@ export async function startSessionImpl(set: StoreSet, get: StoreGet, args: Start
   }
 }
 
-function giveBack(set: StoreSet, get: StoreGet, args: StartSessionArgs): void {
+function giveBack(get: StoreGet, args: StartSessionArgs): void {
   const doc = args.opts?.doc
-  if (!doc) return
-  if (get().view === 'new') set({ pendingRestore: { doc, focus: true } })
-  else get().restoreDoc('new', doc)
+  if (doc) get().restoreDoc('new', doc, true)
 }
 
 interface Created {
@@ -103,7 +102,7 @@ async function startOnce(set: StoreSet, get: StoreGet, args: StartSessionArgs): 
   const { prompt, opts } = args
   const { images, files, held, doc } = opts ?? {}
   const created = await create(get, args)
-  if (!created) return giveBack(set, get, args)
+  if (!created) return giveBack(get, args)
   const { session, projectId } = created
   log('startSession.ok', { sid: session.id, projectId, mcpOff: session.options?.mcpOff?.length })
   set((s) => ({
@@ -124,7 +123,7 @@ async function startOnce(set: StoreSet, get: StoreGet, args: StartSessionArgs): 
     focusedPeerId: null
   }))
   const staged = await stageHeld(session.id, held ?? [])
-  const all = [...(files ?? []), ...staged]
+  const all = [...(files ?? []), ...staged.values()]
   await get().sendComposed({
     sessionId: session.id,
     text: prompt,
@@ -162,11 +161,11 @@ function newViewSetup(get: StoreGet, projectId: string, engine: AgentEngine | un
   return { ...dirs, options: { ...options, ...picked } }
 }
 
-async function stageHeld(sid: string, held: HeldFile[]): Promise<PromptFile[]> {
-  const out: PromptFile[] = []
+async function stageHeld(sid: string, held: HeldFile[]): Promise<Map<HeldFile, PromptFile>> {
+  const out = new Map<HeldFile, PromptFile>()
   for (const h of held) {
     try {
-      out.push(await api.stageAttachment(sid, h.name, h.mediaType, h.data))
+      out.set(h, await api.stageAttachment(sid, h.name, h.mediaType, h.data))
     } catch {
       log.warn('stage-held-fail', { sid, name: h.name })
     }
@@ -174,10 +173,9 @@ async function stageHeld(sid: string, held: HeldFile[]): Promise<PromptFile[]> {
   return out
 }
 
-function withStaged(doc: ComposerDoc, staged: PromptFile[]): ComposerDoc {
-  const byName = new Map(staged.map((f) => [f.name, f]))
+function withStaged(doc: ComposerDoc, staged: ReadonlyMap<HeldFile, PromptFile>): ComposerDoc {
   const blocks = doc.blocks.map((b) => {
-    const file = b.media?.held && byName.get(b.media.held.name)
+    const file = b.media?.held && staged.get(b.media.held)
     return file && b.media ? { ...b, media: { ...b.media, file, held: undefined } } : b
   })
   return { ...doc, blocks }
@@ -282,9 +280,8 @@ export async function forkBeforeImpl(
     await forkAndOpen(set, get, id, { engine })
     return
   }
-  const item = (get().threads[id] ?? []).find((it) => it.id === itemId)
-  const checkpointUuid = item?.role === 'user' ? item.checkpointUuid : item?.role === 'assistant' ? item.compact?.checkpointUuid : undefined
+  const checkpointUuid = forkPoint(get(), id, itemId)
   if (!checkpointUuid) return
-  if (item?.role === 'assistant') usage.count('fork.made', { fork: 'compaction' })
+  if (get().threads[id]!.some((it) => it.id === itemId && it.role === 'assistant')) usage.count('fork.made', { fork: 'compaction' })
   await forkAndOpen(set, get, id, { checkpointUuid, engine })
 }

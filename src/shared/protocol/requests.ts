@@ -14,7 +14,10 @@ export interface CreatedRequest {
   createdAt: number
   title?: string | undefined
   state?: RequestState | undefined
+  branch?: string | undefined
 }
+
+export type OpenRequest = Pick<CreatedRequest, 'url' | 'host' | 'number' | 'title' | 'state'>
 
 export interface CreatedRequests {
   requests: CreatedRequest[]
@@ -32,6 +35,7 @@ export interface RequestsApi {
   listRequests(): Promise<CreatedRequests>
   refreshRequests(scope: RequestScope): Promise<void>
   requestsHome(projectId: string): Promise<RequestsHome | null>
+  openRequest(sessionId: string): Promise<OpenRequest | null>
 }
 
 export type RequestsEvent = { type: 'requests.changed' } & CreatedRequests

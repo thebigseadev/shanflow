@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { closeSync, mkdirSync, openSync, rmSync } from 'node:fs'
 import { copyFile, stat, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -15,6 +15,16 @@ interface StagedEntry {
 function sanitizeName(name: string): string {
   const base = name.replace(/[/\\\x00]/g, '_').trim()
   return base === '' || base === '.' || base === '..' ? 'file' : base
+}
+
+function claim(absPath: string): boolean {
+  try {
+    closeSync(openSync(absPath, 'wx'))
+    return true
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'EEXIST') return false
+    throw err
+  }
 }
 
 export function createStagingService(baseDir: string): StagingService {
@@ -34,9 +44,12 @@ export function createStagingService(baseDir: string): StagingService {
   const place = async (sessionId: string, name: string, mediaType: string, write: (absPath: string) => Promise<number>): Promise<PromptFile> => {
     const dir = dirFor(sessionId)
     mkdirSync(dir, { recursive: true })
-    const finalName = uniquifyName(sanitizeName(name), (candidate) => existsSync(join(dir, candidate)))
+    const finalName = uniquifyName(sanitizeName(name), (candidate) => !claim(join(dir, candidate)))
     const absPath = join(dir, finalName)
-    const size = await write(absPath)
+    const size = await write(absPath).catch((err) => {
+      rmSync(absPath, { force: true })
+      throw err
+    })
     const id = randomUUID()
     const file: PromptFile = { id, name: finalName, mediaType, size, path: absPath }
     entriesFor(sessionId).set(id, { absPath, file })
@@ -63,6 +76,10 @@ export function createStagingService(baseDir: string): StagingService {
         await copyFile(srcPath, absPath)
         return info.size
       })
+    },
+
+    readopt(sessionId, files) {
+      for (const file of files) entriesFor(sessionId).set(file.id, { absPath: join(dirFor(sessionId), sanitizeName(file.name)), file })
     },
 
     unstage(sessionId, id) {

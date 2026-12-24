@@ -19,7 +19,7 @@ export interface AppUpdates {
   state(): UpdateState | null;
   start(): void;
   skip(): void;
-  restart(): void;
+  restart(): boolean;
   quitDismissed(): void;
   installOnQuit(): boolean;
   automaticChanged(): void;

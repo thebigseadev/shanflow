@@ -24,6 +24,7 @@ function WorktreeMenu({ worktree, order, pos, onClose, onNew, onRemove }: {
   onNew: () => void
   onRemove: () => void
 }) {
+  const arrangeTop = useStore((s) => s.arrangeTop)
   const t = useT()
   return (
     <RailMenu pos={pos} onClose={onClose} className="ctx-menu">
@@ -31,7 +32,7 @@ function WorktreeMenu({ worktree, order, pos, onClose, onNew, onRemove }: {
       <div className="rail-div" />
       <FolderItems path={worktree.path} onClose={onClose} />
       <div className="rail-div" />
-      <MoveItems id={worktree.path} projectId={worktree.projectId} order={order} onClose={onClose} />
+      <MoveItems id={worktree.path} order={order} onClose={onClose} onMove={(next) => arrangeTop(worktree.projectId, next)} />
       <div className="rail-div" />
       <button className="danger" onClick={() => { onClose(); onRemove() }}>
         <DeleteGlyph />

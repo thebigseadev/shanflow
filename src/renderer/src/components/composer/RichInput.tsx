@@ -2,7 +2,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { serialize, type RichValue } from './mention'
 import { buildAgentChip, buildFileRef, buildHashChip, buildRef, buildTermRef, hydrateRefs, paintRef, termTagOf } from './tokens'
-import { caretToEnd, fillDoc, insertLine, prependDoc, showLiveWords, snapshotDoc, takeBackRestored, unwrapRestored, type LiveWords } from './doc'
+import { caretToEnd, fillDoc, insertLine, insertWords, prependDoc, showLiveWords, snapshotDoc, takeBackRestored, unwrapRestored, type LiveWords } from './doc'
 import { caretOnEdge, type Edge } from './caret-line'
 import { tokenKey } from './token-keys'
 import { caretText, deleteBeforeCaret, insertNodeAtCaret, insertPlainText } from './caret-edit'
@@ -35,6 +35,7 @@ export interface RichInputHandle {
   appendText(text: string): void
   replaceBeforeCaret(deleteCount: number, text: string): void
   insertChip(deleteCount: number, chip: ChipSpec): void
+  dropChips(chips: ChipSpec[]): void
   insertAgentChip(deleteCount: number, name: string): void
   insertFileRef(deleteCount: number, path: string, kind: 'file' | 'folder', root?: string): void
   insertTermRef(deleteCount: number, tag: TerminalTag): void
@@ -157,6 +158,11 @@ export const RichInput = forwardRef<RichInputHandle, RichInputProps>(function Ri
         props.onInput()
       },
       insertChip: (deleteCount, chip) => insertToken(deleteCount, buildHashChip(chip)),
+      dropChips: (chips) => {
+        if (!elRef.current) return
+        insertWords(elRef.current, savedRange.current, chips.map(buildHashChip))
+        props.onInput()
+      },
       insertAgentChip: (deleteCount, name) => insertToken(deleteCount, buildAgentChip(name)),
       insertFileRef: (deleteCount, path, kind, root) => insertToken(deleteCount, buildFileRef(path, kind, root)),
       insertTermRef: (deleteCount, tag) => insertToken(deleteCount, buildTermRef(tag)),

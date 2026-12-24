@@ -81,8 +81,9 @@ export class EngineTranscripts implements TranscriptStore {
     return this.claude.getWorkflowAgentHistory(projectPath, ownerAgentSessionId, agentId)
   }
 
-  public subAgentEffort(projectPath: string, ownerAgentSessionId: string, agentId: string): string | undefined {
-    if (this.owner(ownerAgentSessionId)) return undefined
+  public subAgentEffort(projectPath: string, ownerAgentSessionId: string, agentId: string): Awaitable<string | undefined> {
+    const o = this.owner(ownerAgentSessionId)
+    if (o) return o.store.subAgentEffort?.(ownerAgentSessionId, agentId)
     return this.claude.subAgentEffort(projectPath, ownerAgentSessionId, agentId)
   }
 

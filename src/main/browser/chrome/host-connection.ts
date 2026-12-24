@@ -28,6 +28,7 @@ interface Pending {
 }
 
 export class HostConnection {
+  public saysVersion = false
   private readonly pending = new Map<number, Pending>()
   private readonly reader = new FrameReader()
   private seq = 0

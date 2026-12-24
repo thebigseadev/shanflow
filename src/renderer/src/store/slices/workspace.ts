@@ -10,21 +10,22 @@ import type {
   SessionId,
   UsageDimValue,
   Workspace,
-  WorkspaceColor,
   WorkspaceId
 } from '@shared/protocol'
 import { DEFAULT_WORKSPACE_ID } from '@shared/protocol'
 import { forgetSessions } from '../forget-sessions'
+import { isPinned } from '../pins'
 import { arrangedOrder, manualSeeds, shownTopIds } from '../session-sort'
 import { trace } from '../../components/lib/trace'
 import type { EventHandlers, Slice, StoreGet, StoreSet } from './kit'
 import { keptIds } from '../kept-ids'
+import { workspaceEdits, type WorkspaceEdits } from './workspace-edits'
 import { usage } from '../../usage'
 
 const api = window.api
 const log = trace('store')
 
-export interface WorkspaceSlice {
+export interface WorkspaceSlice extends WorkspaceEdits {
   projects: Project[]
   projectLinks: ProjectLink[]
   groups: Group[]
@@ -54,10 +55,7 @@ export interface WorkspaceSlice {
   setProjectLinks(projectId: ProjectId, partnerIds: ProjectId[]): Promise<void>
   switchWorkspace(id: WorkspaceId, sessionId?: string): void
   createWorkspace(name: string): Promise<void>
-  renameWorkspace(id: WorkspaceId, name: string): Promise<void>
-  setWorkspaceColor(id: WorkspaceId, color: WorkspaceColor): void
   removeWorkspace(id: WorkspaceId): Promise<void>
-  moveProjectToWorkspace(projectId: ProjectId, workspaceId: WorkspaceId): Promise<void>
   reorderSessions(projectId: ProjectId, orderedIds: SessionId[]): void
   moveSessionToProject(sessionId: SessionId, targetProjectId: ProjectId): void
   createGroup(projectId: ProjectId, name: string): Promise<GroupRejectReason | undefined>
@@ -117,6 +115,7 @@ function dropProject(set: StoreSet, get: StoreGet, id: ProjectId): void {
 }
 
 export const createWorkspaceSlice: Slice<WorkspaceSlice> = (set, get, store) => ({
+  ...workspaceEdits(set, get),
   projects: [],
   projectLinks: [],
   groups: [],
@@ -223,19 +222,6 @@ export const createWorkspaceSlice: Slice<WorkspaceSlice> = (set, get, store) => 
     get().switchWorkspace(ws.id)
   },
 
-  async renameWorkspace(id, name) {
-    if (!name.trim()) return
-    await api.renameWorkspace(id, name.trim())
-    set((s) => ({
-      workspaces: s.workspaces.map((w) => (w.id === id ? { ...w, name: name.trim() } : w))
-    }))
-  },
-
-  setWorkspaceColor: (id, color) => {
-    set((s) => ({ workspaces: s.workspaces.map((w) => (w.id === id ? { ...w, color } : w)) }))
-    void api.setWorkspaceColor(id, color)
-  },
-
   async removeWorkspace(id) {
     if (id === DEFAULT_WORKSPACE_ID) return
     const leaving = get().projects.filter((p) => p.workspaceId === id)
@@ -244,16 +230,6 @@ export const createWorkspaceSlice: Slice<WorkspaceSlice> = (set, get, store) => 
     set((s) => ({ workspaces: s.workspaces.filter((w) => w.id !== id) }))
     if (get().activeWorkspaceId === id) get().switchWorkspace(tabs.activeId)
     if (get().projects.length === 0) set({ view: 'firstrun' })
-  },
-
-  async moveProjectToWorkspace(projectId, workspaceId) {
-    await api.moveProjectToWorkspace(projectId, workspaceId)
-    set((s) => ({
-      projects: s.projects.map((p) =>
-        p.id === projectId ? { ...p, workspaceId } : p
-      ),
-      projectLinks: s.projectLinks.filter((l) => l.a !== projectId && l.b !== projectId)
-    }))
   },
 
   async setProjectLinks(projectId, partnerIds) {
@@ -308,7 +284,8 @@ export const createWorkspaceSlice: Slice<WorkspaceSlice> = (set, get, store) => 
   arrangeTop: (projectId, shown) => {
     const s = get()
     const stored = s.projects.find((p) => p.id === projectId)?.groupOrder
-    s.saveTopOrder(projectId, arrangedOrder(stored, shown, s.sessionSort === 'none'))
+    const pinned = new Set(s.sessions.filter(isPinned).map((x) => x.id))
+    s.saveTopOrder(projectId, arrangedOrder(stored, shown, s.sessionSort === 'none', pinned))
   },
 
   putOnTop: (projectId, id) => {

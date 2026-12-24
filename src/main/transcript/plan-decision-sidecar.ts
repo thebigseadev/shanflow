@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { app } from 'electron'
 import { join } from 'path'
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'fs'
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'fs'
 import type { PermissionMode } from '@shared/protocol'
+import { appendLines } from '../platform/append-lines'
 
 export interface PlanDecisionEntry {
   toolUseId: string
@@ -34,7 +35,7 @@ function file(agentSessionId: string): string {
 export function recordPlanDecision(agentSessionId: string, entry: PlanDecisionEntry): void {
   if (!agentSessionId || !entry.toolUseId) return
   try {
-    appendFileSync(file(agentSessionId), JSON.stringify(entry) + '\n', 'utf8')
+    appendLines(file(agentSessionId), JSON.stringify(entry) + '\n')
   } catch {
   }
 }

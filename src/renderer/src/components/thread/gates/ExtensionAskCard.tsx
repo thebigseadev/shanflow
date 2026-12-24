@@ -5,6 +5,7 @@ import { useT } from '../../../i18n'
 import { Button } from '../../controls'
 import { ExtensionStoreButtons } from '../../browser/ExtensionStoreButtons'
 import { ToolMark } from '../../icons'
+import { useShownLabel } from '../../lib/profile-name'
 import { DcHead, DecisionCard } from './DecisionCard'
 import { cardChoice, cardKeys } from './card-keys'
 import { BrowserProfileCard } from './BrowserProfileCard'
@@ -45,12 +46,13 @@ const RECORD_KEY = {
 
 export function ExtensionAskLine({ record }: { record: ExtensionAskRecord }) {
   const t = useT()
+  const shown = useShownLabel(typeof record !== 'string')
   const text =
     typeof record === 'string'
       ? t(RECORD_KEY[record])
       : 'uses' in record
-        ? t('thread.extAsk.uses', { name: record.uses })
-        : t('thread.extAsk.profileConnected', { name: record.connected })
+        ? t('thread.extAsk.uses', { name: shown(record.uses) })
+        : t('thread.extAsk.profileConnected', { name: shown(record.connected) })
   return (
     <div className="act">
       <div className="act-h">

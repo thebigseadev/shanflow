@@ -110,6 +110,7 @@ export interface ChromeExtensionApi {
   chromeExtensionAnswerAsk(requestId: string, answer: ExtensionAskPress): Promise<void>
   chromeExtensionRename(profileId: string, name: string): Promise<boolean>
   chromeExtensionForget(profileId: string): Promise<void>
+  chromeExtensionOwnNames(): Promise<Record<string, string>>
 }
 
 export type ExtensionStore = 'chrome' | 'edge'
@@ -147,6 +148,7 @@ export interface BrowserProfile {
   name?: string
   browser?: ExtensionBrowser
   needsUpdate?: true
+  outdated?: true
   pickedAt?: number
   connected: boolean
 }

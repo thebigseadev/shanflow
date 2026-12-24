@@ -6,7 +6,7 @@ export function keptSessions(prev: Session[], fresh: Session[]): Session[] {
   let same = prev.length === fresh.length
   const sessions = fresh.map((x, i) => {
     const was = local.get(x.id)
-    const next = was ? { ...x, groupId: was.groupId } : x
+    const next = was ? { ...x, groupId: was.groupId, pinRank: was.pinRank } : x
     const kept = was && sameData(was, next) ? was : next
     if (kept !== prev[i]) same = false
     return kept

@@ -2,7 +2,8 @@
 import type { ChildReportRow } from '@shared/protocol'
 import { buildReportPrompt } from '../../transcript'
 import type { UnifiedQueue } from './message-queue'
-import type { MessageDelivery } from './message-delivery'
+import type { UnavailableCheck } from './engine-unavailable'
+import type { Carried, MessageDelivery } from './message-delivery'
 import type { PeerLoopGuard } from './peer-loop-guard'
 import { reportMessage, withRow } from './report-message'
 
@@ -19,6 +20,7 @@ export interface ReportDeliveryDeps {
   parentOf: (childId: string) => string | undefined
   busy: (parentId: string) => boolean
   running: (parentId: string) => boolean
+  unavailable: UnavailableCheck
 }
 
 export class ReportDelivery {
@@ -27,38 +29,42 @@ export class ReportDelivery {
 
   public constructor(private readonly deps: ReportDeliveryDeps) {}
 
-  public deliver(parentId: string, row: ChildReportRow, quiet: boolean): void {
+  public async deliver(parentId: string, row: ChildReportRow, quiet: boolean): Promise<void> {
     if (this.deps.parentOf(row.childId) !== parentId) return
     const hops = this.deps.loop.outboundHops(row.childId)
     if (quiet) return this.hold(parentId, row, hops)
-    this.wake(parentId, row, hops)
+    const unavailable = this.deps.busy(parentId) ? undefined : await this.deps.unavailable(parentId)
+    if (this.deps.parentOf(row.childId) === parentId) this.wake(parentId, row, hops, unavailable)
   }
 
-  public deliverSend(parentId: string, row: ChildReportRow, inTurn: boolean): { queued: boolean } {
+  public deliverSend(parentId: string, row: ChildReportRow, inTurn: boolean, unavailable: string | undefined): Carried {
     if (inTurn) this.sentThisTurn.add(row.childId)
-    const queued = this.deps.busy(parentId)
-    this.wake(parentId, row, this.deps.loop.outboundHops(row.childId))
-    return { queued }
+    return this.wake(parentId, row, this.deps.loop.outboundHops(row.childId), unavailable)
   }
 
   public tookSend(childId: string): boolean {
     return this.sentThisTurn.delete(childId)
   }
 
-  private wake(parentId: string, row: ChildReportRow, hops: number): void {
+  private wake(parentId: string, row: ChildReportRow, hops: number, unavailable: string | undefined): Carried {
     const held = this.take(parentId)
     const rows = withRow(held?.rows ?? [], row)
     const allHops = Math.max(hops, held?.hops ?? 0)
-    if (!this.deps.busy(parentId)) return this.deps.delivery.inject(parentId, reportMessage(rows, allHops))
+    if (!this.deps.busy(parentId)) return this.deps.delivery.wake(parentId, reportMessage(rows, allHops), unavailable)
     for (const r of rows) this.deps.queue.enqueueReport(parentId, r, allHops)
+    return { as: 'queued', why: unavailable }
   }
 
-  public takeForPrompt(sessionId: string): string | undefined {
+  public forPrompt(sessionId: string): string | undefined {
     this.showHeld(sessionId)
-    const held = this.take(sessionId)
+    const held = this.held.get(sessionId)
     if (!held) return undefined
     this.deps.loop.onPeerDelivered(sessionId, held.hops, false)
     return buildReportPrompt(held.rows, true)
+  }
+
+  public carried(sessionId: string): void {
+    this.held.delete(sessionId)
   }
 
   public showHeld(parentId: string): void {

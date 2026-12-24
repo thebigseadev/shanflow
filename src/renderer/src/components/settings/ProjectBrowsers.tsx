@@ -7,7 +7,7 @@ import { useStore } from '../../store'
 import { claudeKeySaved, claudeSignedOut } from '../../store/sign-in-state'
 import { trace } from '../lib/trace'
 import { Select, Switch } from '../controls'
-import { profileName } from '../lib/profile-name'
+import { useShownProfiles } from '../lib/profile-name'
 import { SettingRow } from './controls'
 import { useClaudeAccount } from './EngineStatus'
 import { ExtItem } from './ext/ExtItem'
@@ -63,6 +63,7 @@ function ProfileSwitches({ project, profiles, off, others }: { project: Project;
   const setChrome = useStore((s) => s.setBrowserChrome)
   const t = useT()
   const picked = profilesOn(project, profiles)
+  const shown = useShownProfiles()
 
   const flip = (profile: BrowserProfile, next: boolean): void => {
     log('write', { scope: 'project', key: 'browserProfiles', value: next })
@@ -73,7 +74,7 @@ function ProfileSwitches({ project, profiles, off, others }: { project: Project;
   const foot = (): string => {
     if (off) return t('settings.browser.browsers.off')
     if (picked.length > 1) return t(others ? 'settings.browser.browsers.manyOthers' : 'settings.browser.browsers.many')
-    const name = picked[0]?.label ?? ''
+    const name = picked[0] ? shown(picked[0]).full : ''
     return t(others ? 'settings.browser.browsers.oneOthers' : 'settings.browser.browsers.one', { name })
   }
 
@@ -82,9 +83,10 @@ function ProfileSwitches({ project, profiles, off, others }: { project: Project;
       <ExtGroup heading={<b>{t('settings.browser.browsers.label')}</b>} foot={foot()} dim={off}>
         {profiles.map((p) => {
           const up = p.connected && !off
+          const { name, inline, full } = shown(p)
           return (
-            <ExtItem key={p.id} {...profileName(p)} status={up ? 'ok' : 'off'} state={up ? undefined : t('settings.browser.ext.notConnected')}>
-              <Switch on={picked.includes(p)} ariaLabel={p.label} disabled={off} onChange={(next) => flip(p, next)} />
+            <ExtItem key={p.id} name={name} inline={inline} status={up ? 'ok' : 'off'} state={up ? undefined : t('settings.browser.ext.notConnected')}>
+              <Switch on={picked.includes(p)} ariaLabel={full} disabled={off} onChange={(next) => flip(p, next)} />
             </ExtItem>
           )
         })}

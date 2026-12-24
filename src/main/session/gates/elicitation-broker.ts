@@ -54,6 +54,8 @@ export class ElicitationBroker {
     const reply = await this.reply(p.meta, answer)
     elog.info(`[${p.sessionId.slice(0, 8)}] ${p.meta.server}: ${reply.action}`)
     p.resolve(reply)
+    const decision = reply.action === 'accept' ? 'allow-once' : 'deny'
+    this.emit({ type: 'gate.answered', sessionId: p.sessionId, requestId, answer: { kind: 'permission', decision } })
     return p.sessionId
   }
 

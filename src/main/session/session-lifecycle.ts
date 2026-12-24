@@ -131,8 +131,8 @@ export class SessionLifecycle {
     return session
   }
 
-  public async forkSession(sessionId: string, promptCheckpointUuid?: string, engine?: AgentEngine): Promise<Session> {
-    return this.forkRewind.forkSession(sessionId, promptCheckpointUuid, engine)
+  public async forkSession(sessionId: string, promptCheckpointUuid?: string, engine?: AgentEngine, into?: SessionWorktree): Promise<Session> {
+    return this.forkRewind.forkSession(sessionId, promptCheckpointUuid, engine, into)
   }
 
   public rewindSession(sessionId: string, promptCheckpointUuid: string, restoreFiles?: boolean): Promise<RewindResult> {
@@ -161,6 +161,7 @@ export class SessionLifecycle {
     const session = requireSession(this.ports, sessionId)
     session.archived = true
     session.archivedAt = Date.now()
+    delete session.pinRank
     this.ports.sessionStore.upsertSession(session)
     slog.info(`[${sessionId.slice(0, 8)}] archived`)
     this.syncLocks(session)

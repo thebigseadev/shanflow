@@ -25,6 +25,10 @@ export type ApprovalKind =
   | 'computerEnable'
   | 'computerApps'
   | 'computerAccess'
+  | 'message'
+  | 'mcpInput'
+  | 'startSession'
+  | 'schedule'
 
 export type DangerKind =
   | 'egress'
@@ -73,6 +77,7 @@ export interface ApprovalFacts {
   mcp?: McpCallFacts
   computer?: ComputerCardFacts
   browserProfile?: string
+  movesMoney?: true
 }
 
 export interface PermissionRequest extends ApprovalFacts {

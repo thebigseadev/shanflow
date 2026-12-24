@@ -93,6 +93,7 @@ export function requestsHost(core: RunCore): RequestsHost {
         return ask(questions, toolUseId, signal, anchor)
       }),
     elicit: params.elicit,
+    onAutoDenied: params.onAutoDenied,
     emit: (e) => core.emit(e),
     rootThreadId: () => core.threadId(),
     generation: () => core.server()?.generation,

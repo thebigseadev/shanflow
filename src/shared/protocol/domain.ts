@@ -22,6 +22,7 @@ export interface Workspace {
   isDefault?: boolean
   createdAt: number
   color?: WorkspaceColor
+  projectOrder?: ProjectId[]
   schemaVersion?: number
 }
 
@@ -99,6 +100,7 @@ export interface Session {
   archivedAt?: number
   options?: OptionOverrides | undefined
   groupId?: GroupId | undefined
+  pinRank?: number | undefined
   lastModelWindow?: number
   lastContextTokens?: number
   lastAutoCompactAt?: number
@@ -111,6 +113,7 @@ export interface Session {
   scheduledRun?: ScheduledRunLink
   worktree?: SessionWorktree
   enteredWorktree?: EnteredWorktree
+  forkedFolder?: string
   remoteSync?: RemoteSyncLink
   carried?: CarriedFrom
   importedFrom?: SessionId | undefined

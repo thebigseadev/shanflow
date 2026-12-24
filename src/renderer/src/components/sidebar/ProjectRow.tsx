@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import {
   useStore,
   sessionsForProject,
@@ -12,7 +12,8 @@ import type { Project, Session } from '@shared/protocol'
 import { enginesMixed } from '@shared/codex'
 import { lastKnownAuth } from '../../store/engine-ready'
 import { nestedIds } from '../../store/nesting'
-import { Plus, Folder, FolderOpen, Viewfinder } from '../icons'
+import { listedInPinned } from '../../store/pins'
+import { Plus, Folder, FolderOpen } from '../icons'
 import type { MenuPos } from './RailMenu'
 import { ProjectMenu } from './ProjectMenu'
 import { ProjectReading } from './ProjectReading'
@@ -45,7 +46,7 @@ function kidsByParent(sessions: readonly Session[]): Map<string, Session[]> {
 }
 const NO_WORKTREES: readonly never[] = []
 
-export function ProjectRow({ project, filter = '' }: { project: Project; filter?: string }) {
+export const ProjectRow = memo(function ProjectRow({ project, filter = '', movable = false }: { project: Project; filter?: string; movable?: boolean }) {
   const sessions = useOwnSessions()
   const removal = useRemoveProject(project)
   const groups = useStore((s) => s.groups)
@@ -54,8 +55,6 @@ export function ProjectRow({ project, filter = '' }: { project: Project; filter?
   const selectProject = useStore((s) => s.selectProject)
   const renameProject = useStore((s) => s.renameProject)
   const openNew = useStore((s) => s.openNew)
-  const focused = useStore((s) => s.projectFocus[s.activeWorkspaceId] === project.id)
-  const focusProject = useStore((s) => s.focusProject)
   const createGroup = useStore((s) => s.createGroup)
   const [editing, setEditing] = useState(false)
   const [menu, setMenu] = useState<MenuPos | null>(null)
@@ -76,8 +75,9 @@ export function ProjectRow({ project, filter = '' }: { project: Project; filter?
   const manual = sessionSort === 'none'
   const projSessions = sessionsForProject(sessions, project.id, sessionSort, project.sessionOrder)
   const nested = nestedIds(projSessions)
+  const inPins = listedInPinned(projSessions)
   const { bands: bandsAll, ungrouped: ungroupedAll } = sessionBands({
-    sessions: q ? sessions : sessions.filter((s) => !nested.has(s.id)),
+    sessions: sessions.filter((s) => !inPins.has(s.id) && (!!q || !nested.has(s.id))),
     groups,
     worktrees,
     project,
@@ -140,6 +140,7 @@ export function ProjectRow({ project, filter = '' }: { project: Project; filter?
         aria-level={1}
         aria-expanded={open}
         tabIndex={-1}
+        draggable={movable && !editing}
         onKeyDown={rowKeys({ rename: () => setEditing(true), menu: setMenu })}
         onClick={() => {
           if (editing) return
@@ -153,7 +154,8 @@ export function ProjectRow({ project, filter = '' }: { project: Project; filter?
           if (!editing) setMenu({ x: e.clientX, y: e.clientY })
         }}
       >
-        {open ? <FolderOpen className="pfolder" /> : <Folder className="pfolder" />}
+        {open && <FolderOpen className="pfolder open" />}
+        <Folder className="pfolder shut" />
         {editing ? (
           <RenameInput
             value={project.name}
@@ -176,20 +178,6 @@ export function ProjectRow({ project, filter = '' }: { project: Project; filter?
             <div className="proj-actions">
               <ProjectLinkChain project={project} onManage={() => setLinkSheet(true)} />
               {requests.button}
-              {}
-              <button
-                className="proj-action-btn proj-focus"
-                tabIndex={-1}
-                aria-pressed={focused}
-                data-tip={t(focused ? 'chrome.project.showAll' : 'chrome.project.focus')}
-                aria-label={t(focused ? 'chrome.project.showAll' : 'chrome.project.focus')}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  focusProject(focused ? null : project.id)
-                }}
-              >
-                <Viewfinder />
-              </button>
               <RowMore className="proj-action-btn" onOpen={setMenu} />
               <button
                 className="proj-action-btn"
@@ -261,7 +249,7 @@ export function ProjectRow({ project, filter = '' }: { project: Project; filter?
                 />
               )
             )}
-            {!q && projSessions.length === 0 && bandsAll.length === 0 && !making && (
+            {!q && top.length === 0 && !making && (
               <div
                 className="s-item"
                 role="treeitem"
@@ -282,4 +270,4 @@ export function ProjectRow({ project, filter = '' }: { project: Project; filter?
       </div>
     </div>
   )
-}
+})

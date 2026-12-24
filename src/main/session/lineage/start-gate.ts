@@ -62,6 +62,8 @@ export class StartGateBroker {
     if (!entry) return undefined
     this.status.gateSettled(sessionId, requestId)
     entry.resolve(true)
+    const decision = claimed.every((a) => a.choice === 'decline') ? 'deny' : 'allow-once'
+    this.emit({ type: 'gate.answered', sessionId, requestId, answer: { kind: 'permission', decision } })
     return { sessionId }
   }
 

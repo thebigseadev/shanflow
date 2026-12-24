@@ -104,6 +104,12 @@
   "dialog.addProjectFolder.title": "Add a project folder",
   "dialog.addFolder.title": "Add a folder",
   "dialog.chooseCodexCli.title": "Choose the Codex CLI",
+  "dialog.windowCrash.title": "ShanFlow couldn't open its window",
+  "dialog.windowCrash.closed": "It closed unexpectedly several times in a row.",
+  "dialog.windowCrash.security": "Try again; it may take a few tries. If it still won't open, check whether security software on this computer is blocking ShanFlow.",
+  "dialog.windowCrash.working": "Work is still running. Quitting stops it.",
+  "dialog.windowCrash.tryAgain": "Try again",
+  "dialog.windowCrash.quit": "Quit",
   "notice.aSession": "A session",
   "notice.waiting.title": "Waiting for you",
   "notice.waiting.badge": "{count} waiting",
@@ -131,5 +137,9 @@
   "schedule.why.error": "The session ended on an error.",
   "alert.plain": "ShanFlow needs you",
   "alert.waiting": "Waiting on you · {desktop}",
-  "alert.done": "Done · {desktop}"
+  "alert.done": "Done · {desktop}",
+  "remote.loopRefused": "ShanFlow: Start /loop on your computer.",
+  "remote.configRefused": "ShanFlow: Change settings on your computer.",
+  "remote.notSent": "ShanFlow: Not sent. Try again on your computer.",
+  "remote.attachmentNotSent": "ShanFlow: Your text was sent, but the attachment wasn't. Add it on your computer."
 }

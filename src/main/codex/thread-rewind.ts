@@ -2,6 +2,7 @@
 import { codexAgentSessionId, codexThreadId } from '@shared/codex'
 import { logger } from '../platform/logger'
 import type { ForkFate, RewindFate } from '../ports'
+import { folderKey, type GuidedThreads } from './adopted-threads'
 import { classifyRpcError } from './errors'
 import type { CodexThreadsAccess } from './history'
 import type { TurnWorkStore } from './m3-seams'
@@ -22,7 +23,8 @@ const errorText = (err: unknown): string => (err instanceof Error ? err.message 
 export class CodexThreadRewind {
   public constructor(
     private readonly access: CodexThreadsAccess,
-    private readonly turnWork?: TurnWorkStore | undefined
+    private readonly turnWork?: TurnWorkStore | undefined,
+    private readonly guided?: Pick<GuidedThreads, 'delete'> | undefined
   ) {}
 
   public async forkBefore(agentSessionId: string, anchor: string | undefined): Promise<ForkFate> {
@@ -59,6 +61,9 @@ export class CodexThreadRewind {
       await release(rpc, threadId)
     }
     this.access.markUnloaded(threadId)
+    this.guided?.delete(folderKey(threadId))
+    const ranHere = this.turnWork?.read(codexAgentSessionId(threadId))[beforeTurnId] !== undefined
+    if (!ranHere) this.guided?.delete(threadId)
   }
 
   private async fork(rpc: RpcConnection, agentSessionId: string, lastTurnId: string | undefined, dropped: ReadonlySet<string>): Promise<ForkFate> {

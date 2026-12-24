@@ -1,12 +1,13 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { isolatedIn, type Session } from '@shared/protocol'
+import { sessionEngine } from '@shared/engines'
 import { shortcut } from '@shared/shortcuts/registry'
 import type { useStore } from '../../store'
 import type { PaletteScope } from '../../store/slices/shell'
 import type { RosterGlyph } from '../lib/presence'
 import { stepZoom } from '../../fontScale'
 import { activateRail, type RailTarget } from '../../rail'
-import { DetailsGlyph, FilesGlyph, GlobeGlyph, SquareKanban, TerminalToolGlyph } from '../icons'
+import { DetailsGlyph, FilesGlyph, Fork, GlobeGlyph, SquareKanban, TerminalToolGlyph } from '../icons'
 import { openBoardPanel } from '../board/BoardMoreRow'
 import { chordLabel } from '../lib/chords'
 import { openRecent } from '../titlebar/recent-roster'
@@ -15,13 +16,13 @@ import { contextReadout } from '../titlebar/context-readout'
 import { sessionEngineOf } from '../../store/context-window'
 import { remoteOffered } from '../../store/remote-status'
 import { turnRunning } from '../../store/session-status'
-import { moveHeld, moveHeldBy, moveHeldTip } from '../../store/worktree-move'
+import { moveHeld, moveHeldBy, moveHeldTip, turnHolds } from '../../store/worktree-move'
+import { forkEngines } from '../worktree/fork-engines'
 import { lastSession, renameActive } from '../../session-nav'
 import { stepPlace } from '../../place-nav'
 import { askToPush } from '../../shortcuts/menu-bindings'
 import { openDeleteSheet, openGroupMenu } from '../sidebar/openGroupMenu'
 import { openWorkflow } from '../composer/app-commands'
-import { focusedProject } from '../../store/slices/project-focus'
 import { getT } from '../../i18n'
 import { PaletteIcon, type PaletteIconName } from './icons'
 import { boundRows, runBound } from './boundRows'
@@ -77,7 +78,6 @@ function schedulePromptHere(s: AppState): void {
 function findHowToRun(s: AppState): void {
   const pid =
     s.sessions.find((x) => x.id === s.activeId)?.projectId ??
-    focusedProject(s) ??
     s.selectedProjectId ??
     s.projects.find((p) => p.workspaceId === s.activeWorkspaceId)?.id
   if (!pid) return void s.addProject()
@@ -121,6 +121,7 @@ export function hereActions(s: AppState): Row[] {
       ? []
       : [row('move-group', t('chrome.palette.moveToGroup'), () => openGroupMenu(s), { icon: 'move', words: ['group'] })]),
     ...(session.parentId || session.worktree || session.enteredWorktree ? [] : [moveToWorktreeRow(s, session)]),
+    ...(forkEngines(s, sessionEngine(session)).length ? [forkToWorktreeRow(s, session)] : []),
     row('new-worktree', t('chrome.palette.newWorktree'), () => s.startWorktreeName(session.projectId), { icon: 'plus', also: project?.name, words: ['isolated', 'branch'] }),
     row('delete', t('chrome.palette.deleteSession'), () => openDeleteSheet(s), { icon: 'del', words: ['remove'] })
   ]
@@ -135,6 +136,17 @@ function moveToWorktreeRow(s: AppState, session: Session): Row {
     words: ['worktree', 'isolate', 'branch']
   })
   return held ? { ...r, held: true, tip: moveHeldTip(held, session.id) } : r
+}
+
+function forkToWorktreeRow(s: AppState, session: Session): Row {
+  const t = getT()
+  const held = turnHolds(s, session.id)
+  const r = row('fork-worktree', t('chrome.palette.forkToWorktree'), () => s.startForkToWorktree(session.id), {
+    icon: <Fork />,
+    also: held ? moveHeld().toLowerCase() : undefined,
+    words: ['worktree', 'isolate', 'branch', 'copy']
+  })
+  return held ? { ...r, held, tip: moveHeldTip(session, session.id) } : r
 }
 
 const rail = (s: AppState, id: RailTarget, label: string, icon: React.ReactNode): Row =>

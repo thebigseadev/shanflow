@@ -28,6 +28,8 @@ import { useT } from '../../i18n'
 import { Button } from '../controls'
 import { prHost } from '../review/reviewLogic'
 import { ProjectRequests } from '../requests/ProjectRequests'
+import { RequestLink } from '../requests/RequestLink'
+import { useOpenRequest } from '../requests/useOpenRequest'
 import { RequestsSection } from '../requests/RequestsSection'
 
 const G = ({ children }: { children: React.ReactNode }) => (
@@ -159,6 +161,8 @@ function ChangesSection({ session }: { session: Session }) {
     void probe(sid)
     return () => unwatch(sid)
   }, [sid, watch, unwatch, probe])
+  const { request } = useOpenRequest(sid, !!ch?.isGit)
+  const listedBelow = useStore((s) => s.createdRequests.requests.some((r) => r.sessionId === sid && r.url === request?.url))
   if (!ch?.isGit) return null
   const own = !!isolatedIn(session)
   const files = ch.files.length
@@ -185,7 +189,8 @@ function ChangesSection({ session }: { session: Session }) {
             <span className="t q">{t('chrome.details.noChanges')}</span>
           </div>
         )}
-        {files > 0 && (
+        {request && !listedBelow && <RequestLink className="btn sm" request={request} />}
+        {files > 0 && !request && (
           <Button
             small
             aria-disabled={!!why}

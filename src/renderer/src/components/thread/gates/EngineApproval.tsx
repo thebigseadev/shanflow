@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { PermissionDecision } from '@shared/protocol'
+import type { PermissionDecision, PermissionRequest } from '@shared/protocol'
 import { ENGINE_NAME } from '@shared/engines'
 import { useStore, type ThreadItem } from '../../../store'
 import { sessionEngineOf } from '../../../store/context-window'
+import { useShownLabel } from '../../lib/profile-name'
 import { trace } from '../../lib/trace'
 import { useT } from '../../../i18n'
 import { ApprovalBody, DangerActs, DangerLine, PermAside } from './approval-bodies'
@@ -19,11 +20,19 @@ const log = trace('thread')
 
 type PermItem = Extract<ThreadItem, { role: 'permission' }>
 
+function useShownRequest(request: PermissionRequest): PermissionRequest {
+  const { approvalKind, browserProfile, summary, detail } = request
+  const switches = approvalKind === 'browserProfile'
+  const shown = useShownLabel(switches || !!browserProfile)
+  if (switches) return { ...request, summary: shown(summary), detail: shown(detail) }
+  return browserProfile ? { ...request, browserProfile: shown(browserProfile) } : request
+}
+
 export function EngineApproval({ item }: { item: PermItem }) {
   const t = useT()
   const answerStore = useStore((s) => s.answer)
   const engine = useStore((s) => sessionEngineOf(s, s.activeId))
-  const { request } = item
+  const request = useShownRequest(item.request)
   const answer = (decision: PermissionDecision): void => {
     log('permission-answer', { id: request.id, decision, kind: request.approvalKind })
     void answerStore(request.id, decision)

@@ -11,6 +11,7 @@ export function workspaceHandlers(
   | 'createWorkspace'
   | 'renameWorkspace'
   | 'setWorkspaceColor'
+  | 'saveProjectOrder'
   | 'removeWorkspace'
   | 'moveProjectToWorkspace'
   | 'saveWorkspaceTabs'
@@ -25,6 +26,7 @@ export function workspaceHandlers(
     createWorkspace: (name: string) => changed(ctx.workspaceStore.createWorkspace(name)),
     renameWorkspace: (workspaceId: string, name: string) => changed(ctx.workspaceStore.renameWorkspace(workspaceId, name)),
     setWorkspaceColor: (workspaceId, color) => ctx.workspaceStore.setWorkspaceColor(workspaceId, color),
+    saveProjectOrder: (workspaceId, projectIds) => ctx.workspaceStore.saveProjectOrder(workspaceId, projectIds),
     removeWorkspace: async (workspaceId: string) => {
       if (workspaceId !== DEFAULT_WORKSPACE_ID) {
         const projects = ctx.manager.projectAdmin.listProjects().filter((p) => p.workspaceId === workspaceId)

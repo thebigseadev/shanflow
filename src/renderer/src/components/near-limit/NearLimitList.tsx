@@ -7,7 +7,7 @@ import { sessionStatus } from '../../store/session-status'
 import { EngineMark } from '../engines/EngineMark'
 import { StatusGlyph } from '../lib/StatusGlyph'
 import { Facts } from '../lib/FactDot'
-import { effectiveStatus, rosterGlyph, type RosterGlyph } from '../lib/presence'
+import { rosterGlyph, type RosterGlyph } from '../lib/presence'
 import { nearLimitSessionState, nearLimitStopped, nearLimitStopTip, type NearLimitListing, type NearLimitRow } from '../lib/near-limit'
 import { getT, useT } from '../../i18n'
 import { Button } from '../controls'
@@ -58,8 +58,8 @@ function useRowSession(
   const project = useStore((s) => s.projects.find((p) => p.id === session?.projectId))
   const fallback: SessionStatus = session?.status ?? 'idle'
   const glyph = useStore((s) => {
-    const status = effectiveStatus(sessionStatus(s, id) ?? fallback, s.tasks[id])
-    return rosterGlyph(status, s.unseen[id] ?? false, s.offline[id] ?? false)
+    const status = sessionStatus(s, id) ?? fallback
+    return rosterGlyph(status === 'idle' && row.tasks > 0 ? 'running' : status, s.unseen[id] ?? false, s.offline[id] ?? false)
   })
   const state = nearLimitSessionState(row, session?.lastActiveAt ?? now, now)
   const where = project ? `${state} — ${project.name}` : state

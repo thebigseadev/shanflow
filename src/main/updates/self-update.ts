@@ -81,10 +81,11 @@ export class SelfUpdate {
     return this.now;
   }
 
-  public restart(quit: () => void): void {
-    if (!this.restartable()) return;
+  public restart(quit: () => void): boolean {
+    if (!this.restartable()) return false;
     this.restartAsked = true;
     quit();
+    return true;
   }
 
   public quitDismissed(): void {

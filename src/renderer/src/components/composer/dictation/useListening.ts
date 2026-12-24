@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
-import type { DictationLang } from '@shared/protocol'
+import type { DictationLang, DictationUnheard } from '@shared/protocol'
 import { onDictationFeed } from '../../../store/slices/dictation'
 import type { RichInputHandle } from '../RichInput'
 import { MicError, openMic, type Mic } from './mic'
@@ -20,19 +20,19 @@ export interface Composer {
   onSend(): void
 }
 
-export function useListening(cx: Composer, onFailed: () => void) {
+export function useListening(cx: Composer, onCut: (why: 'failed' | 'notsent' | DictationUnheard) => void) {
   const [phase, setPhaseState] = useState<DictPhase>('off')
   const [ready, setReady] = useState(false)
   const phaseRef = useRef<DictPhase>('off')
   const mic = useRef<Mic | null>(null)
   const holdRow = useHeldHeight(cx.cbarRef, phase !== 'off')
   const heard = useRef(false)
-  const settled = useRef<(() => void) | null>(null)
+  const heldSends = useRef<(() => void)[]>([])
   const latest = useRef(cx)
-  const failed = useRef(onFailed)
+  const cut = useRef(onCut)
   useLayoutEffect(() => {
     latest.current = cx
-    failed.current = onFailed
+    cut.current = onCut
   })
 
   const setPhase = (p: DictPhase): void => {
@@ -43,31 +43,32 @@ export function useListening(cx: Composer, onFailed: () => void) {
     mic.current?.close()
     mic.current = null
   }
-  const end = (words: 'keep' | 'drop', allHeard = false): void => {
-    latest.current.rich.current?.dictate({ end: words })
+  const end = (run: 'heard' | 'dropped' | DictationUnheard): void => {
+    latest.current.rich.current?.dictate({ end: run === 'dropped' ? 'drop' : 'keep' })
     latest.current.sync()
     setPhase('off')
-    if (allHeard) settled.current?.()
-    settled.current = null
+    const sends = heldSends.current.splice(0)
+    if (run === 'heard') sends.forEach((send) => send())
+    else if (run !== 'dropped') cut.current(run === 'lastwords' && sends.length ? 'notsent' : run)
   }
 
-  const stop = (): Promise<void> => {
-    if (phaseRef.current === 'off') return Promise.resolve()
-    return new Promise((resolve) => {
-      const prior = settled.current
-      settled.current = () => (prior?.(), resolve())
-      if (phaseRef.current === 'settling') return
-      closeMic()
-      setPhase('settling')
-      void api.stopDictation()
-    })
+  const stop = (): void => {
+    if (phaseRef.current !== 'listening') return
+    closeMic()
+    setPhase('settling')
+    void api.stopDictation()
   }
+  const stopToSend = (): Promise<void> =>
+    new Promise((resolve) => {
+      heldSends.current.push(resolve)
+      stop()
+    })
 
   const cancel = (): void => {
     if (phaseRef.current === 'off') return
     closeMic()
     void api.cancelDictation()
-    end('drop')
+    end('dropped')
   }
 
   const listen = async (lang: DictationLang, wanted: Wanted): Promise<ListenOutcome> => {
@@ -107,14 +108,14 @@ export function useListening(cx: Composer, onFailed: () => void) {
           return latest.current.sync()
         }
         if (e.type === 'dictation.ready') return setReady(true)
-        if (e.type === 'dictation.settled') return void (phaseRef.current === 'settling' && end('keep', !e.unheard))
+        if (e.type === 'dictation.settled') return void (phaseRef.current === 'settling' && end(e.unheard ?? 'heard'))
         if (phaseRef.current === 'off') return
         cancel()
-        failed.current()
+        cut.current('failed')
       }),
     []
   )
   useEffect(() => () => closeMic(), [])
 
-  return { phase, phaseRef, ready, heard, latest, stop, cancel, listen }
+  return { phase, phaseRef, ready, heard, latest, stop, stopToSend, cancel, listen }
 }

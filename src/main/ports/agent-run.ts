@@ -13,6 +13,7 @@ import type {
   ElicitationAnswer,
   EnteredWorktree,
   McpServerStatus,
+  PermissionAutoDenial,
   PermissionMode,
   PlanUsage,
   PromptImage,
@@ -74,6 +75,7 @@ export interface ToolPermissionRequest {
   toolUseId?: string | undefined
   approval?: EngineApproval | undefined
   signal?: AbortSignal | undefined
+  anchor?: QuestionAnchor | undefined
   foreign?: true | undefined
 }
 
@@ -160,6 +162,7 @@ export interface RunCallbacks extends SubAgentCallbacks {
         anchor?: QuestionAnchor
       ) => Promise<string[][] | null>)
     | undefined
+  onAutoDenied?: ((denial: PermissionAutoDenial, anchor: QuestionAnchor) => void) | undefined
   elicit?: ((req: McpElicitationRequest, signal: AbortSignal) => Promise<ElicitationAnswer>) | undefined
   onOwnMessage?: (() => void) | undefined
   appTools: readonly AppToolServer[]

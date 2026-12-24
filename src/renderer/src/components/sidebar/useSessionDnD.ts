@@ -37,9 +37,11 @@ export type GroupDnd = HeaderDnd & {
   onBandDrop: (e: React.DragEvent) => void
 }
 
-type Over = { id: string; overId: string | null; after: boolean }
+export type Over = { id: string; overId: string | null; after: boolean }
 
-const lowerHalf = (e: React.DragEvent): boolean => {
+export const lineOf = (o: Over | null, id: string): Line => (o?.overId === id ? (o.after ? ' drop-after' : ' drop-before') : '')
+
+export const lowerHalf = (e: React.DragEvent): boolean => {
   const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
   return e.clientY - rect.top > rect.height / 2
 }
@@ -149,14 +151,14 @@ export function useSessionDnD({
         log('dnd-start', { kind: 'session', id: s.id })
         setDrag({ id: s.id, overId: null, after: false })
       },
-      over: (e, s) => {
+      over: (e, s, onKid) => {
         const { drag, gdrag } = live.current
         const lead = gdrag ?? drag
         if (!lead || !(gdrag ? isTop(s) : samePlace(lead.id, s))) return
         e.stopPropagation()
         if (lead.id === s.id || (!gdrag && movingOf(lead.id).some((x) => x.id === s.id))) return
         e.preventDefault()
-        aim(lead, !!gdrag, s.id, lowerHalf(e))
+        aim(lead, !!gdrag, s.id, onKid || lowerHalf(e))
       },
       drop: (e, s) => {
         const { drag, gdrag, projSessions } = live.current
@@ -183,7 +185,6 @@ export function useSessionDnD({
     [manual, projectId, reorderSessions, arrangeTop]
   )
 
-  const lineOf = (o: Over | null, id: string): Line => (o?.overId === id ? (o.after ? ' drop-after' : ' drop-before') : '')
   const dropClassOf = (id: SessionId): Reorder['dropClass'] => (drag?.id === id ? ' dragging' : lineOf(drag, id) || lineOf(gdrag, id))
 
   const ungroupZoneDnd: HeaderDnd = {

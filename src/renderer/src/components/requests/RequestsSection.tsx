@@ -21,7 +21,7 @@ export function RequestsSection({ sessionId, projectId, wholeOpen, onWhole }: {
   const [more, setMore] = useState(false)
   const t = useT()
   const any = mine.length > 0
-  useRequestReads('session', sessionId, any)
+  useRequestReads('session', sessionId)
   useEffect(() => {
     if (any) void loadHome(projectId)
   }, [any, projectId, loadHome])

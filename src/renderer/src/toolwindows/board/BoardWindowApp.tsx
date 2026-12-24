@@ -2,8 +2,10 @@
 import { useEffect, useMemo } from 'react'
 import type { ToolScope } from '@shared/protocol'
 import { ToolWindowFrame } from '../ToolWindowFrame'
+import { pressed } from '../toolKeys'
 import { useToolPush } from '../toolPush'
 import { useT } from '../../i18n'
+import { openFocusedFind } from '../../shortcuts/findTargets'
 import { BoardHostProvider } from '../../components/board/board-host'
 import { BoardBody, boardHead, useBoardItemSlide } from '../../components/board/BoardBody'
 import { useLocalListSplit } from '../../components/lib/placement/ListLayout'
@@ -25,6 +27,13 @@ export function BoardWindowApp({ scope }: { scope: ToolScope | null }): React.JS
   const lt = useBoardItemSlide(board, on ? itemNumber : null, stop)
   const head = boardHead(board, itemNumber, !stop.beside && !lt.cover)
   useEffect(rereadSessionsOnFocus, [])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (!e.defaultPrevented && pressed('find', e) && openFocusedFind()) e.preventDefault()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
   useEffect(() => {
     document.title = projectName ? t('board.windowTitle', { project: projectName }) : t('board.title')
   }, [t, projectName])

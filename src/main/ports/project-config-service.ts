@@ -23,6 +23,7 @@ export interface ProjectConfigService {
   saveClaudeMd(projectPath: string, content: string): void
   listMcpServers(projectPath: string): McpServerInfo[]
   readMcpOverrides(projectPath: string): string[]
+  readEngineDisabledMcp(projectPath: string): string[]
   listMcpServerConfigs(projectPath: string): McpServerFull[]
   userMcpServers(): Record<string, McpServerConfig>
   readSkillUsage(): Record<string, SkillUse>

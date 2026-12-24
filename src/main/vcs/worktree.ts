@@ -1,19 +1,20 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { randomUUID } from 'crypto'
-import { homedir } from 'os'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from 'fs'
-import { readdir, rm } from 'fs/promises'
+import { existsSync, readFileSync, realpathSync } from 'fs'
+import { copyFile, mkdir, readdir, rm } from 'fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'path'
 import type { WorktreeFacts } from '@shared/protocol'
 import { logger } from '../platform/logger'
 import { writerPath } from '../allowed-root'
 import { appendExcludeLine } from './git-exclude'
-import { git } from './worktree-git'
+import { git, gitOrSentence, gitSentence } from './worktree-git'
 import { releaseAppLock } from './worktree-list'
 
+export { copyChanges } from './worktree-copy'
 export { listWorktrees, lockWorktree, unlockWorktree } from './worktree-list'
 
 const wlog = logger('worktree')
+const SEED_COPIES = 8
 
 export async function agentRepo(cwd: string, destination?: string): Promise<{ head: string; roots: string[] } | undefined> {
   if (destination && !writerPath(cwd, destination)) throw new Error('The worktree would be outside this folder.')
@@ -55,12 +56,6 @@ async function excludeFromCheckout(projectPath: string, dir: string): Promise<vo
   appendExcludeLine(join(resolve(projectPath, common), 'info', 'exclude'), `/${rel.split(sep).join('/')}/`)
 }
 
-function gitSentence(e: unknown): string {
-  const text = e instanceof Error ? e.message : String(e)
-  const line = text.split('\n').map((l) => l.trim()).find((l) => /^(fatal|error):/.test(l))
-  return (line ?? text).replace(/^(fatal|error):\s*/, '').replaceAll(homedir(), '~')
-}
-
 async function removeFolder(projectPath: string, wtPath: string): Promise<void> {
   try {
     await git(projectPath, ['worktree', 'remove', '--force', '--force', wtPath])
@@ -78,7 +73,7 @@ export async function removeWorktree(
 ): Promise<void> {
   await releaseAppLock(projectPath, wtPath).catch((e) => wlog.warn(`lock not released for ${wtPath}: ${gitSentence(e)}`))
   if (opts.force) await removeFolder(projectPath, wtPath)
-  else await git(projectPath, ['worktree', 'remove', wtPath])
+  else await git(projectPath, ['-c', 'status.showUntrackedFiles=all', 'worktree', 'remove', wtPath])
   if (opts.deleteBranch) {
     try {
       await git(projectPath, ['branch', opts.forceDeleteBranch ? '-D' : '-d', opts.deleteBranch])
@@ -93,7 +88,7 @@ export async function worktreeFacts(
   branch: string,
   base: string
 ): Promise<WorktreeFacts> {
-  const status = await git(wtPath, ['status', '--porcelain'])
+  const status = await git(wtPath, ['status', '--porcelain', '--untracked-files=all'])
   const lines = status.split('\n').filter(Boolean)
   const untrackedFiles = lines.filter((l) => l.startsWith('??')).length
   const uncommittedFiles = lines.length - untrackedFiles
@@ -104,7 +99,7 @@ export async function worktreeFacts(
       .split('\n')
       .filter(Boolean)
       .filter((r) => r !== `refs/heads/${branch}`)
-    const out = await git(wtPath, ['rev-list', '--count', branch, ...refs.map((r) => `^${r}`)])
+    const out = await git(wtPath, ['rev-list', '--count', branch, 'HEAD', ...refs.map((r) => `^${r}`)])
     branchOnlyCommits = parseInt(out.trim(), 10) || 0
   } catch (e) {
     wlog.warn(`branch-only count failed: ${e instanceof Error ? e.message : String(e)}`, branch)
@@ -145,14 +140,6 @@ export async function carryChanges(projectPath: string, wtPath: string): Promise
   await dropStash(projectPath, tag)
 }
 
-async function gitOrSentence(cwd: string, args: string[]): Promise<string> {
-  try {
-    return await git(cwd, args)
-  } catch (e) {
-    throw new Error(gitSentence(e))
-  }
-}
-
 async function stashEntry(cwd: string, tag: string): Promise<{ sha: string; ref: string } | undefined> {
   const out = await git(cwd, ['stash', 'list', '--format=%H %gd %gs'])
   const line = out.split('\n').find((l) => l.endsWith(`: ${tag}`))
@@ -182,22 +169,25 @@ export async function seedWorktree(projectPath: string, wtPath: string): Promise
   if (!existsSync(includeFile)) return 0
   const patterns = parseIgnoreSyntax(readFileSync(includeFile, 'utf8'))
   if (patterns.length === 0) return 0
-  const ignored = (await git(projectPath, ['ls-files', '--others', '--ignored', '--exclude-standard']))
-    .split('\n')
+  const ignored = (await git(projectPath, ['ls-files', '-z', '--others', '--ignored', '--exclude-standard']))
+    .split('\0')
     .filter(Boolean)
   let copied = 0
-  for (const rel of ignored) {
-    if (!matchesInclude(patterns, rel)) continue
-    const src = join(projectPath, rel)
-    const dst = join(wtPath, rel)
-    try {
-      mkdirSync(dirname(dst), { recursive: true })
-      copyFileSync(src, dst)
-      copied++
-    } catch (e) {
-      wlog.warn(`seed copy failed for ${rel}: ${e instanceof Error ? e.message : e}`)
+  const waiting = ignored.values()
+  const copyNext = async (): Promise<void> => {
+    for (const rel of waiting) {
+      if (!matchesInclude(patterns, rel)) continue
+      const dst = join(wtPath, rel)
+      try {
+        await mkdir(dirname(dst), { recursive: true })
+        await copyFile(join(projectPath, rel), dst)
+        copied++
+      } catch (e) {
+        wlog.warn(`seed copy failed for ${rel}: ${e instanceof Error ? e.message : e}`)
+      }
     }
   }
+  await Promise.all(Array.from({ length: SEED_COPIES }, copyNext))
   wlog.info(`seeded ${copied} file(s) into ${wtPath}`)
   return copied
 }

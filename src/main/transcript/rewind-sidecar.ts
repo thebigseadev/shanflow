@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { app } from 'electron'
 import { join } from 'path'
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'fs'
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'fs'
+import { appendLines } from '../platform/append-lines'
 
 let dirReady = false
 function dir(): string {
@@ -23,10 +24,16 @@ function file(agentSessionId: string): string {
   return p
 }
 
+const changes = new Map<string, number>()
+const changed = (agentSessionId: string): void => void changes.set(agentSessionId, rewindVersion(agentSessionId) + 1)
+
+export const rewindVersion = (agentSessionId: string): number => changes.get(agentSessionId) ?? 0
+
 export function recordRewindRoot(agentSessionId: string, deadRoot: string): void {
   if (!agentSessionId || !deadRoot) return
   try {
-    appendFileSync(file(agentSessionId), JSON.stringify({ deadRoot }) + '\n', 'utf8')
+    appendLines(file(agentSessionId), JSON.stringify({ deadRoot }) + '\n')
+    changed(agentSessionId)
   } catch {
   }
 }
@@ -59,7 +66,9 @@ export function loadRewindRoots(agentSessionId: string): string[] {
 export function discardRewindRoots(agentSessionId: string): void {
   try {
     const f = file(agentSessionId)
-    if (existsSync(f)) rmSync(f)
+    if (!existsSync(f)) return
+    rmSync(f)
+    changed(agentSessionId)
   } catch {
   }
 }

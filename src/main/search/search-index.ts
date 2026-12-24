@@ -2,7 +2,8 @@
 import { statSync } from 'fs'
 import { ownRoot, type HistoryPage, type SearchHit, type Session } from '@shared/protocol'
 import { isClaudeSession } from '@shared/engines'
-import { MAX_READ_BYTES, transcriptPath } from '../transcript'
+import { MAX_READ_BYTES, movedInOnePass, transcriptPath } from '../transcript'
+import { rewindVersion } from '../transcript/rewind-sidecar'
 import { yieldToEventLoop } from '../transcript/stream'
 import { SearchTextCache, type CachedSession } from './search-text-cache'
 import { mayMention, readClaudePage, searchTranscripts, type ScanItems, type SearchableSession } from './transcript-search'
@@ -57,17 +58,19 @@ export class SearchIndex {
   }
 
   private indexedAll(sessions: readonly Session[]): Indexed[] {
-    return sessions.flatMap((s) => (s.agentSessionId ? [this.indexedOf(s, s.agentSessionId)] : []))
+    const findMoved = movedInOnePass()
+    return sessions.flatMap((s) => (s.agentSessionId ? [this.indexedOf(s, s.agentSessionId, findMoved)] : []))
   }
 
-  private indexedOf(s: Session, agentSessionId: string): Indexed {
+  private indexedOf(s: Session, agentSessionId: string, findMoved: ReturnType<typeof movedInOnePass>): Indexed {
     const base = { sessionId: s.id, agentSessionId, lastActiveAt: s.lastActiveAt ?? 0, projectPath: ownRoot(s) }
     if (!isClaudeSession(s)) return base
-    const transcript = this.paths.get(agentSessionId) ?? transcriptPath(base.projectPath, agentSessionId)
+    const transcript = this.paths.get(agentSessionId) ?? transcriptPath(base.projectPath, agentSessionId, findMoved)
     this.paths.set(agentSessionId, transcript)
     const st = statSync(transcript, { throwIfNoEntry: false })
     if (!st) return { ...base, missing: true }
-    return { ...base, transcript, version: `${st.size}:${st.mtimeMs}`, ...(st.size > MAX_READ_BYTES && { large: true }) }
+    const version = `${st.size}:${st.mtimeMs}`
+    return { ...base, transcript, version, rewinds: rewindVersion(agentSessionId), ...(st.size > MAX_READ_BYTES && { large: true }) }
   }
 
   private fill(sessions: Indexed[]): void {

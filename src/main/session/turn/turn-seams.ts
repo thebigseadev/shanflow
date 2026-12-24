@@ -3,7 +3,7 @@ import type { ScheduleCoreRef } from '../schedule/schedule-core'
 import type { BoardCoreRef } from '../board/board-core'
 import type { ScheduleGate } from '../schedule/schedule-gate'
 import type { AgentEvent, AgentQuestion, ElicitationAnswer, ScheduleNote } from '@shared/protocol'
-import type { McpElicitationRequest, PermissionOutcome, ToolPermissionRequest, UserInputAsk } from '../../ports'
+import type { McpElicitationRequest, PermissionOutcome, SettledEntry, ToolPermissionRequest, UserInputAsk } from '../../ports'
 import type { StatusFacts } from '../status/status-authority'
 import type { AsyncQuestions } from '../gates/async-questions'
 import type { CardGrants } from '../gates/card-grants'
@@ -23,6 +23,7 @@ export interface TurnGates {
     toolUseId: string,
     ask?: UserInputAsk
   ): Promise<string[][] | null>
+  recordSettled(sessionId: string, entry: SettledEntry): void
   elicit(sessionId: string, req: McpElicitationRequest, signal: AbortSignal): Promise<ElicitationAnswer>
   readonly asyncQuestions: Pick<AsyncQuestions, 'asked' | 'replied'>
   holdGates(sessionId: string): boolean
@@ -39,7 +40,8 @@ export interface AgentMessaging extends CrossSessionSends {
   isQueuePaused(sessionId: string): boolean
   enqueuePrompt(sessionId: string, item: Omit<OwnQueued, 'seq'>): void
   queuedSessionIds(): string[]
-  takeHeldReport(sessionId: string): string | undefined
+  heldReport(sessionId: string): string | undefined
+  heldReportCarried(sessionId: string): void
 }
 
 export interface TurnSeams {

@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { QuestionAnchor } from '../ports'
 import type { ServerNotification } from './server/protocol/ServerNotification'
 import type { JsonValue } from './server/protocol/serde_json/JsonValue'
 import type { FileUpdateChange } from './server/protocol/v2/FileUpdateChange'
@@ -49,6 +50,11 @@ export class ItemIndex {
   public lastStarted(threadId: string, turnId: string): string | undefined {
     const latest = this.latest.get(threadId)
     return latest?.turnId === turnId ? latest.itemId : undefined
+  }
+
+  public lastIn(threadId: string): QuestionAnchor | undefined {
+    const latest = this.latest.get(threadId)
+    return latest && { turnId: latest.turnId, afterItemId: latest.itemId }
   }
 
   public clear(): void {

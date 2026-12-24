@@ -5,7 +5,7 @@ import { useStore } from '../../store'
 import { CapCard } from '../composer/CapList'
 import { RosterMcpPanel, rosterDetailOf } from '../composer/RosterMcpPanel'
 import type { RosterMcp } from '../composer/useRosterMcp'
-import { STATE_TEXT } from '../mcp/mcp-list-copy'
+import { STATE_TEXT, neverReported } from '../mcp/mcp-list-copy'
 import type { RowSignIns } from '../mcp/useRowSignIns'
 import { withSignIn } from './mcp-sign-in-row'
 import { AgySignInButton, signsInThroughAgy } from '../mcp/AgySignInButton'
@@ -26,7 +26,8 @@ export function engineRows(mcp: RosterMcp, signIns: RowSignIns): McpRow[] {
         : state === 'unknown'
           ? t('chrome.details.unknownWhy', { engine: ENGINE_NAME[roster.engine] })
           : STATE_TEXT[state]
-    const row = withSignIn({ name: s.name, label: s.name, health: HEALTH[state] ?? 'checking', tip }, s, signIns, roster.capabilities.connectorKind)
+    const status = neverReported(roster.engine, state) ? {} : { health: HEALTH[state] ?? 'checking', tip }
+    const row = withSignIn({ name: s.name, label: s.name, ...status }, s, signIns, roster.capabilities.connectorKind)
     return signsInThroughAgy(roster.engine, s) ? { ...row, line2: <AgySignInButton onSignIn={signIns.inAgy} /> } : row
   })
 }

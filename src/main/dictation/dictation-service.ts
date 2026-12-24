@@ -116,7 +116,7 @@ export class DictationService {
 
   private giveUp(): void {
     log.warn(this.ready ? 'no last words in time' : 'stopped before the speech model was ready')
-    this.deps.emit({ type: 'dictation.settled', unheard: !this.ready })
+    this.deps.emit({ type: 'dictation.settled', unheard: this.ready ? 'lastwords' : 'notready' })
     if (this.ready) this.dispose()
     else this.cancel()
   }

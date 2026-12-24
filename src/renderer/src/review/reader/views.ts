@@ -1,14 +1,16 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject, type ReactNode } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, type MutableRefObject, type ReactNode, type RefObject } from 'react'
 import type { LineRange } from '../../fileviewer/fileFind'
 import type { Line } from '../../components/diff/diffTokens'
 import type { FileModel } from './model'
 import { findingRow, hitClasses, slotRows, tickRows, type FindingTick, type ReaderFinding } from './findings'
 import type { Row } from './rows'
+import { placeAt, placeY, type Place, type Tops } from './geometry'
 
 export interface ViewNav {
   toChange: (b: number) => void
   toRow: (key: number) => void
+  keepPlace: () => void
 }
 
 export interface ViewProps {
@@ -21,6 +23,8 @@ export interface ViewProps {
   onFold: (key: string, count: number) => void
   marks: Map<number, LineRange[]> | undefined
   navRef: MutableRefObject<ViewNav | null>
+  placeRef: MutableRefObject<Place | null>
+  wentRef: MutableRefObject<string | null>
   findings?: ViewFindings | undefined
 }
 
@@ -31,6 +35,31 @@ export interface ViewFindings {
   scrollKey: string | null
   hidden: boolean
   slot?: ((f: ReaderFinding, cur: boolean) => ReactNode) | undefined
+}
+
+export function useKeepPlace(
+  { placeRef, wrap }: Pick<ViewProps, 'placeRef' | 'wrap'>,
+  rows: Row[],
+  topsRef: { current: Tops },
+  paneRef: RefObject<HTMLElement | null>
+): { keepPlace: () => void; holdPlace: () => void } {
+  const openedAt = useRef<number | null>(null)
+  const save = (): void => {
+    const y = paneRef.current!.scrollTop
+    if (y !== openedAt.current || !placeRef.current) placeRef.current = placeAt(rows, topsRef.current, y)
+  }
+  const close = useEffectEvent(save)
+  const restore = (): void => {
+    if (!placeRef.current) return
+    paneRef.current!.scrollTop = placeY(rows, topsRef.current, placeRef.current) ?? 0
+    openedAt.current = paneRef.current!.scrollTop
+  }
+  const open = useEffectEvent(restore)
+  useLayoutEffect(() => open(), [wrap])
+  useLayoutEffect(() => () => close(), [])
+  useLayoutEffect(() => () => void (openedAt.current = null), [rows])
+  const holdPlace = (): void => void (paneRef.current!.scrollTop === openedAt.current && restore())
+  return { keepPlace: save, holdPlace }
 }
 
 export function scrollPaneTo(pane: HTMLElement, y: number): void {
@@ -76,7 +105,8 @@ export function useFrame(fn: () => void): () => void {
 export function useFindingMarks(
   rows: Row[],
   f: ViewFindings | undefined,
-  toRow: (row: number) => void
+  toRow: (row: number) => void,
+  wentRef: ViewProps['wentRef']
 ): { hits: Map<number, string> | undefined; ticks: FindingTick[] | undefined; below: Map<number, ReactNode> | undefined } {
   const items = f?.items
   const curId = f?.curId
@@ -92,12 +122,12 @@ export function useFindingMarks(
     }
     return out
   }, [rows, items, curId, slot])
-  const went = useRef<string | null>(null)
   const key = f?.scrollKey ?? null
   useLayoutEffect(() => {
     const cur = items?.find((x) => x.id === curId)
-    if (!key || went.current === key || !cur) return
-    went.current = key
+    if (!key) wentRef.current = null
+    if (!key || wentRef.current === key || !cur) return
+    wentRef.current = key
     const row = findingRow(rows, cur)
     requestAnimationFrame(() => toRow(row))
   })

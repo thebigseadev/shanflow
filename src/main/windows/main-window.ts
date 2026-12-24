@@ -7,6 +7,8 @@ import { EmitGate, isRendererReload } from '../platform/emit-gate'
 import { logger } from '../platform/logger'
 import { isDev, openLinksExternally, quitOnCtrlQ, sharedWindowOptions } from './window-shared'
 import { CrashLoopTracker, memoryNote, pickRendererMemory, type RendererMemory } from './web-containment'
+import { CrashRecord } from './crash-record'
+import { askAfterCrashes, askingAfterCrashes } from './crash-message'
 import { LiveTaskLedger } from './live-task-ledger'
 import { OpenGateLedger } from './open-gate-ledger'
 import { onViewerWindows } from './viewer-windows'
@@ -22,6 +24,7 @@ const WAITING_OVERLAY =
 
 let mainWindow: BrowserWindow | null = null
 const crashLoop = new CrashLoopTracker()
+const crashRecord = new CrashRecord()
 const MEMORY_SAMPLE_MS = 15_000
 let rendererMemory: RendererMemory | undefined
 let memoryTimer: NodeJS.Timeout | undefined
@@ -84,6 +87,7 @@ export function showSession(sessionId: string | undefined): void {
 
 export function reopenMainWindow(why: string): void {
   wlog.info(`main window raised: ${why}`)
+  if (askingAfterCrashes()) return
   if (!mainWindow) {
     createWindow()
     return
@@ -157,6 +161,7 @@ let hooks: MainWindowHooks
 
 export function wireMainWindow(h: MainWindowHooks): void {
   hooks = h
+  crashRecord.watchGraphics()
 }
 
 function closeOtherWindows(): void {
@@ -172,12 +177,15 @@ function sampleRendererMemory(): void {
 function onRendererGone(details: Electron.RenderProcessGoneDetails): void {
   emitGate.suspend()
   shownSession.set(null)
-  rlog.error(`render process gone: reason=${details.reason} exitCode=${details.exitCode} ${memoryNote(rendererMemory, Date.now())}`)
+  const now = Date.now()
+  crashRecord.rendererGone(details, memoryNote(rendererMemory, now), now)
   rendererMemory = undefined
   if (details.reason === 'clean-exit') return
   if (!crashLoop.shouldReload(Date.now())) {
     rlog.error('renderer crash loop — not reloading; relaunch required')
     rendererDead = true
+    crashLoop.clear()
+    void askAfterCrashes(mainWindow!, crashRecord.everLoaded, () => reopenMainWindow('try again after crashes'))
     return
   }
   if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
@@ -204,6 +212,7 @@ export function createWindow(): void {
     }
   })
 
+  crashRecord.windowCreated(mainWindow.webContents)
   hooks.onWebContents(mainWindow.webContents)
   quitOnCtrlQ(mainWindow.webContents)
   routeAppCommands(mainWindow, (id) => emit({ type: 'menu.command', id }))
@@ -235,6 +244,7 @@ export function createWindow(): void {
   let loaded = false
   mainWindow.webContents.on('did-start-navigation', (details) => {
     if (isRendererReload(details)) {
+      crashRecord.loadBegan()
       emitGate.suspend()
       shownSession.set(null)
       if (loaded) hooks.onRendererReload()

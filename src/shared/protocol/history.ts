@@ -9,7 +9,7 @@ import type { AgentQuestion, BoardReviewNote, InboundDelivery, MessageProvenance
 import type { ModelId } from './models'
 import type { FamilyRelation, StoredNestRecord, UserNest } from './nesting'
 import type { FailureKind, TurnNotice } from './notice'
-import type { PermissionRequest, PlanRecord, PlanStep } from './permissions'
+import type { GateCancelReason, PermissionAutoDenial, PermissionRequest, PlanRecord, PlanStep } from './permissions'
 import type { TerminalOutputPart } from './terminal'
 import type { TimelineGloss } from './time-machine'
 
@@ -59,7 +59,11 @@ export type HistoryItem =
       at?: number
     }
   | { kind: 'carried'; id?: string; from: AgentEngine; entries: CarriedEntry[] }
-  | { kind: 'denied'; id: string; request: PermissionRequest }
+  | SettledCard
+
+export type SettledCard =
+  | { kind: 'denied' | 'cancelled'; id: string; request: PermissionRequest; reason?: GateCancelReason | undefined }
+  | { kind: 'auto-denied'; id: string; denial: PermissionAutoDenial }
 
 export type CarriedEntry =
   | { kind: 'prompt' | 'answer' | 'summary'; text: string }

@@ -9,6 +9,7 @@ export type ScheduleSessionCore = Pick<
   | 'sessionRemoved'
   | 'sessionArchived'
   | 'list'
+  | 'runningIn'
   | 'view'
   | 'plan'
   | 'save'

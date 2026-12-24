@@ -2,6 +2,7 @@
 import type { PermissionMode } from '@shared/protocol'
 import type { SiteAnswer } from '../../ports'
 import { browserError } from '../errors'
+import { isMoneySite } from '../money-sites'
 import { opensSites } from '../site-access'
 import { chromeError } from './errors'
 
@@ -14,7 +15,7 @@ export class SiteGrants {
   public constructor(private readonly modeOf: (sessionId: string) => PermissionMode | undefined) {}
 
   public allows(sessionId: string, host: string, own = false): boolean {
-    return this.granted(sessionId, host, own) || (this.modeOf(sessionId) === 'bypass' && !has(this.denied, sessionId, host))
+    return this.granted(sessionId, host, own) || (this.modeOf(sessionId) === 'bypass' && !isMoneySite(host) && !has(this.denied, sessionId, host))
   }
 
   private granted(sessionId: string, host: string, own: boolean): boolean {
@@ -24,6 +25,7 @@ export class SiteGrants {
   public covers(sessionId: string, host: string, own: boolean): boolean {
     if (this.granted(sessionId, host, own)) return true
     if (has(this.denied, sessionId, host)) throw browserError.userDeclined(host)
+    if (isMoneySite(host)) return false
     const mode = this.modeOf(sessionId)
     const opens = own && opensSites(mode)
     if (opens) add(this.opened, sessionId, host)

@@ -51,7 +51,7 @@ export class SiteGate {
     const host = outsideHost(page.url)
     const seen = agentPage(page)
     if (host === null || access.granted(page.sessionId, host, own)) return seen
-    return bypass && !access.deniedThisTurn(page.sessionId, host) ? seen : { ...seen, outside: host }
+    return bypass && access.unasked(page.sessionId, host) ? seen : { ...seen, outside: host }
   }
 
   private async ask(ctx: BrowserToolContext, site: Site, signal: AbortSignal): Promise<void> {

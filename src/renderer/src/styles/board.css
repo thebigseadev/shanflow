@@ -15,6 +15,26 @@
   flex-direction: column;
 }
 
+.ladder-head .right:has(> .bd-find) {
+  flex: 1 0 auto;
+  justify-content: flex-end;
+}
+.ladder-head .right > .bd-find {
+  flex: 1 0 80px;
+  width: 80px;
+  max-width: 220px;
+}
+@container (width < 480px) {
+  .ladder-head:has(.bd-find) .nm {
+    display: none;
+  }
+  .ladder-head:has(.bd-find) .bd-rev {
+    margin-left: -6px;
+  }
+}
+.bd-find input {
+  text-overflow: ellipsis;
+}
 .bd-rev {
   display: inline-flex;
   align-items: center;
@@ -392,12 +412,15 @@
 .bd-grp.empty .bd-grph {
   color: var(--text-3);
   font-weight: var(--fw-regular);
+}
+.bd-grph:disabled {
   cursor: default;
 }
-.bd-grp.empty .bd-grph:hover {
+.bd-grph:disabled:hover {
   background: none;
 }
-.bd-grp.empty .bd-grph .bd-g {
+.bd-grph:disabled .bd-g,
+.bd-lt .cv:disabled {
   visibility: hidden;
 }
 .bd-cards {

@@ -12,7 +12,7 @@ export interface PushFlow {
   busy: boolean
   failure: PushFailure | null
   note: PushNote | null
-  push(): Promise<void>
+  push(): Promise<boolean>
   fix(req: PushFixRequest): Promise<PushFixResult | null>
   dismiss(): void
 }
@@ -76,7 +76,7 @@ export function usePushFlow(sessionId: string | null, onSettled: () => void): Pu
     [sessionId, onSettled]
   )
 
-  const push = useCallback(async () => void (await run((sid) => window.api.pushBranch(sid))), [run])
+  const push = useCallback(async () => (await run((sid) => window.api.pushBranch(sid)))?.kind === 'ok', [run])
   const fix = useCallback((req: PushFixRequest) => run((sid) => window.api.runPushFix(sid, req)), [run])
   const dismiss = useCallback(() => setState((s) => (s.busy ? s : IDLE)), [])
 

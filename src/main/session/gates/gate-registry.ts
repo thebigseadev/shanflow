@@ -11,13 +11,13 @@ import type {
   StartAnswer
 } from '@shared/protocol'
 import type {
-  AnsweredQuestionEntry,
   AnsweredQuestionStore,
   ExternalUrlOpener,
   UserInputAsk,
   McpElicitationRequest,
   NestRecordStore,
   PermissionOutcome,
+  SettledEntry,
   ToolPermissionRequest
 } from '../../ports'
 import { ElicitationBroker } from './elicitation-broker'
@@ -54,7 +54,6 @@ const glog = logger('gate-registry')
 const answersOf = (reply: QuestionReply): string[][] | null =>
   reply === QUESTION_HELD || reply === QUESTION_DISMISSED ? null : reply
 
-
 export class GateRegistry {
   private readonly broker: PermissionBroker
   public readonly cardGrants: CardGrants
@@ -85,7 +84,11 @@ export class GateRegistry {
         this.note(sessionId, { kind: 'expired', card, label, ...(immediate ? { immediate } : {}) })
     }
     this.sendTrust = new SendTrustRegistry(emit, sessions)
-    this.broker = new PermissionBroker(emit, status, policies, sessions, { expiry, acceptEdits: extras.acceptEdits })
+    this.broker = new PermissionBroker(emit, status, policies, sessions, {
+      expiry,
+      acceptEdits: extras.acceptEdits,
+      record: (id, entry) => this.recordSettled(id, entry)
+    })
     this.cardGrants = this.broker.grants
     this.messaging = new MessagingBroker(emit, status, expiry)
     this.starts = new StartGateBroker(emit, status, expiry)
@@ -93,7 +96,7 @@ export class GateRegistry {
     this.questions = new QuestionBroker(emit, status)
     this.asyncQuestions = new AsyncQuestions(emit, {
       send: (id, text, answer) => extras.sendOwnPrompt(id, text, answer),
-      record: (id, entry) => this.recordAnswered(id, entry),
+      record: (id, entry) => this.recordSettled(id, entry),
       count: (kind) => extras.usage?.count(kind)
     })
     this.elicitations = new ElicitationBroker(emit, status, extras.urlOpener, expiry)
@@ -180,7 +183,7 @@ export class GateRegistry {
     const questions = parseQuestions(input)
     if (this.answeredUnattended(sessionId, questions)) return QUESTION_UNATTENDED_ANSWER
     const reply = await this.questions.ask(sessionId, questions, toolUseId, signal)
-    this.recordAnswered(sessionId, answeredEntry(questions, toolUseId, reply))
+    this.recordSettled(sessionId, answeredEntry(questions, toolUseId, reply))
     if (reply === QUESTION_HELD) return QUESTION_HANDOFF_NOTE
     const answers = answersOf(reply)
     return answers ? formatAnswers(questions, answers) : null
@@ -194,11 +197,11 @@ export class GateRegistry {
   ): Promise<string[][] | null> {
     if (this.answeredUnattended(sessionId, questions)) return questions.map(() => [QUESTION_UNATTENDED_ANSWER])
     const reply = await this.questions.ask(sessionId, questions, toolUseId, signal)
-    this.recordAnswered(sessionId, answeredEntry(questions, toolUseId, reply, anchor))
+    this.recordSettled(sessionId, answeredEntry(questions, toolUseId, reply, anchor))
     return answersOf(reply)
   }
 
-  private recordAnswered(sessionId: string, entry: AnsweredQuestionEntry | undefined): void {
+  public recordSettled(sessionId: string, entry: SettledEntry | undefined): void {
     const agentSessionId = this.sessions.getSession(sessionId)?.agentSessionId
     if (entry && agentSessionId) this.extras.answeredQuestions?.record(agentSessionId, entry)
   }
@@ -216,8 +219,9 @@ export class GateRegistry {
     const held = now ? undefined : this.questions.answerHeld(requestId, answers)
     if (now || held) this.extras.usage?.count(answers ? 'question.answered' : 'question.dismissed')
     if (now) this.onGateSettled(now.sessionId, requestId)
-    else if (held?.prompt) await this.tellAgent({ sessionId: held.sessionId, prompt: held.prompt })
-    return now ?? held ?? (sessionId ? this.asyncQuestions.answer(sessionId, requestId, answers) : undefined)
+    if (held?.prompt) await this.tellAgent({ sessionId: held.told.sessionId, prompt: held.prompt })
+    if (held) this.recordSettled(held.told.sessionId, held.entry)
+    return now ?? held?.told ?? (sessionId ? this.asyncQuestions.answer(sessionId, requestId, answers) : undefined)
   }
 
   private async tellAgent(held: HeldAnswer | undefined): Promise<void> {

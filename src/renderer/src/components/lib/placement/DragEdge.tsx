@@ -31,7 +31,8 @@ export function DragEdge({ side = 'left', label, min = floor, max, width, set, l
     el.setAttribute('aria-valuenow', String(Math.round(width())))
   }
   const put = (w: number): void => {
-    set(Math.round(Math.max(min(), Math.min(w, max()))))
+    const to = Math.round(Math.max(min(), Math.min(w, max())))
+    if (to !== Math.round(width())) set(to)
     aria()
   }
   const reset = (): void => {
@@ -53,21 +54,24 @@ export function DragEdge({ side = 'left', label, min = floor, max, width, set, l
     const zoom = docZoom()
     const lo = min()
     const hi = Math.max(lo, max())
-    let last: number | null = null
+    const fit = (px: number): number => Math.round(Math.max(lo, Math.min(px, hi)))
+    const start = fit(w0)
+    let last = start
     el.setPointerCapture?.(e.pointerId)
     el.classList.add('drag')
     document.body.classList.add('edge-dragging', 'panel-dragging', ...(vertical ? ['edge-rows'] : []))
     const move = (ev: PointerEvent): void => {
-      const w = Math.round(Math.max(lo, Math.min(w0 + (sign * ((vertical ? ev.clientY : ev.clientX) - x0)) / zoom, hi)))
+      const w = fit(w0 + (sign * ((vertical ? ev.clientY : ev.clientX) - x0)) / zoom)
+      if (w === last) return
       last = w
       ;(live ?? set)(w)
       el.setAttribute('aria-valuenow', String(w))
     }
     const end = (): void => {
       endDrag.current = null
-      if (live && last != null) {
+      if (live) {
         live(null)
-        set(last)
+        if (last !== start) set(last)
       }
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)

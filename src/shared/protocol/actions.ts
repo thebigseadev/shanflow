@@ -38,6 +38,7 @@ export interface ActionCard {
   agentType?: string
   prompt?: string
   background?: true
+  browserProfile?: string
   nextStep?: NextStep | undefined
   codeReview?: CodeReviewCall | undefined
 }

@@ -2,7 +2,7 @@
 import { useEffect, useRef } from 'react'
 import { useDismiss } from '../lib/overlay/useDismiss'
 import { PushConfirm } from './PushConfirm'
-import { dropPushAsk, usePushAsk } from './pushAsk'
+import { dropPushAsk, settlePushAsk, usePushAsk } from './pushAsk'
 import './integrate.css'
 
 export function PushAskConfirm({
@@ -12,7 +12,7 @@ export function PushAskConfirm({
 }: {
   sessionId: string | null
   busy: boolean
-  onPush: () => Promise<void>
+  onPush: () => Promise<boolean>
 }): React.JSX.Element | null {
   const ask = usePushAsk()
   const ref = useRef<HTMLDivElement>(null)
@@ -28,7 +28,7 @@ export function PushAskConfirm({
         commits={ask.commits}
         busy={busy}
         disabled={busy}
-        onPush={() => void onPush().catch(() => {}).finally(dropPushAsk)}
+        onPush={() => void onPush().then((pushed) => settlePushAsk(ask, pushed), dropPushAsk)}
         onCancel={dropPushAsk}
       />
     </div>

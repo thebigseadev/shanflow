@@ -2,6 +2,7 @@
 import type { DiffLine } from './actions'
 import type { BaseEvent, SessionWorktree } from './domain'
 import type { FileContent } from './file-viewer'
+import type { CreatedRequest } from './requests'
 import type { DiffIgnore, DiffLayout, DiffScope, MdView } from './settings'
 
 export type ChangeType = 'M' | 'A' | 'D' | 'N' | 'R'
@@ -97,6 +98,8 @@ export type VcsActionResult =
   | { kind: 'ok' }
   | { kind: 'refused'; reason: 'turn-running' | 'session-gone' }
   | { kind: 'failed'; message: string }
+
+export type CreatePrResult = VcsActionResult | { kind: 'ok'; request: CreatedRequest }
 
 export type PushReason =
   | 'ssh-key-refused'
@@ -219,7 +222,7 @@ export interface VcsApi {
   commitChanges(sessionId: string, paths: string[], message: string): Promise<VcsActionResult>
   pushBranch(sessionId: string): Promise<PushResult>
   runPushFix(sessionId: string, req: PushFixRequest): Promise<PushFixResult>
-  createPr(sessionId: string, draft: PrDraft): Promise<VcsActionResult>
+  createPr(sessionId: string, draft: PrDraft): Promise<CreatePrResult>
 }
 
 export interface ReviewApi {

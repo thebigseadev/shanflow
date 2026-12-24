@@ -1,5 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { execFile } from 'child_process'
+import { existsSync } from 'fs'
+import { join } from 'path'
 import { promisify } from 'util'
 import type { UnpushedCommit, VcsState } from '@shared/protocol'
 import { isGitRepo, gitBranch } from '../changes/git-exec'
@@ -89,9 +91,16 @@ async function renameSources(cwd: string, paths: string[]): Promise<string[]> {
   return sources
 }
 
+async function addable(cwd: string, paths: string[]): Promise<string[]> {
+  const out = await git(cwd, ['diff', '--cached', '--name-only', '--diff-filter=D', '--no-renames', '-z'])
+  const removed = new Set(out.split('\0'))
+  return paths.filter((p) => !removed.has(p) || existsSync(join(cwd, p)))
+}
+
 export async function commit(cwd: string, paths: string[], message: string): Promise<void> {
   if (paths.length === 0) throw new Error('No files selected to commit')
-  await git(cwd, ['add', '--', ...paths])
+  const toAdd = await addable(cwd, paths)
+  if (toAdd.length) await git(cwd, ['add', '--', ...toAdd])
   await git(cwd, ['commit', '-m', message, '--', ...paths, ...(await renameSources(cwd, paths))])
 }
 

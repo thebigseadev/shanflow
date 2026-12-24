@@ -2,7 +2,7 @@
 import { app } from 'electron'
 import { join } from 'path'
 import { closeSync, existsSync, mkdirSync, openSync, readSync, rmSync, statSync } from 'fs'
-import { appendFile } from 'fs/promises'
+import { appendFile, rm } from 'fs/promises'
 import type { FrameContentBlock } from '../history/transcript-frame'
 
 export interface ThinkingRecord {
@@ -119,7 +119,9 @@ export function discardThinkingSidecar(sessionId: string): void {
   loaded.delete(sessionId)
   try {
     const f = file(sessionId)
-    if (existsSync(f)) rmSync(f)
+    rmSync(f, { force: true })
+    const writing = writeChains.get(f)
+    if (writing) writeChains.set(f, writing.then(() => rm(f, { force: true })).catch(() => {}))
   } catch {
   }
 }

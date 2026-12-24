@@ -8,6 +8,7 @@ import type { DockHeadVM } from './review/reviewVm'
 import { RecapRow } from './changes/RecapRow'
 import { PanelIntegrate } from './changes/PanelIntegrate'
 import { IntegrateMenu } from './changes/IntegrateMenu'
+import { ListPrReceipt } from './changes/ListPrReceipt'
 import { HistoryMaster } from './changes/HistoryMaster'
 import { CommitScope, commitFileOnScreen } from './changes/CommitScope'
 import { useChangesDockVm, type ChangesDockVM } from './changes/useChangesDockVm'
@@ -108,25 +109,28 @@ function PanelFoot(props: {
   dock: ChangesDockVM
   activeId: string | null
   listed: boolean
-  onCommit: () => void
 }): React.JSX.Element | null {
-  const { dock, activeId, listed, onCommit } = props
+  const { dock, activeId, listed } = props
   const t = useT()
+  const dirty = !!dock.changes?.files.length
+  const onCommit = (): void => dock.openReview('commit')
+  const onOpenPr = (): void => dock.openReview('pr')
   if (dock.readOnly) return null
   if (dock.worktree != null && activeId != null)
     return (
       <div className="panel-foot">
-        <IntegrateMenu sessionId={activeId} worktree={dock.worktree} />
+        <IntegrateMenu sessionId={activeId} worktree={dock.worktree} vcs={dock.vcs} dirty={dirty} onCommit={onCommit} onOpenPr={onOpenPr} />
       </div>
     )
   if (!listed) return null
   return (
     <PanelIntegrate
+      sessionId={activeId}
       vcs={dock.vcs}
       pushBusy={dock.push.busy}
-      commitBlocked={dock.branchScoped && !dock.changes?.files.length ? t('chrome.changes.nothingToCommit') : undefined}
+      commitBlocked={dock.branchScoped && !dirty ? t('chrome.changes.nothingToCommit') : undefined}
       onCommit={onCommit}
-      onOpenPr={() => dock.openReview('pr')}
+      onOpenPr={onOpenPr}
       onPush={dock.push.push}
     />
   )
@@ -181,10 +185,6 @@ export function ChangesPanel(): React.JSX.Element {
   }
   const { lastTurn, turnScoped, scopeToLastTurn } = useLastTurnFrame(activeId, branchScoped, setRevScope)
   const commitBoxOpen = commitOpen && !branchScoped
-  const commitNow = (): void => {
-    if (branchScoped) setRevScope({ kind: 'working' })
-    void dock.openReview('commit')
-  }
 
   useEffect(() => {
     if (!activeId) return
@@ -274,6 +274,7 @@ export function ChangesPanel(): React.JSX.Element {
         <ListCommitFoot activeId={activeId} />
       ) : (
         <>
+          <ListPrReceipt />
           <ListFoot
             sessionId={activeId}
             findings={findings}
@@ -281,7 +282,7 @@ export function ChangesPanel(): React.JSX.Element {
             recap={!branchScoped && files.length > 0}
             onModeChange={saveRecapMode}
           />
-          <PanelFoot dock={dock} activeId={activeId} listed={files.length > 0} onCommit={commitNow} />
+          <PanelFoot dock={dock} activeId={activeId} listed={files.length > 0} />
         </>
       )}
       {pushAsk}

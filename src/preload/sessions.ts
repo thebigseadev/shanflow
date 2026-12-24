@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { BridgeFn, ImageApi, SearchApi, SessionApi } from '@shared/protocol'
+import type { BridgeFn, ImageApi, PinApi, SearchApi, SessionApi } from '@shared/protocol'
 import { command } from './command'
 
-export const sessionCommands: { [K in keyof (SessionApi & ImageApi & SearchApi)]: BridgeFn<K> } = {
+export const sessionCommands: { [K in keyof (SessionApi & PinApi & ImageApi & SearchApi)]: BridgeFn<K> } = {
   listSessions: command('listSessions'),
   listRunning: command('listRunning'),
   createSession: command('createSession'),
@@ -31,6 +31,8 @@ export const sessionCommands: { [K in keyof (SessionApi & ImageApi & SearchApi)]
   listArchivedSessions: command('listArchivedSessions'),
   deleteSessions: command('deleteSessions'),
   moveSession: command('moveSession'),
+  pinSession: command('pinSession'),
+  savePinOrder: command('savePinOrder'),
   searchSessions: command('searchSessions'),
   warmSearch: command('warmSearch')
 }

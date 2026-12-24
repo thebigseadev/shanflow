@@ -35,6 +35,7 @@ interface TaskRecord {
   readonly id: string
   startedAt?: number
   isAgent: boolean
+  background?: boolean
   wakesSession: boolean
   model?: string
   shape?: { phases: number; agents: number }
@@ -100,8 +101,21 @@ export class TaskEventMapper {
     const frame = asTaskFrame(msg)
     if (!frame) return false
     if (frame.subtype === 'task_notification') this.settleNotification(frame, live)
-    else if (live || (frame.subtype === 'task_updated' && isTerminalTaskStatus(frame.patch?.status))) this.emitFrame(frame)
+    else if (live || this.outlivesStop(frame)) this.emitFrame(frame)
     return true
+  }
+
+  private outlivesStop(frame: Exclude<TaskFrameMsg, TaskNotificationMsg>): boolean {
+    switch (frame.subtype) {
+      case 'background_tasks_changed':
+        return true
+      case 'task_started':
+        return this.tasks.get(frame.task_id)?.background === true
+      case 'task_updated':
+        return isTerminalTaskStatus(frame.patch?.status)
+      case 'task_progress':
+        return false
+    }
   }
 
   public emitSubAgentText(parentId: string, text: string, error: string | undefined): void {
@@ -149,8 +163,10 @@ export class TaskEventMapper {
       case 'task_progress':
         return this.emitProgress(frame)
       case 'background_tasks_changed':
-        for (const t of frame.tasks)
+        for (const t of frame.tasks) {
+          this.recordOf(t.task_id).background = true
           this.emit({ type: 'task.updated', sessionId: this.sessionId, taskId: t.task_id, patch: { isBackgrounded: true } })
+        }
         return
     }
   }

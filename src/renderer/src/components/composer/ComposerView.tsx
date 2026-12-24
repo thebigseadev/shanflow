@@ -16,6 +16,7 @@ import { FileChip } from '../lib/FileChip'
 import { useStore } from '../../store'
 import { StartFixSeat, startFixKind } from '../newsession/StartFix'
 import { type ComposerVM } from './useComposer'
+import { useSessionDrop } from './useSessionDrop'
 import { chordLabel, keyTip } from '../lib/chords'
 import { openFileFromEvent } from '../lib/openFile'
 import { useT } from '../../i18n'
@@ -124,6 +125,7 @@ export function ComposerView({ cx }: { cx: ComposerVM }): React.JSX.Element {
     onUndo
   } = cx
   const dict = useDictation(cx)
+  const drop = useSessionDrop(cx)
   const marks = usePageNotes(newSession)
   const activeId = useStore((s) => s.activeId)
   const turns = useTurnList(activeId ?? '')
@@ -151,10 +153,11 @@ export function ComposerView({ cx }: { cx: ComposerVM }): React.JSX.Element {
           <Peeks refPeek={refPeek} termPeek={termPeek} />
           {refTip.tip && <RefTip tip={refTip.tip} />}
           <div
-            className="cbox"
+            className={`cbox${drop.over ? ' drag-over' : ''}`}
             data-testid={TEST_IDS.composerBox}
-            onDrop={attach.dropFiles}
-            onDragOver={(e) => e.preventDefault()}
+            onDrop={drop.onDrop}
+            onDragOver={drop.onDragOver}
+            onDragLeave={drop.onDragLeave}
             onKeyDownCapture={turns.onKey}
             onMouseOver={refTip.onMouseOver}
             onMouseOut={refTip.onMouseOut}

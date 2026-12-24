@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { PermissionMode } from '@shared/protocol'
 import type { ChromeTabEvent, ProfileLink, SiteAnswer, SiteAsk } from '../../ports'
-import { raceSignal, withTimeout } from '../abort'
+import { abortReason, raceSignal, withTimeout } from '../abort'
 import { browserError, browserNote, clip } from '../errors'
 import type { Cdp } from '../cdp/lease'
+import { AttachedTabs } from './attached-tabs'
 import { letGo, showPointer, TabPointers, userTookOver, type TabPointer } from './chrome-pointer'
 import { PageMemory, type PageMemo } from '../cdp/page-memory'
 import { ChromeNetwork } from './chrome-network'
@@ -47,7 +48,7 @@ const ENABLES = ['Page.enable', 'DOM.enable', 'Accessibility.enable', 'Network.e
 
 export class ChromeTabs {
   private readonly memory = new PageMemory()
-  private readonly attached = new Map<string, Set<number>>()
+  private readonly attached = new AttachedTabs()
   private readonly loads = new Map<number, () => void>()
   private readonly pointers = new TabPointers()
   private readonly owner = new PageOwner()
@@ -95,7 +96,7 @@ export class ChromeTabs {
 
   public async close(sessionId: string, tabId: number, signal: AbortSignal): Promise<void> {
     await this.deps.link.request('tabs.close', { group: this.group(sessionId), tabId }, signal)
-    this.attached.get(sessionId)?.delete(tabId)
+    this.attached.forget(tabId)
     this.owner.closed(tabId)
     this.forgetPage(tabId)
     this.memory.forget(String(tabId))
@@ -128,11 +129,10 @@ export class ChromeTabs {
   }
 
   public release(sessionId: string): void {
-    for (const tabId of this.attached.get(sessionId) ?? []) {
-      void letGo(this.cdpOf(sessionId, tabId)).finally(() => this.deps.link.request('cdp.detach', { tabId }).catch(() => {}))
+    for (const [tabId, setup] of this.attached.take(sessionId)) {
+      void setup.then(() => letGo(this.cdpOf(sessionId, tabId)).finally(() => this.detachUnlessRetaken(tabId))).catch(() => {})
       this.forgetPage(tabId)
     }
-    this.attached.delete(sessionId)
     this.grants.endTurn(sessionId)
   }
 
@@ -153,7 +153,7 @@ export class ChromeTabs {
   private async held(sessionId: string, tabId: number, tab: ChromeTab | null, signal: AbortSignal): Promise<TabOp> {
     if (!tab) throw chromeError.notTheirs(String(tabId))
     const cdp = this.cdpOf(sessionId, tabId, signal)
-    await this.attach(sessionId, tabId, cdp, signal)
+    await this.attach(sessionId, tabId, signal)
     const pointer = this.pointers.of(tabId)
     pointer.taken = false
     await showPointer(cdp, pointer)
@@ -191,40 +191,44 @@ export class ChromeTabs {
   }
 
   private dropAll(): void {
-    for (const tabs of this.attached.values()) for (const tabId of tabs) this.forgetPage(tabId)
-    this.attached.clear()
+    for (const tabId of this.attached.takeAll()) this.forgetPage(tabId)
   }
 
   private answerDialog(tabId: number, params: unknown): void {
     const { type = 'alert', message = '' } = (params ?? {}) as { type?: string; message?: string }
-    const sessionId = this.sessionOf(tabId)
+    const sessionId = this.attached.sessionOf(tabId)
     if (sessionId === undefined) return
     const accept = type === 'alert'
-    const group = this.group(sessionId)
-    this.deps.link.request('cdp.send', { group, tabId, method: 'Page.handleJavaScriptDialog', params: { accept } }).catch(() => {})
+    this.deps.link.request('cdp.send', { group: this.group(sessionId), tabId, method: 'Page.handleJavaScriptDialog', params: { accept } }).catch(() => {})
     if (!accept) this.memory.note(String(tabId), browserNote.dialog(`tab ${tabId}`, type, message))
   }
 
-  private async attach(sessionId: string, tabId: number, cdp: Cdp, signal: AbortSignal): Promise<void> {
-    const tabs = this.attached.get(sessionId) ?? new Set<number>()
-    if (tabs.has(tabId)) return
-    await this.deps.link.request('cdp.attach', { group: this.group(sessionId), tabId }, signal)
-    tabs.add(tabId)
-    this.attached.set(sessionId, tabs)
-    for (const method of ENABLES) await cdp.send(method)
+  private attach(sessionId: string, tabId: number, signal: AbortSignal): Promise<void> {
+    if (signal.aborted) return Promise.reject(abortReason(signal))
+    return raceSignal(this.attached.ready(sessionId, tabId, () => this.setUp(sessionId, tabId)), signal)
+  }
+
+  private async setUp(sessionId: string, tabId: number): Promise<void> {
+    await this.deps.link.request('cdp.attach', { group: this.group(sessionId), tabId })
+    try {
+      for (const method of ENABLES) await this.cdpOf(sessionId, tabId).send(method)
+    } catch (e) {
+      await this.deps.link.request('cdp.detach', { tabId }).catch(() => {})
+      throw e
+    }
+  }
+
+  private async detachUnlessRetaken(tabId: number): Promise<void> {
+    if (this.attached.sessionOf(tabId) === undefined) await this.deps.link.request('cdp.detach', { tabId }).catch(() => {})
   }
 
   private async topLayerChanged(tabId: number): Promise<void> {
-    const sessionId = this.sessionOf(tabId)
+    const sessionId = this.attached.sessionOf(tabId)
     if (sessionId !== undefined && (await userTookOver(this.cdpOf(sessionId, tabId)))) this.pointers.of(tabId).taken = true
   }
 
-  private sessionOf(tabId: number): string | undefined {
-    return [...this.attached].find(([, tabs]) => tabs.has(tabId))?.[0]
-  }
-
   private pageLoaded(tabId: number): void {
-    const sessionId = this.sessionOf(tabId)
+    const sessionId = this.attached.sessionOf(tabId)
     const pointer = this.pointers.of(tabId)
     if (sessionId !== undefined && !pointer.taken) void showPointer(this.cdpOf(sessionId, tabId), pointer)
   }
@@ -245,7 +249,7 @@ export class ChromeTabs {
   private tabEvent(event: ChromeTabEvent): void {
     const page = String(event.tabId)
     if (event.kind === 'detached') {
-      for (const tabs of this.attached.values()) tabs.delete(event.tabId)
+      this.attached.forget(event.tabId)
       this.forgetPage(event.tabId)
       return
     }

@@ -47,6 +47,22 @@ export function inboundText(msg: SDKMessage): string {
     .trim()
 }
 
+interface UnreadableReadShape {
+  type?: string
+  isReplay?: boolean
+  isSynthetic?: boolean
+  file_attachments?: ReadonlyArray<unknown>
+  message?: { content?: string | ReadonlyArray<{ type?: string }> }
+}
+
+export function carriesUnreadable(msg: SDKMessage): boolean {
+  const m = msg as UnreadableReadShape
+  if (m.type !== 'user' || m.isReplay || m.isSynthetic) return false
+  if (m.file_attachments?.length) return true
+  const content = m.message?.content
+  return Array.isArray(content) && content.some((b) => b.type !== 'text' && b.type !== 'tool_result')
+}
+
 interface PermissionAnswerReadShape {
   subtype: 'success' | 'error'
   request_id: string
@@ -99,6 +115,25 @@ export function userPromptFrame(text: string): SDKMessage {
   } as SDKMessage
 }
 
+export function appNoticeFrame(text: string): SDKMessage {
+  return {
+    type: 'assistant',
+    message: {
+      id: `msg_${randomUUID()}`,
+      type: 'message',
+      role: 'assistant',
+      model: '<synthetic>',
+      content: [{ type: 'text', text }],
+      stop_reason: 'end_turn',
+      stop_sequence: null,
+      usage: { input_tokens: 0, output_tokens: 0 }
+    },
+    parent_tool_use_id: null,
+    uuid: randomUUID(),
+    session_id: ''
+  } as unknown as SDKMessage
+}
+
 export function shuttingDownFrame(cseId: string): SDKMessage {
   return {
     type: 'system',
@@ -134,7 +169,9 @@ export function bridgeCallbacks(p: BridgeCallbackParams): BridgeCallbacks {
     onInboundMessage: (msg) => {
       if (p.isReplayedEcho?.(msg)) return
       const text = inboundText(msg)
-      if (text) sink.onInboundPrompt(sessionId, text)
+      const unreadable = carriesUnreadable(msg)
+      if (text) sink.onInboundPrompt(sessionId, text, unreadable)
+      else if (unreadable) sink.onUnreadablePrompt(sessionId)
     },
     onPermissionResponse: (res) => {
       const answer = permissionAnswer(res)

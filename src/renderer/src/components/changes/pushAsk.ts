@@ -6,6 +6,7 @@ export interface PushAsk {
   sessionId: string
   branch: string
   commits: UnpushedCommit[]
+  onPushed?: () => void
 }
 
 let asked: PushAsk | null = null
@@ -26,6 +27,12 @@ const subscribe = (f: () => void): (() => void) => {
   return () => subs.delete(f)
 }
 const current = (): PushAsk | null => asked
+
+export const settlePushAsk = (ask: PushAsk, pushed: boolean): void => {
+  if (asked !== ask) return
+  dropPushAsk()
+  if (pushed) ask.onPushed?.()
+}
 
 export function usePushAsk(): PushAsk | null {
   return useSyncExternalStore(subscribe, current, current)

@@ -2,12 +2,13 @@
 import type { McpAuthOutcome, McpServerStatus } from '@shared/protocol'
 import { mcpCliCommand } from '@shared/mcp'
 import type { ExternalUrlOpener, McpAuthStart } from '../ports'
-import { withTimeout } from '../platform/with-timeout'
+import { isTimeout, withTimeout } from '../platform/with-timeout'
 import { logger } from '../platform/logger'
 import { loopbackPortOpen } from '../platform/loopback-port'
-import type { McpProjectHandles, McpRuntime } from './mcp-project-handles'
+import { ENGINE_ANSWER_MS, type McpProjectHandles, type McpRuntime } from './mcp-project-handles'
 
 export interface SignInWait {
+  answerMs: number
   totalMs: number
   pollMs: number
   closedMs: number
@@ -15,7 +16,14 @@ export interface SignInWait {
   portOpen(port: number): Promise<boolean>
 }
 
-const SIGN_IN_WAIT: SignInWait = { totalMs: 305_000, pollMs: 1_000, closedMs: 65_000, refusedMs: 5_000, portOpen: loopbackPortOpen }
+const SIGN_IN_WAIT: SignInWait = {
+  answerMs: ENGINE_ANSWER_MS,
+  totalMs: 305_000,
+  pollMs: 1_000,
+  closedMs: 65_000,
+  refusedMs: 5_000,
+  portOpen: loopbackPortOpen
+}
 const RECONNECT_TIMEOUT_MS = 10_000
 const STATUS_TIMEOUT_MS = 3_000
 
@@ -23,7 +31,8 @@ const log = logger('mcp/sign-in')
 const step = (name: string, what: string): void => log.info('sign-in ' + name + ': ' + what)
 
 const delay = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
-const failed = (e: unknown): McpAuthOutcome => ({ kind: 'failed', error: e instanceof Error ? e.message : String(e) })
+const failed = (e: unknown): McpAuthOutcome =>
+  isTimeout(e) ? { kind: 'failed' } : { kind: 'failed', error: e instanceof Error ? e.message : String(e) }
 
 const QUERY = new RegExp('\\?\\S*', 'g')
 const noQuery = (text: string): string => text.replace(QUERY, '?…')
@@ -97,7 +106,7 @@ export class McpProjectAuth {
     step(name, 'start')
     return this.handles
       .use(projectId, projectPath, async (first): Promise<McpAuthOutcome> => {
-        const start: McpAuthStart = (await first.mcpAuthenticate?.(name)) ?? { kind: 'unavailable' }
+        const start: McpAuthStart = (await this.answer(first.mcpAuthenticate?.(name))) ?? { kind: 'unavailable' }
         step(name, 'engine answered ' + start.kind)
         if (start.kind === 'unavailable' || start.kind === 'browser') return inTerminal('login', name, projectPath)
         if (start.kind === 'callback') {
@@ -119,7 +128,7 @@ export class McpProjectAuth {
   public signOut(projectId: string, projectPath: string, name: string): Promise<McpAuthOutcome> {
     return this.handles
       .use(projectId, projectPath, async (first): Promise<McpAuthOutcome> => {
-        if ((await first.mcpClearAuth?.(name)) !== 'cleared') return inTerminal('logout', name, projectPath)
+        if ((await this.answer(first.mcpClearAuth?.(name))) !== 'cleared') return inTerminal('logout', name, projectPath)
         await reconnectAll(this.othersThan(first), name)
         return { kind: 'signed-out' }
       })
@@ -133,6 +142,10 @@ export class McpProjectAuth {
         return (await statusOf(first, name)) ?? null
       })
       .catch(() => null)
+  }
+
+  private answer<T>(call: Promise<T> | undefined): Promise<T | undefined> {
+    return withTimeout(Promise.resolve(call), this.wait.answerMs)
   }
 
   private othersThan(first: McpRuntime): McpRuntime[] {

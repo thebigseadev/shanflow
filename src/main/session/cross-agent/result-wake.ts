@@ -19,12 +19,9 @@ export interface ResultWakeDeps {
   runTurn(req: TurnRequest): void
 }
 
-export function wakeWithResult(deps: ResultWakeDeps, sessionId: string, prompt: string, wake: WakeTask): void {
+export async function wakeWithResult(deps: ResultWakeDeps, sessionId: string, prompt: string, wake: WakeTask): Promise<void> {
   const steering = liveSteering(deps.runs, sessionId)
-  if (steering) {
-    void deps.pushSteer(steering, { sessionId, prompt }).catch(() => whenFree(deps, sessionId, prompt, wake))
-    return
-  }
+  if (steering) return deps.pushSteer(steering, { sessionId, prompt }).catch(() => whenFree(deps, sessionId, prompt, wake))
   if (deps.runs.isRunning(sessionId)) return whenFree(deps, sessionId, prompt, wake)
   try {
     deps.runTurn({ sessionId, prompt, perCall: {}, wake: [wake] })
@@ -33,6 +30,6 @@ export function wakeWithResult(deps: ResultWakeDeps, sessionId: string, prompt: 
   }
 }
 
-function whenFree(deps: ResultWakeDeps, sessionId: string, prompt: string, wake: WakeTask): void {
-  void deps.runs.released(sessionId).then(() => wakeWithResult(deps, sessionId, prompt, wake))
+function whenFree(deps: ResultWakeDeps, sessionId: string, prompt: string, wake: WakeTask): Promise<void> {
+  return deps.runs.released(sessionId).then(() => wakeWithResult(deps, sessionId, prompt, wake))
 }

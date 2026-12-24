@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AgentEvent, AgentQuestion, HistoryItem, QuestionAnswer } from '@shared/protocol'
 import { replyText } from '@shared/question-mask'
-import type { AnsweredQuestionEntry } from '../ports'
+import type { AnsweredQuestionEntry, SettledEntry } from '../ports'
 import type { ThreadItem } from './server/protocol/v2/ThreadItem'
 
 export type AgentMessage = Extract<ThreadItem, { type: 'agentMessage' }>
@@ -38,8 +38,8 @@ export class RepliedQuestions {
   }
 }
 
-export function asyncSettled(entries: AnsweredQuestionEntry[]): Map<string, AnsweredQuestionEntry> {
-  return new Map(entries.flatMap((e) => (e.turnId === undefined ? [[e.toolUseId, e] as const] : [])))
+export function asyncSettled(entries: SettledEntry[]): Map<string, AnsweredQuestionEntry> {
+  return new Map(entries.flatMap((e) => ('questions' in e && e.turnId === undefined ? [[e.toolUseId, e] as const] : [])))
 }
 
 function questionsOf(item: AgentMessage): AgentQuestion[] {

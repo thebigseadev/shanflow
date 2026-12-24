@@ -10,6 +10,7 @@ import type { EngineWorkflows } from '../workflows/engine-workflows'
 import type { CrossAgentHost, CrossAgents } from '../cross-agent/cross-agents'
 import type { IdleParkController } from '../warm/idle-park'
 import type { WarmParkManager } from '../warm/warm-park'
+import { autoDeniedEntry } from '../gates/settled-card'
 import { appToolServers } from './app-tool-servers'
 import type { StopUnsend } from './stop-unsend'
 import type { TurnConfigResolver } from './turn-config'
@@ -77,6 +78,7 @@ export class RunCallbackFactory {
       askQuestion: (input, toolUseId, signal) => gates.askQuestion(sessionId, input, toolUseId, signal),
       askUserInput: (questions, toolUseId, signal, anchor) =>
         gates.askUserInput(sessionId, questions, toolUseId, { signal, anchor }),
+      onAutoDenied: (denial, anchor) => gates.recordSettled(sessionId, autoDeniedEntry(denial, anchor)),
       elicit: (req, signal) => gates.elicit(sessionId, req, signal),
       onOwnMessage: () => gates.asyncQuestions.replied(sessionId),
       appTools: this.appTools,
@@ -106,7 +108,7 @@ export class RunCallbackFactory {
 
   private agentReported(sessionId: string, report: AgentReport): void {
     const { taskId, title, status, durationMs } = report
-    this.parts.wake?.(sessionId, buildTaskNotification(report), { taskId, toolUseId: taskId, kind: 'agent', title, status, durationMs })
+    void this.parts.wake?.(sessionId, buildTaskNotification(report), { taskId, toolUseId: taskId, kind: 'agent', title, status, durationMs })
   }
 
   private modeInEffect(sessionId: string, { mode, asked, refused }: ModeInEffect): void {

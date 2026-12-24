@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ActionCard, AgentEngine, AgentQuestion, BoardReviewNote, CarriedEntry, FileChange, HistoryItem, PlanStep } from '@shared/protocol'
 import { ENGINE_NAME } from '@shared/codex'
+import { isApprovalPrompt } from './approval-frame'
 import { isTurnChromeTool } from '@shared/tool-kind'
 
 export interface CarryText {
@@ -224,7 +225,7 @@ function readSections(lines: string[]): CarriedEntry[] {
     if (name === undefined) continue
     const body = name === USER ? readPrompt(lines, i) : readFenced(lines, i)
     i = body.next
-    entries.push(entryOf(name, body.text))
+    if (name !== USER || !isApprovalPrompt(body.text)) entries.push(entryOf(name, body.text))
   }
   return entries
 }

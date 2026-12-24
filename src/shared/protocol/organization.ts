@@ -17,6 +17,7 @@ export interface WorkspaceApi {
   createWorkspace(name: string): Promise<Workspace>
   renameWorkspace(workspaceId: WorkspaceId, name: string): Promise<void>
   setWorkspaceColor(workspaceId: WorkspaceId, color: WorkspaceColor): Promise<void>
+  saveProjectOrder(workspaceId: WorkspaceId, projectIds: ProjectId[]): Promise<void>
   removeWorkspace(workspaceId: WorkspaceId): Promise<WorkspaceTabs>
   moveProjectToWorkspace(projectId: ProjectId, workspaceId: WorkspaceId): Promise<void>
   saveWorkspaceTabs(tabs: WorkspaceTabs): Promise<void>

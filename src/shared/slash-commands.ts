@@ -17,6 +17,12 @@ export function isLoopCommand(text: string): boolean {
   return LOOP.test(text)
 }
 
+const CONFIG = /^\s*\/(?:config|settings)(?=\s|$)/
+
+export function isConfigCommand(text: string): boolean {
+  return CONFIG.test(text)
+}
+
 export function loopArgs(text: string): string {
   return text.replace(LOOP, '')
 }

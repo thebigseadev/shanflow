@@ -4,6 +4,7 @@ import { PhoneChannel } from './channel'
 import type { DeviceRecord, DeviceStore } from './devices'
 import type { PhoneIdentity } from './identity'
 import type { PairClaim, PairingWindow } from './pairing'
+import { firstSeenToday, type PhoneCount } from './phone-usage'
 import { CallError, PhoneRouter, UNBUILT, type PhoneCallHost } from './rpc-router'
 import type { SessionLedger } from './session-ledger'
 import {
@@ -34,6 +35,7 @@ export interface HubDeps {
   coalesceMs: number
   now(): number
   log(line: string): void
+  count: PhoneCount
   changed(): void
   waitingLeftOrUnpaired(): void
   via(sessionId: string, id: string, phone: string): void
@@ -173,7 +175,9 @@ export class PhoneHub {
       ...(workspaces ? { workspaces } : {})
     }
     ch.send(hello)
-    if (ch.device) this.seen(ch.device, lang)
+    if (!ch.device) return
+    if (firstSeenToday(ch.device, this.d.now())) this.d.count('phone.used')
+    this.seen(ch.device, lang)
   }
 
   private seen(device: DeviceRecord, lang: string | undefined): void {

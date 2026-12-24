@@ -31,7 +31,8 @@ export const chromeExtensionCommands: { [K in keyof ChromeExtensionApi]: BridgeF
   chromeExtensionOpenStore: command('chromeExtensionOpenStore'),
   chromeExtensionAnswerAsk: command('chromeExtensionAnswerAsk'),
   chromeExtensionRename: command('chromeExtensionRename'),
-  chromeExtensionForget: command('chromeExtensionForget')
+  chromeExtensionForget: command('chromeExtensionForget'),
+  chromeExtensionOwnNames: command('chromeExtensionOwnNames')
 }
 
 export const browserMenuCommands: { [K in keyof BrowserMenuApi]: BridgeFn<K> } = {

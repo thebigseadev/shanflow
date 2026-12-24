@@ -30,7 +30,7 @@ export interface TranscriptStore {
   discoverSessions(projectPath: string): DiscoveredSession[]
   getHistory(projectPath: string, agentSessionId: string, opts?: HistoryReadOpts): Awaitable<HistoryPage>
   getWorkflowAgentHistory(projectPath: string, ownerAgentSessionId: string, agentId: string): HistoryItem[]
-  subAgentEffort(projectPath: string, ownerAgentSessionId: string, agentId: string): string | undefined
+  subAgentEffort(projectPath: string, ownerAgentSessionId: string, agentId: string): Awaitable<string | undefined>
   subAgentDroppedTokens(projectPath: string, ownerAgentSessionId: string, agentId: string): number
   latestUsage(projectPath: string, agentSessionId: string): Awaitable<UsageSnapshot | null>
   repairTranscript(projectPath: string, agentSessionId: string): number

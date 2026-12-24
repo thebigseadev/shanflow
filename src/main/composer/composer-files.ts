@@ -76,11 +76,11 @@ export function invalidateFileCaches(projectPath: string): void {
 function lsFiles(projectPath: string): Promise<string[] | null> {
   if (gitIsStub()) return Promise.resolve(null)
   return ttlCached(lsFilesCache, projectPath, () =>
-    exec('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
+    exec('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
       cwd: projectPath,
       maxBuffer: 16 * 1024 * 1024
     }).then(
-      ({ stdout }) => stdout.split('\n').filter(Boolean),
+      ({ stdout }) => stdout.split('\0').filter(Boolean),
       () => null
     )
   )
@@ -110,10 +110,10 @@ async function buildCandidates(projectPath: string): Promise<FileRef[]> {
     try {
       const { stdout: ig } = await exec(
         'git',
-        ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory'],
+        ['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'],
         { cwd: projectPath, maxBuffer: 16 * 1024 * 1024 }
       )
-      ignoredFiles = ig.split('\n').filter(Boolean)
+      ignoredFiles = ig.split('\0').filter(Boolean)
     } catch {
     }
   }
@@ -156,7 +156,7 @@ function dirScope(projectPath: string): Promise<DirScope> {
 
 async function buildDirScope(projectPath: string): Promise<DirScope> {
   const listed = await lsFiles(projectPath)
-  const files = listed ?? []
+  const files = (listed ?? []).map((f) => f.normalize('NFC'))
   const nonIgnoredDirs = new Set<string>()
   for (const f of files) {
     const parts = f.split('/')
@@ -185,8 +185,8 @@ export async function listDir(projectPath: string, relDir: string): Promise<DirE
     if (d.name === '.git' || d.name === '.DS_Store') continue
     const isDir = d.isDirectory()
     const path = rel === '' ? d.name : `${rel}/${d.name}`
-    const ignored =
-      scope.inGit && (isDir ? !scope.nonIgnoredDirs.has(path) : !scope.nonIgnoredFiles.has(path))
+    const listed = (isDir ? scope.nonIgnoredDirs : scope.nonIgnoredFiles).has(path.normalize('NFC'))
+    const ignored = scope.inGit && !listed
     entries.push({ path, name: d.name, kind: isDir ? 'dir' : 'file', ...(ignored ? { ignored: true } : {}) })
   }
   return entries.sort(compareDirEntries)

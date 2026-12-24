@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { Group, Project, ProjectWorktree, Session, SessionSort } from '@shared/protocol'
+import type { Group, Project, ProjectId, ProjectWorktree, Session, SessionSort } from '@shared/protocol'
 
 export function sortSessions(
   sessions: Session[],
@@ -42,6 +42,16 @@ export function sessionsForProject(
 
 export function projectsForWorkspace(projects: Project[], workspaceId: string): Project[] {
   return projects.filter((p) => p.workspaceId === workspaceId)
+}
+
+export function arrangedProjects(projects: Project[], order: readonly ProjectId[] | undefined): Project[] {
+  if (!order) return projects
+  const list = order.flatMap((id) => projects.find((p) => p.id === id) ?? [])
+  for (const p of projects.filter((x) => !order.includes(x.id))) {
+    const at = list.findIndex((x) => x.name.localeCompare(p.name) > 0)
+    list.splice(at < 0 ? list.length : at, 0, p)
+  }
+  return list
 }
 
 export function groupsForProject(groups: Group[], projectId: string, order?: string[]): Group[] {
@@ -120,13 +130,17 @@ export function topLevel(bands: Band[], ungrouped: Session[], order: readonly st
   return [...rows.filter((r) => !rank.has(r.id)), ...placed]
 }
 
-export function arrangedOrder(stored: readonly string[] | undefined, shown: string[], manual: boolean): string[] {
-  if (manual) return shown
-  const bands = new Set(shown)
-  const kept = stored ?? []
+export function arrangedOrder(
+  stored: readonly string[] | undefined,
+  shown: string[],
+  manual: boolean,
+  pinned: ReadonlySet<string> = new Set()
+): string[] {
+  const here = new Set(shown)
+  const kept = (stored ?? []).filter((id) => !manual || here.has(id) || pinned.has(id))
   const slots = [...kept, ...shown.filter((id) => !kept.includes(id))]
   let i = 0
-  return slots.map((id) => (bands.has(id) ? shown[i++]! : id))
+  return slots.map((id) => (here.has(id) ? shown[i++]! : id))
 }
 
 export function shownTopIds(

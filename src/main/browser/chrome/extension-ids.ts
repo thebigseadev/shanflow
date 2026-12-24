@@ -8,7 +8,8 @@ export const STORE_EXTENSION_IDS = {
 
 export const NATIVE_HOST_NAME = 'dev.shanflow.browser'
 
+export const extensionIds = (): string[] => [EXTENSION_ID, STORE_EXTENSION_IDS.chromeWebStore, STORE_EXTENSION_IDS.edgeAddons].filter(Boolean)
+
 export function extensionOrigins(): string[] {
-  const ids = [EXTENSION_ID, STORE_EXTENSION_IDS.chromeWebStore, STORE_EXTENSION_IDS.edgeAddons].filter(Boolean)
-  return ids.map((id) => `chrome-extension://${id}/`)
+  return extensionIds().map((id) => `chrome-extension://${id}/`)
 }

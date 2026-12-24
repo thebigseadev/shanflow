@@ -8,7 +8,7 @@ import { capGist, reportGist } from '../lineage/report-gist'
 import type { TurnOutcomeTracker } from '../lineage/turn-outcome-tracker'
 import type { TurnFacts } from '../turn/turn-ends'
 import type { TurnEvents } from '../turn/turn-events'
-import type { ScheduleCoreRef, ScheduleSessionCore } from './schedule-core'
+import type { ScheduleCoreRef } from './schedule-core'
 
 const log = logger('run-reporter')
 
@@ -44,7 +44,7 @@ async function report(sessionId: string, facts: TurnFacts, deps: RunReporterDeps
   const core = deps.core.current
   const session = deps.sessions.getSession(sessionId)
   if (!core || !session) return
-  const runs = runningIn(core, sessionId)
+  const runs = core.runningIn(sessionId)
   const gist = !facts.empty && runs.length ? deps.gist(sessionId).catch(() => '') : undefined
   const outcome: ChildOutcome = facts.empty
     ? { kind: 'stopped' }
@@ -52,9 +52,6 @@ async function report(sessionId: string, facts: TurnFacts, deps: RunReporterDeps
   const engine = sessionEngine(session)
   core.turnEnded(sessionId, { ...runOutcome(outcome, engine, facts), engine, runs, gist: (await gist) || undefined })
 }
-
-const runningIn = (core: ScheduleSessionCore, sessionId: string): string[] =>
-  core.list().flatMap((t) => t.runs.filter((r) => r.outcome === 'running' && r.sessionId === sessionId).map((r) => r.id))
 
 function keyTrouble(engine: AgentEngine, reason: TurnFacts['authReason']): KeyTrouble | undefined {
   return engine === 'claude' && (reason === 'rejected' || reason === 'no-key') ? reason : undefined

@@ -18,6 +18,7 @@ import { awaitMcpGate, type McpGateDeps } from './mcp-gate'
 import { ApiActivity, type PlanUsageMemory } from '../plan-usage'
 import { generateSessionTitle } from './title-generator'
 import { loginShellEnvReady } from '../env'
+import { endLeftoverEngine } from '../leftover-engine'
 import { turnSpawnEnv } from './options'
 
 const tlog = logger('agent/turn')
@@ -224,6 +225,7 @@ export class SdkTurn {
 
   private async spawn(): Promise<Query> {
     await loginShellEnvReady()
+    if (this.params.resume) await endLeftoverEngine(this.params.resume)
     await seedResumedPlan(this.params, this.collab.actions)
     this.timing.markSpawn()
     tlog.info(
@@ -231,7 +233,7 @@ export class SdkTurn {
     )
     const options = { ...this.collab.options, env: turnSpawnEnv(this.params) }
     this.handle = query({ prompt: this.input.iterable, options })
-    this.collab.settings.seedDirs()
+    this.collab.settings.seed()
     return this.handle
   }
 

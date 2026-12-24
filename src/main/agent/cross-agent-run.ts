@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { query, type HookCallback, type Query, type SDKMessage } from '@anthropic-ai/claude-agent-sdk'
+import { query, type HookCallback, type Query, type SDKCompactBoundaryMessage, type SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { CrossAgentOutcome, CrossAgentRunner, CrossAgentSink, CrossAgentSpec } from '../ports/cross-agent'
 import { writerPath } from '../allowed-root'
 import { parseSubAgentRuns } from '../history/subagent-transcripts'
@@ -47,6 +47,7 @@ class ClaudeCrossRun {
   private readonly blocks = new MessageBlocks()
   private readonly startedAt = Date.now()
   private tokens = 0
+  private dropped = 0
   private toolUses = 0
   private lastTool: string | undefined
   private lastText = ''
@@ -62,6 +63,7 @@ class ClaudeCrossRun {
   public route(m: SDKMessage): void {
     if (m.type === 'assistant' && m.parent_tool_use_id === null) return this.assistant(m)
     if (m.type === 'user' && m.parent_tool_use_id === null) return this.user(m)
+    if (m.type === 'system' && m.subtype === 'compact_boundary') return this.compacted(m.compact_metadata)
     if (m.type === 'result') this.result = resultIndicatesFailure(m) ? { ok: false, text: resultErrorText(m) ?? '' } : { ok: true, text: m.subtype === 'success' ? m.result : '' }
   }
 
@@ -100,12 +102,17 @@ class ClaudeCrossRun {
     for (const block of content) if (block.type === 'tool_result') this.actions.onToolResult(block as ToolResultBlock, m.tool_use_result)
   }
 
+  private compacted({ pre_tokens: pre, post_tokens: post = 0 }: SDKCompactBoundaryMessage['compact_metadata']): void {
+    this.dropped += Math.max(0, pre - post)
+    this.tokens = post
+  }
+
   private record(m: SDKMessage): void {
     this.frames.push(JSON.stringify({ ...m, parent_tool_use_id: this.spec.taskId }))
   }
 
   private usage() {
-    return { totalTokens: this.tokens, toolUses: this.toolUses, durationMs: Date.now() - this.startedAt }
+    return { totalTokens: this.tokens + this.dropped, toolUses: this.toolUses, durationMs: Date.now() - this.startedAt }
   }
 }
 

@@ -11,6 +11,9 @@ import {
   type Stats
 } from 'fs'
 import { projectTranscriptsDir, transcriptPath } from '../transcript'
+import { discardPlanDecisions } from '../transcript/plan-decision-sidecar'
+import { discardRewindRoots } from '../transcript/rewind-sidecar'
+import { discardThinkingSidecar } from '../transcript/thinking-sidecar'
 import { logger } from '../platform/logger'
 import { TranscriptScanner } from './transcript-scan'
 import { ScanStore } from './transcript-scan-store'
@@ -47,9 +50,12 @@ export function deleteTranscript(projectPath: string, agentSessionId: string): b
   const file = transcriptPath(projectPath, agentSessionId)
   scanner.forget(file)
   try {
-    if (!existsSync(file)) return false
-    unlinkSync(file)
-    return true
+    const existed = existsSync(file)
+    if (existed) unlinkSync(file)
+    discardThinkingSidecar(agentSessionId)
+    discardRewindRoots(agentSessionId)
+    discardPlanDecisions(agentSessionId)
+    return existed
   } catch (e) {
     tlog.warn(`deleteTranscript failed for ${agentSessionId.slice(0, 8)} (may linger in CLI picker): ${e instanceof Error ? e.message : e}`)
     return false

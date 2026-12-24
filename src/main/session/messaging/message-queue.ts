@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AgentEvent, ChildReportRow } from '@shared/protocol'
-import { queueSnapshot, type HeadPick, type OwnQueued, type QueuedMessage } from './queue-view'
+import type { QueueStore } from '../../ports'
+import { queueRows, queueSnapshot, type OwnQueued, type QueuedMessage, type QueuedRow } from './queue-view'
 import { reportFields, reportMessage, withRow } from './report-message'
 
-export type { HeadPick, OwnQueued, QueuedMessage } from './queue-view'
+export type { OwnQueued, QueuedMessage, QueuedRow } from './queue-view'
 
 type Row = { seq: number }
 
@@ -17,11 +18,32 @@ export class UnifiedQueue {
   private readonly ownQueue = new Map<string, OwnQueued[]>()
   private seq = 0
   private readonly paused = new Set<string>()
+  private readonly unresumed = new Set<string>()
+  private closed = false
 
   public constructor(
     private readonly emit: (event: AgentEvent) => void,
-    private readonly stopped: (sessionId: string) => boolean = () => false
+    private readonly stopped: (sessionId: string) => boolean = () => false,
+    private readonly store?: QueueStore
   ) {}
+
+  public restore(sessionId: string, rows: readonly QueuedRow[]): void {
+    for (const row of rows) {
+      row.item.seq = this.seq++
+      if (row.kind === 'inbound') this.place(this.queue, sessionId, row.item)
+      else this.place(this.ownQueue, sessionId, { ...row.item, restored: true })
+    }
+    this.unresumed.add(sessionId)
+    this.setPaused(sessionId, true)
+  }
+
+  public closeForQuit(): void {
+    this.closed = true
+  }
+
+  public isUnresumed(sessionId: string): boolean {
+    return this.unresumed.has(sessionId)
+  }
 
   public isPaused(sessionId: string): boolean {
     return this.paused.has(sessionId)
@@ -44,7 +66,7 @@ export class UnifiedQueue {
     if (!queued) return this.enqueueInbound(sessionId, reportMessage([row], hops))
     Object.assign(queued, reportFields(withRow(queued.report, row)))
     queued.hopsSinceUser = Math.max(queued.hopsSinceUser, hops)
-    this.emitState(sessionId)
+    this.changed(sessionId)
   }
 
   public dropReportRows(sessionId: string, childId: string): void {
@@ -53,7 +75,7 @@ export class UnifiedQueue {
     if (!queued || !rows || rows.length === queued.report.length) return
     if (rows.length === 0) return this.removeInbound(sessionId, queued.sendId, () => undefined)
     Object.assign(queued, reportFields(rows))
-    this.emitState(sessionId)
+    this.changed(sessionId)
   }
 
   private queuedReport(sessionId: string): (QueuedMessage & { report: ChildReportRow[] }) | undefined {
@@ -72,8 +94,8 @@ export class UnifiedQueue {
     this.insertBySeq(this.ownQueue, sessionId, item)
   }
 
-  public flushHead(sessionId: string, deliver: (picked: HeadPick) => void): void {
-    if (this.paused.has(sessionId)) return
+  public flushHead(sessionId: string, deliver: (picked: QueuedRow) => void): void {
+    if (this.closed || this.paused.has(sessionId)) return
     const ownHead = this.ownQueue.get(sessionId)?.[0]
     const inboundHead = this.queue.get(sessionId)?.[0]
     if (ownHead && (!inboundHead || ownHead.seq < inboundHead.seq)) {
@@ -110,7 +132,7 @@ export class UnifiedQueue {
   public setPaused(sessionId: string, paused: boolean, onResumed?: () => void): void {
     if (paused) this.paused.add(sessionId)
     else {
-      this.paused.delete(sessionId)
+      this.endPause(sessionId)
       onResumed?.()
     }
     this.emitState(sessionId)
@@ -125,7 +147,7 @@ export class UnifiedQueue {
     const rest = [...byId.values()].filter((row) => !listed.includes(row)).sort((a, b) => a.seq - b.seq)
     for (const row of [...listed, ...rest]) row.seq = this.seq++
     this.resortBySeq(sessionId)
-    this.emitState(sessionId)
+    this.changed(sessionId)
   }
 
   public refreshHold(sessionId: string): void {
@@ -137,24 +159,22 @@ export class UnifiedQueue {
     return [...new Set(ids)]
   }
 
-  public pendingCount(): number {
-    let n = 0
-    for (const list of this.queue.values()) n += list.length
-    for (const list of this.ownQueue.values()) n += list.length
-    return n
-  }
-
   public dropSession(sessionId: string): void {
     this.queue.delete(sessionId)
     this.ownQueue.delete(sessionId)
-    this.paused.delete(sessionId)
+    this.endPause(sessionId)
+    this.save(sessionId)
   }
 
   private insertBySeq<T extends Row>(lists: Map<string, T[]>, sessionId: string, row: T): void {
+    this.place(lists, sessionId, row)
+    this.changed(sessionId)
+  }
+
+  private place<T extends Row>(lists: Map<string, T[]>, sessionId: string, row: T): void {
     const list = lists.get(sessionId) ?? []
     list.splice(bySeq(list, row.seq), 0, row)
     lists.set(sessionId, list)
-    this.emitState(sessionId)
   }
 
   private takeWhere<T extends Row>(
@@ -168,6 +188,7 @@ export class UnifiedQueue {
     const [row] = list && index >= 0 ? list.splice(index, 1) : []
     if (!list || !row) return undefined
     if (list.length === 0) lists.delete(sessionId)
+    this.save(sessionId)
     onTaken?.(row)
     this.emitRemoval(sessionId)
     return row
@@ -179,18 +200,34 @@ export class UnifiedQueue {
   }
 
   private emitRemoval(sessionId: string): void {
-    if (!this.queue.get(sessionId)?.length && !this.ownQueue.get(sessionId)?.length) this.paused.delete(sessionId)
+    if (!this.queue.get(sessionId)?.length && !this.ownQueue.get(sessionId)?.length) this.endPause(sessionId)
+    this.emitState(sessionId)
+  }
+
+  private endPause(sessionId: string): void {
+    this.paused.delete(sessionId)
+    this.unresumed.delete(sessionId)
+  }
+
+  private rows(sessionId: string): QueuedRow[] {
+    return queueRows(this.queue.get(sessionId) ?? [], this.ownQueue.get(sessionId) ?? [])
+  }
+
+  private save(sessionId: string): void {
+    if (!this.closed) this.store?.save(sessionId, this.rows(sessionId))
+  }
+
+  private changed(sessionId: string): void {
+    this.save(sessionId)
     this.emitState(sessionId)
   }
 
   private emitState(sessionId: string): void {
-    const inbound = this.queue.get(sessionId) ?? []
-    const own = this.ownQueue.get(sessionId) ?? []
     const paused = this.paused.has(sessionId)
     this.emit({
       type: 'queue.state',
       sessionId,
-      items: queueSnapshot(inbound, own),
+      items: queueSnapshot(this.rows(sessionId)),
       paused,
       held: !paused && this.stopped(sessionId)
     })

@@ -28,7 +28,6 @@ import { modalAllows } from './shortcuts/modal-gate'
 import { openWorkflow } from './components/composer/app-commands'
 import { enterByKey, installPanelMemory, newInPanel } from './shortcuts/newInPanel'
 import { newPageIn } from './components/browser/newPage'
-import { focusedProject } from './store/slices/project-focus'
 import { paletteProject } from './components/palette/sources'
 import { getT } from './i18n'
 
@@ -95,7 +94,7 @@ const zoom = (step: BrowserZoomStep): Binding<AppState> => ({
 })
 
 function newSession(s: AppState): void {
-  const pid = focusedProject(s) ?? s.selectedProjectId ?? s.projects.find((p) => p.workspaceId === s.activeWorkspaceId)?.id
+  const pid = s.selectedProjectId ?? s.projects.find((p) => p.workspaceId === s.activeWorkspaceId)?.id
   if (!pid) return void s.addProject()
   s.selectProject(pid)
   s.openNew()

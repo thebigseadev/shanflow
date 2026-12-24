@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useRef, type KeyboardEvent } from 'react'
-import type { UnpushedCommit } from '@shared/protocol'
+import type { OpenRequest, UnpushedCommit } from '@shared/protocol'
+import { RequestLink } from '../components/requests/RequestLink'
 import { commitActionReasons, prHost, type CommitReceipt } from '../components/review/reviewLogic'
 import { PushControl } from './PushControl'
 import type { PushFlow } from '../components/changes/push/usePushFlow'
@@ -29,6 +30,7 @@ const Caution = (): React.JSX.Element => (
 )
 
 export function CommitBox({
+  request,
   active = false,
   lastCommit,
   includedCount,
@@ -53,6 +55,7 @@ export function CommitBox({
   setPushOpen,
   push
 }: {
+  request: OpenRequest | null
   active?: boolean
   lastCommit: CommitReceipt | null
   includedCount: number
@@ -110,6 +113,7 @@ export function CommitBox({
   if (lastCommit != null)
     return (
       <ShipStep
+        request={request}
         receipt={lastCommit}
         unpushed={unpushed}
         unpushedCount={unpushedCount}
@@ -205,6 +209,7 @@ export function CommitBox({
 }
 
 function ShipStep({
+  request,
   receipt,
   unpushed,
   unpushedCount,
@@ -220,6 +225,7 @@ function ShipStep({
   onOpenPr,
   onClose
 }: {
+  request: OpenRequest | null
   receipt: CommitReceipt
   unpushed: UnpushedCommit[]
   unpushedCount: number
@@ -271,15 +277,19 @@ function ShipStep({
             push={push}
           />
           <div className="pr-wrap">
-            <button
-              className="cmt-btn"
-              disabled={prDisabled}
-              aria-disabled={prDisabled}
-              data-tip={prReason ?? undefined}
-              onClick={onOpenPr}
-            >
-              {t(prBusy ? 'review.pr.opening' : 'review.pr.open', prHost(gitlab))}
-            </button>
+            {request ? (
+              <RequestLink className="cmt-btn" request={request} />
+            ) : (
+              <button
+                className="cmt-btn"
+                disabled={prDisabled}
+                aria-disabled={prDisabled}
+                data-tip={prReason ?? undefined}
+                onClick={onOpenPr}
+              >
+                {t(prBusy ? 'review.pr.opening' : 'review.pr.open', prHost(gitlab))}
+              </button>
+            )}
           </div>
         </div>
       </div>

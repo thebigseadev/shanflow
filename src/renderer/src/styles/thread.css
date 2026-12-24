@@ -660,9 +660,6 @@ button.compact-mark:is(:hover, .is-open) .cm-chev {
   height: 14px;
   flex: none;
 }
-.eng-mark.codex path {
-  fill: currentColor;
-}
 .turn-outcome {
   display: flex;
   align-items: center;
@@ -711,8 +708,7 @@ button.compact-mark:is(:hover, .is-open) .cm-chev {
   padding: 7px;
   border-radius: var(--r-2);
   color: var(--text-3);
-  background: color-mix(in srgb, var(--card) 80%, transparent);
-  backdrop-filter: blur(7px);
+  background: var(--card);
   border: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
   box-shadow: var(--shadow-2);
   cursor: pointer;
@@ -729,7 +725,6 @@ button.compact-mark:is(:hover, .is-open) .cm-chev {
 }
 .scroll-latest:hover {
   color: var(--text-2);
-  background: color-mix(in srgb, var(--card) 92%, transparent);
 }
 .scroll-latest svg {
   flex: none;

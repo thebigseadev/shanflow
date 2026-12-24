@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { HistoryItem, TimelineGloss } from '@shared/protocol'
+import type { HistoryItem, SettledCard, TimelineGloss } from '@shared/protocol'
 import type { ThreadItem } from '../store/thread-types'
 
 export type HistoryIdSource = (item: HistoryItem, index: number) => string
@@ -30,6 +30,11 @@ function questionItem(h: Extract<HistoryItem, { kind: 'question' }>): ThreadItem
   if (h.answers !== undefined) return { ...card, status: 'answered', answers: h.answers, at: h.at }
   return { ...card, status: h.replied ? 'answered' : 'pending', async: true }
 }
+
+const settledCardItem = (h: SettledCard, id: string): ThreadItem =>
+  h.kind === 'auto-denied'
+    ? { id, role: 'denial', denial: h.denial }
+    : { id, role: 'permission', request: h.request, status: h.kind, ...(h.reason ? { cancelReason: h.reason } : {}) }
 
 interface PromptAnchor {
   checkpointUuid: string
@@ -84,8 +89,8 @@ export function historyToThreadItems(history: HistoryItem[], idOf: HistoryIdSour
         return { id, role: 'thinking', text: h.text, durationMs: h.durationMs }
       case 'question':
         return questionItem(h)
-      case 'denied':
-        return { id, role: 'permission', request: h.request, status: 'denied' }
+      default:
+        return settledCardItem(h, id)
     }
   })
 }

@@ -20,7 +20,7 @@ export interface CapDetail {
   name: string
   kind: 'skill' | 'MCP server' | 'ChatGPT app'
   desc: string | undefined
-  status?: { line: string; fail: boolean }
+  status?: { line: string; fail: boolean } | undefined
   src: ReactNode
 }
 
@@ -107,7 +107,7 @@ export function CapCard({ detail, top, card }: { detail: CapDetail; top: number;
   useLayoutEffect(() => {
     const el = ref.current!
     const room = el.parentElement!.offsetHeight - el.offsetHeight
-    el.style.top = `${Math.max(0, Math.min(top, room))}px`
+    el.style.top = `${Math.min(top, room)}px`
     el.classList.remove('flip')
     el.classList.toggle('flip', el.getBoundingClientRect().right > document.documentElement.clientWidth)
   }, [top, detail])
@@ -118,7 +118,7 @@ export function CapCard({ detail, top, card }: { detail: CapDetail; top: number;
         <span className="ap-kind">{t(KIND[detail.kind])}</span>
       </div>
       {}
-      {(detail.desc || !detail.status) && <div className="ap-desc">{detail.desc || t('composer.cap.noDescription')}</div>}
+      {(detail.desc || detail.kind === 'skill') && <div className="ap-desc">{detail.desc || t('composer.cap.noDescription')}</div>}
       {detail.status && (
         <div className={`ap-st${detail.status.fail ? ' fail' : ''}`}>{detail.status.line}</div>
       )}

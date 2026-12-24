@@ -32,7 +32,7 @@ export interface ScanEntry {
 
 export type ReadRange = (fd: number, start: number, length: number) => Buffer
 
-export const SCAN_FORMAT = 4
+export const SCAN_FORMAT = 6
 
 const MAX_ENTRIES = 4096
 const EDGE_BYTES = 256

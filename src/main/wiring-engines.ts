@@ -37,7 +37,7 @@ import { EngineSubAgents } from './engine/engine-subagents'
 import { CarryRouter } from './engine/carry-router'
 import { recordSubAgentMessage, getSubAgentRuns, getSubAgentMeta, deleteSubAgentRuns } from './subagents'
 import { getInterruptedPartials } from './interrupted'
-import { getAnsweredQuestions } from './answered-questions'
+import { getSettledEntries } from './answered-questions'
 import { electronUrlOpener } from './platform/external-url-opener'
 
 export interface EngineWiringDeps {
@@ -75,7 +75,7 @@ export function wireEngines(deps: EngineWiringDeps): { turns: AgentTurns; ports:
       set: (on) => void stores.settings.saveSettings({ codexRemoteControl: on })
     },
     interruptedPartials: getInterruptedPartials,
-    answeredQuestions: getAnsweredQuestions,
+    answeredQuestions: getSettledEntries,
     binarySetting: () => stores.settings.getSettings().codexBinaryPath,
     loginStamp: codexLoginStamp,
     downloads: new CodexDownloads({ root: join(app.getPath('userData'), 'codex-engine'), fetch: (url, init) => net.fetch(url, init) }),
@@ -96,7 +96,7 @@ export function wireEngines(deps: EngineWiringDeps): { turns: AgentTurns; ports:
     appVersion: app.getVersion(),
     env: agyEnv,
     appTools,
-    answeredQuestions: getAnsweredQuestions,
+    answeredQuestions: getSettledEntries,
     limitHistory: stores.engineLimitHistory
   })
   const turns: AgentTurns = {

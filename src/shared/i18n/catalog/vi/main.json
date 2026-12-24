@@ -104,6 +104,12 @@
   "dialog.addProjectFolder.title": "Thêm thư mục dự án",
   "dialog.addFolder.title": "Thêm thư mục",
   "dialog.chooseCodexCli.title": "Chọn Codex CLI",
+  "dialog.windowCrash.title": "ShanFlow không mở được cửa sổ",
+  "dialog.windowCrash.closed": "Cửa sổ bị đóng đột ngột nhiều lần liên tiếp.",
+  "dialog.windowCrash.security": "Thử lại (có thể cần vài lần). Nếu vẫn không mở được, hãy kiểm tra xem phần mềm bảo mật trên máy có đang chặn ShanFlow không.",
+  "dialog.windowCrash.working": "Vẫn còn tác vụ đang chạy. Nếu thoát, các tác vụ này sẽ bị dừng.",
+  "dialog.windowCrash.tryAgain": "Thử lại",
+  "dialog.windowCrash.quit": "Thoát",
   "notice.aSession": "Một phiên",
   "notice.waiting.title": "Đang chờ bạn",
   "notice.waiting.badge": "{count} đang chờ",
@@ -131,5 +137,9 @@
   "schedule.why.error": "Phiên đã kết thúc do lỗi.",
   "alert.plain": "ShanFlow đang chờ bạn",
   "alert.waiting": "Đang chờ bạn · {desktop}",
-  "alert.done": "Xong · {desktop}"
+  "alert.done": "Xong · {desktop}",
+  "remote.loopRefused": "ShanFlow: Hãy chạy /loop trên máy tính.",
+  "remote.configRefused": "ShanFlow: Hãy đổi cài đặt trên máy tính.",
+  "remote.notSent": "ShanFlow: Chưa gửi được. Hãy thử lại trên máy tính.",
+  "remote.attachmentNotSent": "ShanFlow: Đã gửi tin nhắn, nhưng chưa gửi được tệp đính kèm. Hãy đính kèm lại trên máy tính."
 }

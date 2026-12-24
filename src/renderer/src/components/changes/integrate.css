@@ -42,8 +42,8 @@
   position: absolute;
   z-index: 45;
   bottom: calc(100% + 10px);
+  left: 0;
   right: 0;
-  width: 336px;
   background: var(--card);
   border: 1px solid var(--border-strong);
   border-radius: var(--r-3);
@@ -77,6 +77,13 @@
 .int-pop .m-row:hover {
   background: var(--card-2);
 }
+.int-pop .m-row:disabled {
+  background: none;
+  cursor: default;
+}
+.int-pop .m-row:disabled .nm {
+  color: var(--text-3);
+}
 .int-pop .m-row .nm {
   display: flex;
   align-items: center;
@@ -92,10 +99,22 @@
   font-weight: 400;
   color: var(--text-3);
 }
+.int-pop .m-row .nm .rq-out {
+  display: block;
+  margin-left: auto;
+}
+.int-pop a.m-row {
+  text-decoration: none;
+}
 .int-pop .m-row .desc {
   font-size: var(--fs-label);
   color: var(--text-3);
   line-height: 1.45;
+}
+.int-pop .m-row .pr-what {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .int-pop .m-row .ip-egress {
   display: flex;

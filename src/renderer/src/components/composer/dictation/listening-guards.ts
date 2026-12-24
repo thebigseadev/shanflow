@@ -17,11 +17,11 @@ interface Guarded {
   ready: boolean
   heard: RefObject<boolean>
   chordAt: RefObject<number>
-  stop(why?: DictNote): Promise<void>
+  stop(why?: DictNote): void
 }
 
 export function useListeningGuards({ phase, ready, heard, chordAt, stop }: Guarded): void {
-  useEscape(phase === 'listening', () => void stop())
+  useEscape(phase === 'listening', () => stop())
   useEffect(() => {
     if (phase !== 'listening' || !ready) return
     const quiet = setTimeout(() => void (heard.current || stop('nospeech')), NOTHING_HEARD_MS)
@@ -29,9 +29,9 @@ export function useListeningGuards({ phase, ready, heard, chordAt, stop }: Guard
   }, [phase, ready])
   useEffect(() => {
     if (phase !== 'listening') return
-    const cap = setTimeout(() => void stop('limit'), LIMIT_MS)
+    const cap = setTimeout(() => stop('limit'), LIMIT_MS)
     const away = (e: MouseEvent): void => {
-      if (!(e.target as Element | null)?.closest?.('.composer-wrap')) void stop()
+      if (!(e.target as Element | null)?.closest?.('.composer-wrap')) stop()
     }
     document.addEventListener('mousedown', away, true)
     return () => {
@@ -44,7 +44,7 @@ export function useListeningGuards({ phase, ready, heard, chordAt, stop }: Guard
       if (!chordAt.current || !CHORD_KEYS.includes(e.key.toLowerCase())) return
       const held = performance.now() - chordAt.current > HOLD_MS
       chordAt.current = 0
-      if (held) void stop()
+      if (held) stop()
     }
     window.addEventListener('keyup', release)
     return () => window.removeEventListener('keyup', release)
@@ -68,27 +68,27 @@ interface Composer {
 
 const isChord = (e: KeyboardEvent): boolean => isCmdOrCtrl(e) && e.shiftKey && e.key.toLowerCase() === 'd'
 
-export function guardedComposer(cx: Composer, latest: RefObject<Composer>, phase: RefObject<DictPhase>, stop: () => Promise<void>): Composer {
+export function guardedComposer(cx: Composer, latest: RefObject<Composer>, phase: RefObject<DictPhase>, run: { stop(): void; stopToSend(): Promise<void> }): Composer {
   const onKey = (e: KeyboardEvent<HTMLDivElement>): void => {
     if (phase.current === 'off' || isComposing(e) || isChord(e)) return cx.onKey(e)
     if (e.key === 'Escape' && phase.current === 'listening') {
       e.preventDefault()
-      void stop()
+      run.stop()
       return
     }
     if (e.key === 'Enter' && !e.shiftKey && !e.altKey) {
       e.preventDefault()
       const target = e.currentTarget
       const init = { key: 'Enter', metaKey: e.metaKey, ctrlKey: e.ctrlKey, bubbles: true, cancelable: true }
-      void stop().then(() => target.dispatchEvent(new globalThis.KeyboardEvent('keydown', init)))
+      void run.stopToSend().then(() => target.dispatchEvent(new globalThis.KeyboardEvent('keydown', init)))
       return
     }
-    if (!MODIFIERS.includes(e.key)) void stop()
+    if (!MODIFIERS.includes(e.key)) run.stop()
     cx.onKey(e)
   }
   const onSend = (): void => {
     if (phase.current === 'off') return cx.onSend()
-    void stop().then(() => latest.current.onSend())
+    void run.stopToSend().then(() => latest.current.onSend())
   }
   return { onKey, onSend }
 }

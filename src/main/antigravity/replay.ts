@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ActionCard, HistoryItem, PlanStep } from '@shared/protocol'
-import { answeredQuestionItem, applyPlanUpdate, parseCarryFrame, promptItems, wakeTasksFromText, type UserHistoryItem } from '../transcript'
-import type { AnsweredQuestionEntry } from '../ports'
+import { settledItem, applyPlanUpdate, parseCarryFrame, promptItems, wakeTasksFromText, type UserHistoryItem } from '../transcript'
+import type { SettledEntry } from '../ports'
 import { AGY_IMPORTED_TURN, entriesByStep, isMainStep, itemIdsOf, type LedgerEntry } from './item-ids'
 import { mcpOutcome } from './normalize-events'
 import type { ToolOutcome } from './step-cards'
@@ -13,7 +13,7 @@ export interface ReplayCtx {
   cwd: string
   entries: readonly LedgerEntry[]
   records: readonly AgyTurnRecord[]
-  answered?: readonly AnsweredQuestionEntry[] | undefined
+  answered?: readonly SettledEntry[] | undefined
   running?: true | undefined
   media?: ((path: string, itemId: string) => string) | undefined
 }
@@ -72,7 +72,7 @@ interface Shared {
 class GroupReplay {
   private readonly out: HistoryItem[] = []
   private readonly record: AgyTurnRecord | undefined
-  private asked: AnsweredQuestionEntry[]
+  private asked: SettledEntry[]
   private opened = false
   private planIdx = -1
 
@@ -170,13 +170,13 @@ class GroupReplay {
   }
 
   private answeredFirst(): void {
-    for (const e of this.asked) if (e.afterItemId === undefined) this.out.push(answeredQuestionItem(e))
+    for (const e of this.asked) if (e.afterItemId === undefined) this.out.push(settledItem(e))
     this.asked = this.asked.filter((e) => e.afterItemId !== undefined)
   }
 
   private answered(afterItemId?: string): void {
-    const due = (e: AnsweredQuestionEntry): boolean => afterItemId === undefined || e.afterItemId === afterItemId
-    for (const e of this.asked) if (due(e)) this.out.push(answeredQuestionItem(e))
+    const due = (e: SettledEntry): boolean => afterItemId === undefined || e.afterItemId === afterItemId
+    for (const e of this.asked) if (due(e)) this.out.push(settledItem(e))
     this.asked = this.asked.filter((e) => !due(e))
   }
 

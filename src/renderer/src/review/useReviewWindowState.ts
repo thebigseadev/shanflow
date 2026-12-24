@@ -2,7 +2,7 @@
 import { useLocalHistory } from './history/useLocalHistory'
 import type { HistoryVM } from './history/historyModel'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { BranchChanges, BranchInfo, FileChange, PrDraft, PrParticipant, ReviewChanges } from '@shared/protocol'
+import type { BranchChanges, BranchInfo, CreatedRequest, FileChange, PrDraft, PrParticipant, ReviewChanges, VcsState } from '@shared/protocol'
 import { type ReviewScope } from '../components/changes/ScopeChip'
 import type { ReviewVM } from '../components/review/reviewVm'
 import {
@@ -21,6 +21,9 @@ import { useT, type T } from '../i18n'
 
 const log = trace('review')
 const vcsLog = trace('vcs')
+
+const receiptWhile = (left: boolean, count: number | null, vcs: VcsState | null, t: T): string | null =>
+  count != null && left ? receiptLine(count, vcs?.head, t) : null
 
 export function useReviewWindowState(): ReviewVM {
   const t = useT()
@@ -49,7 +52,7 @@ export function useReviewWindowState(): ReviewVM {
   const [prDraftBusy, setPrDraftBusy] = useState(false)
   const [branches, setBranches] = useState<BranchInfo[] | null>(null)
   const [participants, setParticipants] = useState<PrParticipant[] | null>(null)
-  const [commitFlash, setCommitFlash] = useState<string | null>(null)
+  const [prReceipt, setPrReceipt] = useState<CreatedRequest | null>(null)
   const [commitError, setCommitError] = useState<string | null>(null)
   const [committedCount, setCommittedCount] = useState<number | null>(null)
   const [lastCommitCount, setLastCommitCount] = useState<number | null>(null)
@@ -128,6 +131,8 @@ export function useReviewWindowState(): ReviewVM {
     setIncluded(new Set())
     setCommittedCount(null)
   }, [sessionId])
+
+  useEffect(() => setPrReceipt(null), [sessionId, payload?.vcs?.branch])
 
   useEffect(() => {
     if (revScope.kind !== 'branch' || !sessionId) {
@@ -224,6 +229,7 @@ export function useReviewWindowState(): ReviewVM {
       setCommitBaseline(new Set(workingFiles.map((f) => f.path)))
       setNewSinceCommitOpen(0)
       setLastCommitCount(null)
+      setPrReceipt(null)
     }
     setDockOpen(open)
     setPrOpen(false)
@@ -302,6 +308,12 @@ export function useReviewWindowState(): ReviewVM {
     }
   }
 
+  const receive = async (made: CreatedRequest): Promise<void> => {
+    setPrReceipt(made)
+    const read = await window.api.openRequest(made.sessionId)
+    if (read?.url === made.url) setPrReceipt((kept) => kept && { ...kept, ...read })
+  }
+
   const doCreatePr = async (draft: PrDraft): Promise<void> => {
     if (!sessionId) return
     setPrBusy(true)
@@ -311,8 +323,8 @@ export function useReviewWindowState(): ReviewVM {
       const res = await window.api.createPr(sessionId, draft)
       if (res.kind === 'ok') {
         vcsLog('pr.result', { kind: res.kind })
-        setCommitFlash('PR opened ✓')
-        window.setTimeout(() => setCommitFlash(null), 1600)
+        openDock(false)
+        if ('request' in res) void receive(res.request)
       } else if (res.kind === 'failed') {
         vcsLog.error('pr.result', { kind: res.kind })
         setCommitError(t('review.error.pr', { message: res.message }))
@@ -366,7 +378,8 @@ export function useReviewWindowState(): ReviewVM {
     prDraftBusy,
     branches,
     participants,
-    commitFlash: receiptOr({ count: receiptCount, head: vcs?.head, flash: commitFlash, left: workingFiles.length > 0 }, t),
+    commitFlash: receiptWhile(workingFiles.length > 0, receiptCount, vcs, t),
+    prReceipt,
     commitError,
     committed: commitReceipt(committedCount, vcs, files.length === 0 && !branchScoped),
     lastCommit: commitReceipt(lastCommitCount, vcs, workingFiles.length === 0),
@@ -423,7 +436,3 @@ export function useReviewWindowState(): ReviewVM {
     saveRecapMode
   }
 }
-
-type ReceiptIn = { count: number | null; head: string | null | undefined; flash: string | null; left: boolean }
-const receiptOr = ({ count, head, flash, left }: ReceiptIn, t: T): string | null =>
-  count != null && left ? receiptLine(count, head, t) : flash

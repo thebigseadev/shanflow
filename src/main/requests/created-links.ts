@@ -24,6 +24,15 @@ export const createsRequest = (command: string): boolean => {
   return CREATES.some((rule) => rule.test(flat))
 }
 
+const CONNECTOR_CREATE = /^mcp__.+__create_pull_request$/
+
+export const isConnectorCreate = (tool: string): boolean => CONNECTOR_CREATE.test(tool)
+
+export interface Made {
+  url: string
+  at: number
+}
+
 const GITHUB_LINK = String.raw`https?:\/\/[\w.:-]+\/[\w.-]+\/[\w.-]+\/pull\/\d+`
 const GITLAB_LINK = String.raw`https?:\/\/[\w.:-]+\/(?!api\/v\d)[\w./-]+?\/(?:-\/)?merge_requests\/\d+`
 

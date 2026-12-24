@@ -43,9 +43,10 @@ export function unsendPhase(s: State, itemId: string): Unsending['phase'] | unde
 const VERDICT_TIMEOUT_MS = 10_000
 
 export function beginUnsend(set: StoreSet, get: StoreGet, sid: string, turn: readonly UserItem[]): void {
-  set((s) => ({ unsending: { ...s.unsending, [sid]: { ids: turn.map((it) => it.id), phase: 'withdrawing' } } }))
+  const mine: Unsending = { ids: turn.map((it) => it.id), phase: 'withdrawing' }
+  set((s) => ({ unsending: { ...s.unsending, [sid]: mine } }))
   setTimeout(() => {
-    if (get().unsending[sid]?.phase === 'withdrawing') resolveUnsend(set, get, sid, false)
+    if (get().unsending[sid] === mine) resolveUnsend(set, get, sid, false)
   }, VERDICT_TIMEOUT_MS)
 }
 
@@ -59,17 +60,17 @@ export function resolveUnsend(set: StoreSet, get: StoreGet, sid: string, unsent:
   }
   const turn = (get().threads[sid] ?? []).filter((it): it is UserItem => it.role === 'user' && ids.includes(it.id))
   restore(set, get, sid, turn)
-  set((s) => ({ unsending: { ...s.unsending, [sid]: { ids, phase: 'leaving' } } }))
-  setTimeout(() => finishUnsend(set, get, sid), prefersReducedMotion() ? 0 : UNSEND_EXIT_MS)
+  const mine: Unsending = { ids, phase: 'leaving' }
+  set((s) => ({ unsending: { ...s.unsending, [sid]: mine } }))
+  setTimeout(() => finishUnsend(set, get, sid, mine), prefersReducedMotion() ? 0 : UNSEND_EXIT_MS)
 }
 
-function finishUnsend(set: StoreSet, get: StoreGet, sid: string): void {
-  const u = get().unsending[sid]
-  if (!u) return
+function finishUnsend(set: StoreSet, get: StoreGet, sid: string, mine: Unsending): void {
+  if (get().unsending[sid] !== mine) return
   set((s) => ({
     unsending: without(s.unsending, sid),
     freshStop: without(s.freshStop, sid),
-    threads: { ...s.threads, [sid]: (s.threads[sid] ?? []).filter((it) => !u.ids.includes(it.id)) }
+    threads: { ...s.threads, [sid]: (s.threads[sid] ?? []).filter((it) => !mine.ids.includes(it.id)) }
   }))
   if (sid === get().activeId) void get().reloadHistory(sid)
 }

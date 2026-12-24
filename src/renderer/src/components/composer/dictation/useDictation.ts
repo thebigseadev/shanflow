@@ -9,7 +9,7 @@ import { useStart, type Wanted } from './useStart'
 
 export type { DictPhase } from './useListening'
 export type DictCard = 'consent' | 'denied' | 'dlfail' | 'cantrun' | null
-export type DictNote = 'nospeech' | 'limit' | 'nomic' | null
+export type DictNote = 'nospeech' | 'limit' | 'nomic' | 'notready' | 'lastwords' | 'notsent' | null
 
 const api = window.api
 
@@ -21,14 +21,14 @@ export function useDictation(cx: Composer) {
   const appLang: DictationLang = t.locale === 'vi' ? 'vi' : 'en'
   const [card, setCard] = useState<DictCard>(null)
   const [note, setNote] = useFadingNote()
-  const run = useListening(cx, () => setCard('cantrun'))
+  const run = useListening(cx, (why) => (why === 'failed' ? setCard('cantrun') : setNote(why)))
   const { start, callOff } = useStart()
   const chordAt = useRef(0)
 
-  const stop = (why: DictNote = null): Promise<void> => {
+  const stop = (why: DictNote = null): void => {
     callOff()
     if (why && run.phaseRef.current === 'listening') setNote(why)
-    return run.stop()
+    run.stop()
   }
   const listen = async (wanted: Wanted): Promise<void> => {
     const outcome = await run.listen(useStore.getState().dictationLanguage ?? appLang, wanted)
@@ -52,7 +52,7 @@ export function useDictation(cx: Composer) {
     void start(download)
   }
   const toggle = (): void => {
-    if (run.phaseRef.current !== 'off') return void stop()
+    if (run.phaseRef.current !== 'off') return stop()
     if (callOff()) return
     setNote(null)
     setCard(null)
@@ -78,7 +78,7 @@ export function useDictation(cx: Composer) {
     note,
     model,
     toggle: () => press(0),
-    stop: () => void stop(),
+    stop: () => stop(),
     turnOn,
     closeCard: () => setCard(null),
     retry: turnOn,
@@ -87,7 +87,7 @@ export function useDictation(cx: Composer) {
       void useStore.getState().cancelDictationDownload()
     },
     openSettings: () => void api.openMicrophoneSettings(),
-    ...guardedComposer(cx, run.latest, run.phaseRef, () => run.stop())
+    ...guardedComposer(cx, run.latest, run.phaseRef, run)
   }
 }
 

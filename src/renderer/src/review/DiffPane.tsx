@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import type { DiffIgnore, DiffLayout, FileChange, MdView } from '@shared/protocol'
 import { langFromExt } from '@shared/file-lang'
 import { MdDiff, MdSplitDiff } from '../components/diff/MdDiff'
@@ -19,6 +19,7 @@ import { DiffBar, FileActs, FileIdent, SideLabel, SideTitles, type FileStep, typ
 import { useReaderNav, type FileNav } from './reader/useReaderNav'
 import { useNarrow } from './reader/useNarrow'
 import type { ViewNav } from './reader/views'
+import type { Place } from './reader/geometry'
 import { trace } from '../components/lib/trace'
 import { useFullText } from './useFullText'
 import { findingReveal, readerFindings, type ReaderFindings } from './readerFindings'
@@ -84,6 +85,9 @@ export function DiffPane({
   const [opened, setOpened] = useState<Opened>(new Map())
   const [query, setQuery] = useState('')
   const navRef = useRef<ViewNav | null>(null)
+  const placeRef = useRef<Place | null>(null)
+  const wentRef = useRef<string | null>(null)
+  useLayoutEffect(() => void (placeRef.current = null), [selected?.path])
   const findBarRef = useRef<HTMLDivElement>(null)
   useEffect(() => setOpened((o) => (o.size ? new Map() : o)), [selected?.path, opts.collapse])
 
@@ -162,6 +166,8 @@ export function DiffPane({
     onFold,
     marks: find.open ? find.byRow : undefined,
     navRef,
+    placeRef,
+    wentRef,
     findings: fv.view
   }
   return (
@@ -200,7 +206,10 @@ export function DiffPane({
           sync={split ? opts.syncScroll : null}
           onSync={() => onOpt('syncScroll')}
           wrap={opts.wrap}
-          onWrap={() => onOpt('wrap')}
+          onWrap={() => {
+            navRef.current?.keepPlace()
+            onOpt('wrap')
+          }}
           extra={/\.md$/i.test(selected.fileName) && <MdToggle preview={preview} onMdView={onMdView} />}
           side={!selected.binary && !preview && !split && <SideLabel t={titles} one={one} />}
         />

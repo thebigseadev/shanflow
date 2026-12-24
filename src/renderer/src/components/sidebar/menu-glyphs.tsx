@@ -9,6 +9,14 @@ function G({ round, sw = 1.4, className, children }: { round?: boolean; sw?: num
 
 const TAG = 'M2.5 7l4.2-4.2a1 1 0 01.7-.3H12a1.5 1.5 0 011.5 1.5v4.6a1 1 0 01-.3.7L9 13.5a1 1 0 01-1.4 0L2.5 8.4a1 1 0 010-1.4z'
 
+const PIN = 'M5.4 2.5h5.2M6.2 2.5v4L4 9.1V10h8v-.9L9.8 6.5v-4M8 10v3.8'
+
+export const PinGlyph = ({ off }: { off: boolean }) => (
+  <G round>
+    <path d={PIN} strokeLinejoin="round" />
+    {off && <path d="M2.5 2.5l11 11" />}
+  </G>
+)
 export const RenameGlyph = () => (
   <G>
     <path d="M11.5 2.5l2 2L5 13H3v-2l8.5-8.5z" />

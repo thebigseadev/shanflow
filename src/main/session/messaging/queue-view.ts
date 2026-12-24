@@ -1,68 +1,34 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type {
-  BoardReviewNote,
-  ChildReportRow,
-  MessageProvenance,
-  PageNotesPart,
-  PromptFile,
-  PromptImage,
-  QuestionAnswer,
-  QueueItemView,
-  SendMention
-} from '@shared/protocol'
+import type { QueueItemView } from '@shared/protocol'
+import type { OwnQueued, QueuedMessage, QueuedRow } from '../../ports'
 
-export interface QueuedMessage {
-  from: MessageProvenance
-  fromId: string
-  sendId: string
-  text: string
-  title?: string
-  needsResponse?: boolean
-  hopsSinceUser: number
-  seq: number
-  held?: true
-  report?: ChildReportRow[]
-  board?: BoardReviewNote
-}
+export type { OwnQueued, QueuedMessage, QueuedRow } from '../../ports'
 
-export interface OwnQueued {
-  clientMsgId: string
-  text: string
-  images?: PromptImage[] | undefined
-  files?: PromptFile[] | undefined
-  pageNotes?: PageNotesPart | undefined
-  mention?: SendMention | undefined
-  answer?: QuestionAnswer | undefined
-  seq: number
-}
-
-export type HeadPick = { kind: 'own'; item: OwnQueued } | { kind: 'inbound'; item: QueuedMessage }
-
-export function queueSnapshot(inbound: QueuedMessage[], own: OwnQueued[]): QueueItemView[] {
-  const rows: Array<{ seq: number; view: QueueItemView }> = [
-    ...inbound.map((m) => ({
-      seq: m.seq,
-      view: {
-        id: m.sendId,
-        kind: 'inbound' as const,
-        text: m.text,
-        from: m.from,
-        ...(m.title !== undefined ? { title: m.title } : {})
-      }
-    })),
-    ...own.map((o) => ({
-      seq: o.seq,
-      view: {
-        id: o.clientMsgId,
-        kind: 'own' as const,
-        text: o.text,
-        ...(o.mention !== undefined ? { mention: o.mention } : {}),
-        ...(o.images?.length || o.pageNotes?.images.length ? { hasImages: true } : {}),
-        ...(o.files?.length ? { hasFiles: true } : {}),
-        ...(o.pageNotes ? { hasNotes: true } : {})
-      }
-    }))
+export function queueRows(inbound: QueuedMessage[], own: OwnQueued[]): QueuedRow[] {
+  const rows: QueuedRow[] = [
+    ...inbound.map((item) => ({ kind: 'inbound' as const, item })),
+    ...own.map((item) => ({ kind: 'own' as const, item }))
   ]
-  rows.sort((a, b) => a.seq - b.seq)
-  return rows.map((r) => r.view)
+  return rows.sort((a, b) => a.item.seq - b.item.seq)
 }
+
+export const queueSnapshot = (rows: QueuedRow[]): QueueItemView[] =>
+  rows.map((row) => (row.kind === 'own' ? ownView(row.item) : inboundView(row.item)))
+
+const inboundView = (m: QueuedMessage): QueueItemView => ({
+  id: m.sendId,
+  kind: 'inbound',
+  text: m.text,
+  from: m.from,
+  ...(m.title !== undefined ? { title: m.title } : {})
+})
+
+const ownView = (o: OwnQueued): QueueItemView => ({
+  id: o.clientMsgId,
+  kind: 'own',
+  text: o.text,
+  ...(o.mention !== undefined ? { mention: o.mention } : {}),
+  ...(o.images?.length || o.pageNotes?.images.length ? { hasImages: true } : {}),
+  ...(o.files?.length ? { hasFiles: true } : {}),
+  ...(o.pageNotes ? { hasNotes: true } : {})
+})

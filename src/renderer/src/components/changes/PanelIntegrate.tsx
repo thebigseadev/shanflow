@@ -1,7 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useRef, useState } from 'react'
-import type { VcsState } from '@shared/protocol'
+import type { OpenRequest, VcsState } from '@shared/protocol'
 import { useDismiss } from '../lib/overlay/useDismiss'
+import { RequestLink } from '../requests/RequestLink'
+import { useOpenRequest } from '../requests/useOpenRequest'
 import { ChevronDown } from '../icons'
 import { PushConfirm } from './PushConfirm'
 import { useT } from '../../i18n'
@@ -13,16 +15,20 @@ const hasPublish = (vcs: VcsState | null): boolean => !!vcs?.git && !vcs.remote 
 
 function IntegrateRows({
   vcs,
+  request,
   blocked,
   onPushRow,
   onPublish,
-  onOpenPr
+  onOpenPr,
+  onClose
 }: {
   vcs: VcsState | null
+  request: OpenRequest | null
   blocked: boolean
   onPushRow: () => void
   onPublish: () => void
   onOpenPr: () => void
+  onClose: () => void
 }): React.JSX.Element {
   const t = useT()
   const branch = vcs?.branch ?? 'HEAD'
@@ -42,7 +48,8 @@ function IntegrateRows({
           <span className="pi-egress">{richT(t, 'review.integrate.newRepo', { branch: <b>{branch}</b> })}</span>
         </button>
       )}
-      {!!vcs?.remote && (
+      {request && <RequestLink className="pi-row pi-nm" role="menuitem" request={request} onClick={onClose} />}
+      {!!vcs?.remote && !request && (
         <button className="pi-row" role="menuitem" onClick={onOpenPr}>
           <span className="pi-nm">{t('review.integrate.openPr', prHost(vcs?.gitlab))}</span>
           <span className="pi-egress">{richT(t, 'review.integrate.from', { branch: <b>{branch}</b> })}</span>
@@ -53,6 +60,7 @@ function IntegrateRows({
 }
 
 export function PanelIntegrate({
+  sessionId,
   vcs,
   pushBusy,
   commitBlocked,
@@ -60,16 +68,19 @@ export function PanelIntegrate({
   onOpenPr,
   onPush
 }: {
+  sessionId: string | null
   vcs: VcsState | null
   pushBusy: boolean
   commitBlocked?: string | undefined
   onCommit: () => void
   onOpenPr: () => void
-  onPush: () => void | Promise<void>
+  onPush: () => void | Promise<unknown>
 }): React.JSX.Element {
   const t = useT()
   const [pop, setPop] = useState<null | 'menu' | 'push'>(null)
   const ref = useRef<HTMLDivElement>(null)
+
+  const { request } = useOpenRequest(sessionId, pop === 'menu')
 
   useDismiss(pop != null, ref, () => setPop(null))
 
@@ -116,6 +127,8 @@ export function PanelIntegrate({
       {pop === 'menu' && (
         <IntegrateRows
           vcs={vcs}
+          request={request}
+          onClose={() => setPop(null)}
           blocked={pushBusy}
           onPushRow={() => setPop('push')}
           onPublish={() => {

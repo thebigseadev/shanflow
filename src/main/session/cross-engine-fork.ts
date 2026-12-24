@@ -7,7 +7,7 @@ import { UNAVAILABLE_WHY } from '@shared/nesting'
 import type { CarriedConversation, CarryRequest, CarrySeedParams, EngineCarry, Ports } from '../ports'
 import { logger } from '../platform/logger'
 import { EngineGate } from './lineage/engine-gate'
-import { forkOnto } from './fork-onto'
+import { forkOnto, type ForkTo } from './fork-onto'
 import { ForkRefused, type ForkProgress } from './fork-failure'
 
 const slog = logger('session-fork-rewind')
@@ -24,13 +24,13 @@ export class CrossEngineFork {
     private readonly host: CrossEngineForkHost
   ) {}
 
-  public async fork(source: Session, target: AgentEngine, anchor: string | undefined, progress: ForkProgress = { stage: 'check' }): Promise<Session> {
+  public async fork(source: Session, { target, anchor, into }: ForkTo, progress: ForkProgress): Promise<Session> {
     const carry = this.ports.carry
     if (!carry || !carryTargets(sessionEngine(source)).includes(target)) throw new ForkRefused(`Forking onto ${ENGINE_NAME[target]} isn’t available.`, 'unsupported')
     progress.stage = 'gate'
     const reason = await new EngineGate(this.ports).unavailable(target)
     if (reason) throw new ForkRefused(`Can’t fork onto ${ENGINE_NAME[target]}: ${UNAVAILABLE_WHY[reason]}.`, reason)
-    const fork = forkOnto(source, target, Date.now())
+    const fork = forkOnto(source, target, Date.now(), into)
     const from = source.agentSessionId
       ? { engine: sessionEngine(source), agentSessionId: source.agentSessionId, cwd: sessionRoot(source), anchor }
       : undefined

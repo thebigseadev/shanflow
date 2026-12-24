@@ -1,0 +1,9 @@
+note:
+  version: 1
+  description: "FR-87i: what a session forked to a new worktree is told about its folder, beside its own instructions and never in the thread."
+  variables: [folder, branch, from]
+  template: |-
+    ## This session's folder
+
+    This conversation was forked from another session into a new git worktree. You now work in `{{folder}}`, on the new branch `{{branch}}`. Its files are a copy of `{{from}}` as they were at the fork, uncommitted changes included.
+    Paths in the earlier part of the conversation point to `{{from}}`, where the other session carries on. Leave that folder as it is: a path there now means the same path in `{{folder}}`, for every read, edit and command.

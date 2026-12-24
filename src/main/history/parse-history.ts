@@ -31,6 +31,8 @@ import type { AnsweredQuestionEntry, LateSendEntry } from '../ports'
 import { diffFromToolUse } from './history-diff'
 import { ReplayEnds } from './replay-ends'
 import { HeldPrompts } from './held-prompts'
+import { LateAnswers } from './late-answers'
+import { parseQuestions } from '../session/gates/question-broker'
 import { promptId, promptItem } from './prompt-item'
 import { hydrateThinking, type ThinkingSidecar } from '../transcript/thinking-sidecar'
 
@@ -97,6 +99,7 @@ class ReplayState {
   private readonly agentNames = new AgentNames()
   private readonly ends = new ReplayEnds()
   private readonly held = new HeldPrompts()
+  private readonly lateAnswers: LateAnswers
   private planIdx = -1
   private readonly exitPlanIds = new Set<string>()
   private readonly blocks = new MessageBlocks()
@@ -107,7 +110,9 @@ class ReplayState {
   public constructor(
     private readonly sidecars: ReplaySidecars,
     private readonly cwd?: string
-  ) {}
+  ) {
+    this.lateAnswers = new LateAnswers(sidecars.answered, this.items)
+  }
 
   private onThinkingBlock(block: FrameContentBlock, messageId: string, { id, note, thinkingOrdinal }: MessageBlock, at: number | undefined): void {
     const { text, ms } = hydrateThinking(block, this.sidecars.sidecar, messageId, thinkingOrdinal)
@@ -124,8 +129,9 @@ class ReplayState {
 
   public onUserFrame(obj: TranscriptFrame): void {
     const at = parseAt(obj)
-    const frame = classifyUserFrame(obj)
-    if (!frame) return
+    const sent = classifyUserFrame(obj)
+    if (!sent) return
+    const frame = this.lateAnswers.settle(sent, at)
     const held = this.held.take()
     for (const block of frame.toolResults) this.onToolResult(obj, block)
     switch (frame.kind) {
@@ -141,6 +147,7 @@ class ReplayState {
         this.onStop(obj, at)
         break
       case 'prompt':
+      case 'approval':
         this.onPrompt(frame, obj, at, held)
         break
       case 'wake':
@@ -172,15 +179,24 @@ class ReplayState {
       this.settleWork()
       this.items.push(promptItem(frame.carried, at, reportItemId(id)))
     }
-    this.pushPrompt(frame, obj, at, !held || !this.work)
+    const opensTurn = !held || !this.work
+    if (frame.kind === 'prompt') this.pushPrompt(frame, obj, at, opensTurn)
+    else this.openRowlessWork(at, opensTurn)
     frame.framed?.forEach((app, n) => this.items.push(promptItem(app, at, `${id}:${n + 1}`)))
     if (frame.framed && this.work) this.work.userIdx = this.items.length - 1
   }
 
+  private openRowlessWork(at: number | undefined, opensTurn: boolean): void {
+    if (!opensTurn) return this.touchWork(at)
+    this.settleWork()
+    this.work = { userIdx: -1, tally: new TurnWorkTally(at) }
+  }
+
   public onAttachmentFrame(obj: TranscriptFrame): void {
     this.ends.onAttachment(obj)
-    const frame = classifyQueuedCommandFrame(obj)
-    if (frame) this.pushPrompt(frame, obj, parseAt(obj))
+    const sent = classifyQueuedCommandFrame(obj)
+    const frame = sent && this.lateAnswers.settle(sent, parseAt(obj))
+    if (frame?.kind === 'prompt') this.pushPrompt(frame, obj, parseAt(obj))
   }
 
   public onQueueFrame(obj: TranscriptFrame): void {
@@ -250,6 +266,7 @@ class ReplayState {
       ...(diff !== undefined ? { diff } : {})
     })
     this.actionIndex.set(id, this.items.length - 1)
+    if (name === 'AskUserQuestion') this.lateAnswers.onQuestion(id, this.items.length - 1, parseQuestions(block.input ?? {}))
   }
 
   private onToolResult(obj: TranscriptFrame, block: FrameContentBlock): void {

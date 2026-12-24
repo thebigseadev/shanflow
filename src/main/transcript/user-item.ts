@@ -4,6 +4,7 @@ import { parseAttachedFilesMarker, unnamedFiles } from '@shared/attachments'
 import { splitSentText } from '@shared/page-notes'
 import type { HistoryItem, QuestionAnswer } from '@shared/protocol'
 import { parseInjectPrompt } from './inject-frame'
+import { isApprovalPrompt } from './approval-frame'
 import { reportItemId } from './item-ids'
 import { parseNestPrompt, splitAttachedReport } from './nest-frame'
 import { typedForm } from './send-frame'
@@ -20,7 +21,9 @@ export interface PromptRowOpts {
 export function promptItems(text: string, images: readonly string[], o: PromptRowOpts): UserHistoryItem[] {
   const split = splitAttachedReport(text)
   const report: UserHistoryItem[] = split ? [{ kind: 'user', id: reportItemId(o.id), ...split.report, ...o.at }] : []
-  return [...report, { ...userItem(split?.text ?? text, images, o.at, o.anchor), id: o.id, ...(o.answer ? { answer: o.answer } : {}) }]
+  const own = split?.text ?? text
+  if (isApprovalPrompt(own)) return report
+  return [...report, { ...userItem(own, images, o.at, o.anchor), id: o.id, ...(o.answer ? { answer: o.answer } : {}) }]
 }
 
 export function userItem(text: string, images: readonly string[], at: { at?: number }, anchor: string | undefined): UserHistoryItem {

@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { AgentEvent, GateAnswer, PermissionRequest, Session, SessionStatus } from '@shared/protocol'
+import type { AgentEvent, GateAnswer, Session, SessionStatus } from '@shared/protocol'
+import { CARD_KINDS, cardId, EDIT_TOOLS, isCard, phoneCard, type CardEvent } from './phone-card'
 import type { DecidedCard, PhoneSession, SessionNeed } from './wire'
 
-export type CardKind = 'permission' | 'plan' | 'question'
+export type CardKind = (typeof CARD_KINDS)[CardEvent['type']] | 'plan' | 'question'
 
 interface Card {
   sessionId: string
@@ -20,7 +21,7 @@ interface Facts {
   tokens?: AgentEvent
   queue?: AgentEvent
   steers: Map<string, AgentEvent | null>
-  decided: DecidedCard[]
+  decided: { event: CardEvent; answer: GateAnswer; at: number }[]
   sent: { clientMsgId: string; at: number }[]
 }
 
@@ -29,7 +30,6 @@ const MAX_DECIDED = 50
 const MAX_SENT = 50
 const SENT_TTL_MS = 30 * 60_000
 const SETTLED = new Set<SessionStatus>(['idle', 'stopped', 'error'])
-const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
 
 export class SessionLedger {
   private readonly sessions = new Map<string, Facts>()
@@ -37,7 +37,8 @@ export class SessionLedger {
 
   public constructor(
     private readonly now: () => number = Date.now,
-    private readonly liveStatus: (sessionId: string) => SessionStatus | undefined = () => undefined
+    private readonly liveStatus: (sessionId: string) => SessionStatus | undefined = () => undefined,
+    private readonly shares: (projectId: string) => boolean = () => true
   ) {}
 
   public observe(e: AgentEvent): void {
@@ -72,10 +73,10 @@ export class SessionLedger {
     }
   }
 
-  public openCard(requestId: string): { sessionId: string; kind: CardKind; request?: PermissionRequest } | undefined {
+  public openCard(requestId: string): { sessionId: string; kind: CardKind; event?: CardEvent } | undefined {
     const c = this.cards.get(requestId)
     if (!c?.open) return undefined
-    return { sessionId: c.sessionId, kind: c.kind, ...(c.event.type === 'permission.request' ? { request: c.event.request } : {}) }
+    return { sessionId: c.sessionId, kind: c.kind, ...(isCard(c.event) ? { event: c.event } : {}) }
   }
 
   public openState(sessionId: string): AgentEvent[] {
@@ -84,7 +85,7 @@ export class SessionLedger {
     if (f?.turn) out.push(f.turn)
     if (f?.statusEvent) out.push(f.statusEvent)
     if (f?.tokens) out.push(f.tokens)
-    for (const c of this.cards.values()) if (c.open && c.sessionId === sessionId) out.push(c.event)
+    for (const c of this.cards.values()) if (c.open && c.sessionId === sessionId) out.push(isCard(c.event) ? phoneCard(c.event, this.shares) : c.event)
     if (f?.queue) out.push(f.queue)
     for (const steer of f?.steers.values() ?? []) if (steer) out.push(steer)
     return out
@@ -104,6 +105,7 @@ export class SessionLedger {
   private need(sessionId: string): { need?: SessionNeed } {
     const card = [...this.cards.values()].reverse().find((c) => c.open && c.sessionId === sessionId)
     if (!card) return {}
+    if (card.kind === 'recipient') return { need: 'message' }
     if (card.kind !== 'permission') return { need: card.kind }
     const r = (card.event as Extract<AgentEvent, { type: 'permission.request' }>).request
     if (r.approvalKind === 'command' || r.approvalKind === 'terminal' || r.toolName === 'Bash') return { need: 'command' }
@@ -113,7 +115,8 @@ export class SessionLedger {
   public historyExtras(sessionId: string): { decided: DecidedCard[]; sent: string[] } {
     const f = this.sessions.get(sessionId)
     const fresh = this.now() - SENT_TTL_MS
-    return { decided: [...(f?.decided ?? [])], sent: (f?.sent ?? []).filter((s) => s.at >= fresh).map((s) => s.clientMsgId) }
+    const decided = (f?.decided ?? []).map(({ event, answer, at }) => ({ request: phoneCard(event, this.shares).request, answer, at }))
+    return { decided, sent: (f?.sent ?? []).filter((s) => s.at >= fresh).map((s) => s.clientMsgId) }
   }
 
   private facts(sessionId: string): Facts {
@@ -170,11 +173,11 @@ export class SessionLedger {
 
   private answered(requestId: string, answer: GateAnswer): void {
     const c = this.cards.get(requestId)
-    if (c?.kind !== answer.kind) return
+    if (!c || (c.kind === 'plan' || c.kind === 'question' ? c.kind : 'permission') !== answer.kind) return
     c.open = false
-    if (c.event.type !== 'permission.request') return
+    if (!isCard(c.event)) return
     const decided = this.facts(c.sessionId).decided
-    decided.push({ request: c.event.request, answer, at: this.now() })
+    decided.push({ event: c.event, answer, at: this.now() })
     if (decided.length > MAX_DECIDED) decided.shift()
   }
 
@@ -192,8 +195,10 @@ export class SessionLedger {
 }
 
 function cardOf(e: AgentEvent): { sessionId: string; requestId: string; kind: CardKind } | undefined {
-  if (e.type === 'permission.request')
-    return { sessionId: e.sessionId, requestId: e.request.id, kind: e.request.kind === 'plan' ? 'plan' : 'permission' }
+  if (isCard(e)) {
+    const plan = e.type === 'permission.request' && e.request.kind === 'plan'
+    return { sessionId: e.sessionId, requestId: cardId(e), kind: plan ? 'plan' : CARD_KINDS[e.type] }
+  }
   if (e.type === 'question.asked' && !e.async) return { sessionId: e.sessionId, requestId: e.requestId, kind: 'question' }
   return undefined
 }

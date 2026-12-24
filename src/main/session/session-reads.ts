@@ -64,7 +64,7 @@ export class SessionReads {
     return this.ports.transcripts.getWorkflowAgentHistory(sessionRoot(session), session.agentSessionId, agentId)
   }
 
-  public getSubAgentEffort(sessionId: string, agentId: string): string | undefined {
+  public getSubAgentEffort(sessionId: string, agentId: string): Awaitable<string | undefined> {
     const cross = this.agents?.crossAgents.effortOf(agentId) ?? this.agents?.workflows.effortOf(agentId)
     if (cross) return cross
     const session = this.requireSession(sessionId)

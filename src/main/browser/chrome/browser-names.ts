@@ -7,7 +7,10 @@ import { isChromeExtTool, isChromeTool } from '../tool-rows'
 import { seatOf } from './session-tabs'
 
 type Sessions = Pick<SessionStore, 'getSession' | 'upsertSession'>
-type Name = string | undefined
+interface Named {
+  name: string | undefined
+  browserProfile?: string
+}
 
 export class ExtensionBrowserNames {
   public constructor(
@@ -24,7 +27,7 @@ export class ExtensionBrowserNames {
     const seat = session && seatOf(profilesOn(this.projects.getProject(session.projectId), profiles), session.options?.browserProfile)
     const here = seat?.at === 'use' ? seat.profile : undefined
     if (isChromeExtTool(tool) && here && session) this.mark(session, here, event.action.id)
-    const action = this.named(event.action, here && nameOf(here, profiles))
+    const action = this.named(event.action, here ? nameOf(here, profiles) : NOBODY)
     return action === event.action ? event : { ...event, action }
   }
 
@@ -39,16 +42,17 @@ export class ExtensionBrowserNames {
       const at = timeOf(it)
       now = extProfiles.findLast((m) => (it.kind === 'action' && m.call === it.card.id) || (at !== undefined && m.at <= at)) ?? now
       if (it.kind !== 'action' || isExtensionMiss(it.card, it.output)) return it
-      const card = this.named(it.card, now ? markName(now, profiles) : extBrowser)
+      const card = this.named(it.card, now ? markName(now, profiles) : { name: extBrowser })
       return card === it.card ? it : { ...it, card }
     })
     return items.every((it, i) => it === page.items[i]) ? page : { ...page, items }
   }
 
-  private named(card: ActionCard, name: Name): ActionCard {
+  private named(card: ActionCard, own: Named): ActionCard {
     if (!card.tool || !isChromeTool(card.tool)) return card
-    const shown = isChromeExtTool(card.tool) ? name : this.ext?.status().known ? 'Claude in Chrome' : undefined
-    return shown && shown !== card.name ? { ...card, name: shown } : card
+    const { name, browserProfile } = isChromeExtTool(card.tool) ? own : { name: this.ext?.status().known ? 'Claude in Chrome' : undefined }
+    if (!name || (name === card.name && !browserProfile)) return card
+    return { ...card, name, ...(browserProfile && { browserProfile }) }
   }
 
   private mark(session: NonNullable<ReturnType<Sessions['getSession']>>, { id, browser }: BrowserProfile, call: string): void {
@@ -60,11 +64,13 @@ export class ExtensionBrowserNames {
 
 const timeOf = (it: HistoryItem): number | undefined => ('at' in it ? it.at : undefined)
 
-function nameOf(profile: BrowserProfile, all: readonly BrowserProfile[]): Name {
-  return all.length > 1 ? profile.label : EXTENSION_BROWSERS.find((b) => b === profile.browser)
+const NOBODY: Named = { name: undefined }
+
+function nameOf(profile: BrowserProfile, all: readonly BrowserProfile[]): Named {
+  return all.length > 1 ? { name: profile.label, browserProfile: profile.id } : { name: EXTENSION_BROWSERS.find((b) => b === profile.browser) }
 }
 
-function markName(mark: ProfileMark, all: readonly BrowserProfile[]): Name {
+function markName(mark: ProfileMark, all: readonly BrowserProfile[]): Named {
   const profile = all.find((p) => p.id === mark.profile)
-  return profile ? nameOf(profile, all) : mark.browser
+  return profile ? nameOf(profile, all) : { name: mark.browser }
 }

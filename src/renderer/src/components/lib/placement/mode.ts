@@ -18,3 +18,4 @@ export const LADDER_ORDER: readonly PlacementMode[] = ['popover', 'float', 'dock
 
 export const PANEL_FLOOR_PX = 300
 export const THREAD_MIN_PX = 480
+export const THREAD_DRAGGED_MIN_PX = 360

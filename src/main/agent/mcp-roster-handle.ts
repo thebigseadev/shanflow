@@ -6,6 +6,7 @@ import { APP_MCP_SERVERS } from '../app-mcp-names'
 import { makeClaudeSpawn, resolveClaudeBinary, sdkSpawnEnv } from './env'
 import { mcpAuthenticate, mcpClearAuth } from './mcp-auth'
 import { logger } from '../platform/logger'
+import { isTimeout, withTimeout } from '../platform/with-timeout'
 
 const log = logger('agent/mcp-roster')
 
@@ -53,14 +54,20 @@ export function openMcpRosterHandle({ cwd, disabledMcpjson, connectorsOff, env }
     status,
     settled: async (timeoutMs = SETTLE_TIMEOUT_MS) => {
       const deadline = Date.now() + timeoutMs
-      let last: McpServerStatus[] = []
+      let last: McpServerStatus[] | undefined
       while (!abort.signal.aborted) {
-        last = await status()
+        try {
+          last = await withTimeout(status(), deadline - Date.now())
+        } catch (e) {
+          if (!last || !isTimeout(e)) throw e
+          break
+        }
         if (!last.some((s) => s.status === 'pending') || Date.now() >= deadline) break
         await delay(POLL_INTERVAL_MS)
       }
-      log.debug(`roster: ${last.map((s) => `${s.name}=${s.status}`).join(', ')}`)
-      return last
+      const roster = last ?? []
+      log.debug(`roster: ${roster.map((s) => `${s.name}=${s.status}`).join(', ')}`)
+      return roster
     },
     toggle: (name, enabled) => q.toggleMcpServer(name, enabled),
     reconnect: (name) => q.reconnectMcpServer(name),

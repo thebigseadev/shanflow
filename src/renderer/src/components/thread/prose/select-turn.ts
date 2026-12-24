@@ -32,6 +32,13 @@ function coversColumnFromOutside(r: Range, whole: Element): boolean {
   return r.comparePoint(area, 0) === 0 && r.comparePoint(area, area.childNodes.length) === 0
 }
 
+export function endInAnswer(): void {
+  const sel = window.getSelection()
+  const answer = elementOf(sel?.anchorNode)?.closest('.aside-a')
+  if (!sel || !answer || sel.focusOffset > 0 || answer.contains(sel.focusNode)) return
+  if (sel.getRangeAt(0).endContainer === sel.focusNode) sel.extend(answer, answer.childNodes.length)
+}
+
 let lastWhole: Element | null = null
 
 export function noteCaret(clicked = false): Element | null {

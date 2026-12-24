@@ -115,22 +115,8 @@
 }
 .panel-foot {
   border-top: 1px solid var(--border);
-  padding: 12px 14px;
+  padding: var(--sp-2);
   display: flex;
-  gap: 8px;
-}
-.panel-foot .btn {
-  flex: 1;
-  justify-content: center;
-  text-align: center;
-}
-.panel-foot .btn.icon {
-  flex: 0 0 auto;
-  padding: 0 10px;
-}
-.panel-foot .btn.icon svg {
-  width: 16px;
-  height: 16px;
 }
 .pfacet .tree-scroll {
   flex: 1;
@@ -246,6 +232,11 @@
 .pi-nm {
   font-size: var(--fs-label);
   font-weight: var(--fw-semibold);
+}
+.pi-row.rq-link {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
 }
 .pi-egress {
   font-size: var(--fs-label);

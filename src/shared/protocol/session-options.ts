@@ -62,9 +62,15 @@ export interface SteerTraits {
   withdrawable: boolean
 }
 
+export interface PromptAttachments {
+  images?: PromptImage[] | undefined
+  files?: PromptFile[] | undefined
+  pageNotes?: PageNotesPart | undefined
+}
+
 export interface SendPromptParams {
   overrides?: OptionOverrides
-  attachments?: { images?: PromptImage[] | undefined; files?: PromptFile[] | undefined; pageNotes?: PageNotesPart | undefined }
+  attachments?: PromptAttachments
   mention?: SendMention
   clientMsgId?: string
   steer?: boolean

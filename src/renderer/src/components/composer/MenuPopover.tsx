@@ -247,7 +247,7 @@ export function MenuPopover({
                       <span className="gi gi-agent">
                         <PersonGlyph />
                       </span>
-                      {r.name}
+                      <span className="ci-text">{r.name}</span>
                     </span>,
                     null,
                     'agent'
@@ -258,7 +258,7 @@ export function MenuPopover({
                       <span className="gi gi-cmd">
                         {r.itemKind === 'skill' ? <SkillGlyph /> : <CommandGlyph />}
                       </span>
-                      {r.name}
+                      <span className="ci-text">{r.name}</span>
                     </span>,
                     <AppMeta item={r} />
                   )
