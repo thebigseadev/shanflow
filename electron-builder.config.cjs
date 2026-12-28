@@ -45,6 +45,7 @@ module.exports = {
   electronFuses: {
     runAsNode: false,
     enableNodeCliInspectArguments: false,
+    enableNodeOptionsEnvironmentVariable: false,
     enableEmbeddedAsarIntegrityValidation: true,
     onlyLoadAppFromAsar: true,
     enableCookieEncryption: true,

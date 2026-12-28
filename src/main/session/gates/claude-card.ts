@@ -1,4 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { isShellTool } from '@shared/tool-kind'
+
 export const SANDBOX_NETWORK = 'SandboxNetworkAccess'
 
 export interface ClaudeCard {
@@ -8,7 +10,7 @@ export interface ClaudeCard {
 }
 
 function summaryOf(toolName: string, input: Record<string, unknown>): string {
-  if (toolName === 'Bash') return 'runs a command in your working directory'
+  if (isShellTool(toolName)) return 'runs a command in your working directory'
   if (toolName === 'Write') return 'writes a file to your working directory'
   if (toolName === 'Edit' || toolName === 'MultiEdit') return 'edits a file'
   if (toolName === 'WebFetch' || toolName === 'WebSearch') return 'accesses the network'
@@ -22,9 +24,12 @@ function summaryOf(toolName: string, input: Record<string, unknown>): string {
   return `uses ${toolName}`
 }
 
+const cut = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max)} …` : text)
+
 function detailOf(toolName: string, input: Record<string, unknown>): string {
+  if (toolName.startsWith('mcp__')) return cut(JSON.stringify(input), 200)
   if (toolName === 'AskUserQuestion' && Array.isArray(input.questions)) {
-    return (input.questions as Array<Record<string, unknown>>)
+    const asked = (input.questions as Array<Record<string, unknown>>)
       .map((q) => {
         const opts = Array.isArray(q.options)
           ? (q.options as Array<Record<string, unknown>>).map((o) => `  • ${String(o.label ?? '')}`).join('\n')
@@ -32,7 +37,7 @@ function detailOf(toolName: string, input: Record<string, unknown>): string {
         return [String(q.question ?? ''), opts].filter(Boolean).join('\n')
       })
       .join('\n\n')
-      .slice(0, 600)
+    return cut(asked, 600)
   }
   if (toolName === 'ExitPlanMode') return typeof input.plan === 'string' ? input.plan : ''
   if (toolName === 'Workflow') return typeof input.script === 'string' ? input.script : ''
@@ -42,7 +47,7 @@ function detailOf(toolName: string, input: Record<string, unknown>): string {
   if (typeof input.host === 'string') return input.host
   const socket = (input.ws as { url?: unknown } | undefined)?.url
   if (toolName === 'Monitor' && typeof socket === 'string') return socket
-  return JSON.stringify(input).slice(0, 200)
+  return cut(JSON.stringify(input), 200)
 }
 
 export function claudeCard(toolName: string, input: Record<string, unknown>): ClaudeCard {

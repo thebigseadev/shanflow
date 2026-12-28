@@ -12,6 +12,7 @@ export interface ColdWriteRisk {
   atRisk: boolean
   reason?: ColdWriteReason
   estTokens?: number
+  lastReplyAt?: number
 }
 
 export const COLD_WRITE_NOTICE_TOKENS = 200_000

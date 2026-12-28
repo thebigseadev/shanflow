@@ -19,7 +19,7 @@ export async function forkTranscriptBefore(
   return { kind: 'forked', agentSessionId: forked }
 }
 
-async function cutBefore(projectPath: string, agentSessionId: string, anchor: string): Promise<string | null> {
+export async function cutBefore(projectPath: string, agentSessionId: string, anchor: string): Promise<string | null> {
   const file = transcriptPath(projectPath, agentSessionId)
   await warmChain(file)
   const frame = chainFrames(file).find((f) => f.uuid === anchor)

@@ -6,6 +6,7 @@ export type ComputerErrorClass =
   | 'bad_input'
   | 'off'
   | 'plan_mode'
+  | 'read_only_review'
   | 'user_declined'
   | 'busy'
   | 'no_permission'
@@ -39,6 +40,7 @@ export const computerError = {
   turnedOff: () => fail('off', 'The user turned computer use off. Carry on without it.'),
   notNow: () => fail('user_declined', "The user didn't turn computer use on this time. Carry on without it."),
   planMode: () => fail('plan_mode', "Computer use isn't available in plan mode."),
+  review: () => fail('read_only_review', "This session is a review, so it can't see the screen or use the computer, and the user can't allow it here."),
   busy: (title: string) =>
     fail('busy', `Another conversation ("${title}") is using the computer. Try again after it finishes, or carry on without it.`),
   noPermission: (missing: readonly ComputerPermission[]) =>

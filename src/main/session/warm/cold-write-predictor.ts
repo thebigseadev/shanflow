@@ -36,12 +36,9 @@ export class ColdWritePredictor {
       ...(estTokens ? { estTokens } : {})
     })
     const warm = this.warmOf(sessionId)
-    if (!warm) {
-      const persisted = session.lastWarm
-      if (persisted && Date.now() - persisted.at > PARK_TTL_MS) return risk('idle-expired')
-      return risk('reopened')
-    }
-    if (Date.now() - warm.at > PARK_TTL_MS) return risk('idle-expired')
+    const lastReplyAt = (warm ?? session.lastWarm)?.at
+    if (lastReplyAt !== undefined && Date.now() - lastReplyAt > PARK_TTL_MS) return { ...risk('idle-expired'), lastReplyAt }
+    if (!warm) return risk('reopened')
     if (cachePrefixChanged(warm.fingerprint, nextFp)) return risk('config-changed')
     if (warm.model !== config.model) return risk('model-changed')
     return risk()

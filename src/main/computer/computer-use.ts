@@ -17,6 +17,7 @@ export interface ComputerSessions {
   titleOf(sessionId: string): string
   engineOf(sessionId: string): AgentEngine
   modeOf(sessionId: string): PermissionMode | undefined
+  isReview(sessionId: string): boolean
 }
 
 export interface ComputerUseDeps {
@@ -58,6 +59,7 @@ export class ComputerUse {
   public async admit(sessionId: string, tool: string, signal: AbortSignal, screen: boolean): Promise<void> {
     const setting = this.deps.settings.getSettings().computerUse
     if (setting === 'off') throw computerError.off()
+    if (this.deps.sessions.isReview(sessionId)) throw computerError.review()
     if (this.deps.sessions.modeOf(sessionId) === 'plan') throw computerError.planMode()
     if (setting === undefined) await this.once(`enable:${sessionId}`, () => this.enable(sessionId, tool, signal))
     if (screen) this.hold.assertFree(sessionId)

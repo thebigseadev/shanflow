@@ -7,6 +7,7 @@ import type { AgentEvent, IgnoredSetting } from '@shared/protocol'
 import { HELPERS, ownedParts, setsEnvOrHelper, settingsUntilTrusted, type HeldSettings, type OwnedSettings } from './shipped-settings'
 import { checkoutRoots, realpathOr } from '../platform/checkout-roots'
 import { logger } from '../platform/logger'
+import { pointsToOtherComputer } from '../vcs/git-run'
 
 const log = logger('agent/own-settings')
 
@@ -43,7 +44,7 @@ async function filesOf(cwd: string, root: string, counts: (settings: Settings) =
 
 export async function hasProjectSettings(cwd: string): Promise<boolean> {
   const { project } = await filesOf(cwd, checkoutRoots(cwd)[0])
-  return project.length > 0
+  return project.length > 0 || pointsToOtherComputer(cwd)
 }
 
 function valueIn(env: Env, name: string): string | undefined {

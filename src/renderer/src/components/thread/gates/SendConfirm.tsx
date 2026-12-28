@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useState } from 'react'
+import { withCodes } from '@shared/card-values'
 import type { SendCheckIn } from '@shared/protocol'
 import type { ThreadItem } from '../../../store'
 import { useStore } from '../../../store'
@@ -9,6 +10,7 @@ import { FactDot, Facts } from '../../lib/FactDot'
 import { UnattendedLine } from './UnattendedLine'
 import { useOwnProjectId } from './useOwnProjectId'
 import { DcHead, DcRecord, DecisionCard } from './DecisionCard'
+import { HiddenNote } from './HiddenCodes'
 import { keepOpenOnSend, SentStandIn } from './Messaging'
 import { SentMessage } from './SentMessage'
 import { keyTip } from './approval-copy'
@@ -54,7 +56,8 @@ export function SendConfirm({ item }: { item: ConfirmItem }) {
       >
         {t('thread.confirm.title', { name: item.targetTitle })}
       </DcHead>
-      <SentMessage title={item.title} body={item.body} open={open} onToggle={() => setOpen(!open)} />
+      <SentMessage title={item.title && withCodes(item.title)} body={withCodes(item.body)} open={open} onToggle={() => setOpen(!open)} />
+      <HiddenNote of={[item.targetTitle, item.title, item.body]} />
       {targetWorks && (
         <div className="dc-note how">{t(item.delivery === 'steer' ? 'thread.confirm.steers' : 'thread.confirm.queues')}</div>
       )}

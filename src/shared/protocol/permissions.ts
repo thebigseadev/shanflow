@@ -44,6 +44,7 @@ export type DangerKind =
   | 'stops-processes'
   | 'changes-permissions'
   | 'runs-as-root'
+  | 'runs-as-admin'
   | 'runs-remote-trigger'
   | 'changes-design-project'
   | 'writes-outside-project'
@@ -63,7 +64,10 @@ export interface McpCallFacts {
   params?: { name: string; value: string }[]
 }
 
+export type CommandShell = 'powershell' | 'windows'
+
 export interface ApprovalFacts {
+  shell?: CommandShell
   cwd?: string
   reason?: string
   stdin?: boolean

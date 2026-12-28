@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { PermissionResult, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
+import type { PermissionResult } from '@anthropic-ai/claude-agent-sdk'
 import type { McpServerStatus } from '@shared/protocol'
 import type { McpRosterHandle, McpRosterHandleParams } from '../ports'
 import { APP_MCP_SERVERS } from '../app-mcp-names'
 import { makeClaudeSpawn, resolveClaudeBinary, sdkSpawnEnv } from './env'
+import { noPrompt } from './no-prompt'
 import { startClaude } from './start-claude'
 import { mcpAuthenticate, mcpClearAuth } from './mcp-auth'
 import { logger } from '../platform/logger'
@@ -18,16 +19,12 @@ const delay = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms
 
 const deny = async (): Promise<PermissionResult> => ({ behavior: 'deny', message: 'Roster handle runs no tools', interrupt: false })
 
-async function* neverYields(closed: Promise<void>): AsyncGenerator<SDKUserMessage> {
-  await closed
-}
-
 export function openMcpRosterHandle({ cwd, disabledMcpjson, connectorsOff, env }: McpRosterHandleParams): McpRosterHandle {
   const abort = new AbortController()
   let release: () => void = () => {}
   const closed = new Promise<void>((r) => (release = r))
   const opened = startClaude({
-    prompt: neverYields(closed),
+    prompt: noPrompt(closed),
     options: {
       cwd,
       settingSources: ['user', 'project', 'local'],

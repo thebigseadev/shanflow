@@ -15,5 +15,5 @@ export interface SessionUsage {
 export interface Forecast {
   tokens: number
   reason: ColdWriteReason
-  expiredAt?: number | undefined
+  lastReplyAt?: number | undefined
 }

@@ -7,6 +7,8 @@ export function isMacPlatform(): boolean {
   return typeof p !== 'string' || p === 'darwin'
 }
 
+export const isWindowsPlatform = (): boolean => (globalThis as { api?: { platform?: unknown } }).api?.platform === 'win32'
+
 export function isCmdOrCtrl(e: Mods): boolean {
   return isMacPlatform() ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey
 }

@@ -48,7 +48,7 @@ function createFileViewerWindow(): void {
       activeMatchOrdinal: result.activeMatchOrdinal
     })
   })
-  viewerWindowOpened('files')
+  viewerWindowOpened('files', fileViewerWindow.webContents.id)
   fileViewerWindow.on('closed', () => {
     viewerWindowClosed('files')
     fileViewerWindow = null

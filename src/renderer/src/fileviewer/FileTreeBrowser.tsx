@@ -148,6 +148,8 @@ export function FileTreeBrowser({
 
   const [selectedDir, setSelectedDir] = useState<string | undefined>(undefined)
   useEffect(() => setSelectedDir(undefined), [root, selectedPath])
+  const [ignoreError, setIgnoreError] = useState('')
+  useEffect(() => setIgnoreError(''), [root, selectedPath])
   const pickFile = (path: string): void => {
     setSelectedDir(undefined)
     onSelect(path)
@@ -170,7 +172,11 @@ export function FileTreeBrowser({
   }
   const ignorePath = (path: string): void => {
     if (!root) return
-    void window.api.ignoreRootFiles(root, [path]).then(() => tree.refresh())
+    setIgnoreError('')
+    window.api
+      .ignoreRootFiles(root, [path])
+      .then(() => tree.refresh())
+      .catch((e: Error) => setIgnoreError(t('chrome.vcs.ignoreFailed', { message: e.message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '') })))
   }
 
   return (
@@ -251,6 +257,7 @@ export function FileTreeBrowser({
           </div>
         )}
       </div>
+      {ignoreError && <div className="fvr-none" role="alert">{ignoreError}</div>}
       {filter && !filter.any && <div className="fvr-none">{t('files.tree.filter.none')}</div>}
       <FileTree
         tree={tree}

@@ -4,6 +4,7 @@ import { SmallChevron } from '../../icons'
 import { RailMenu, type MenuPos } from '../../sidebar/RailMenu'
 import { claim } from '../../lib/menu-nav'
 import { layoutRect } from '../../../fontScale'
+import { Codes } from './HiddenCodes'
 import { useT } from '../../../i18n'
 import { lineText, type ScopeLine } from './allow-choices'
 import { Button } from '../../controls'
@@ -96,7 +97,11 @@ function ScopeRow({ item, widest }: { item: SplitItem; widest: number }) {
         <span className="l">{item.label}</span>
         <span className="d">
           {line.lead}
-          {line.code && <code>{line.code}</code>}
+          {line.code && (
+            <code>
+              <Codes text={line.code} />
+            </code>
+          )}
           {line.tail}
         </span>
       </button>

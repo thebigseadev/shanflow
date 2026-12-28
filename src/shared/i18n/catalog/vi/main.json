@@ -139,8 +139,11 @@
   "alert.plain": "ShanFlow đang chờ bạn",
   "alert.waiting": "Đang chờ bạn · {desktop}",
   "alert.done": "Xong · {desktop}",
+  "gitignore.isLink": "đây là symlink trỏ tới tệp khác",
   "remote.loopRefused": "ShanFlow: Hãy chạy /loop trên máy tính.",
   "remote.configRefused": "ShanFlow: Hãy đổi cài đặt trên máy tính.",
+  "remote.answerOnComputer": "Hãy trả lời trên máy tính.",
+  "remote.answerRefused": "ShanFlow: Hãy trả lời trên máy tính.",
   "remote.notSent": "ShanFlow: Chưa gửi được. Hãy thử lại trên máy tính.",
   "remote.attachmentNotSent": "ShanFlow: Đã gửi tin nhắn, nhưng chưa gửi được tệp đính kèm. Hãy đính kèm lại trên máy tính."
 }

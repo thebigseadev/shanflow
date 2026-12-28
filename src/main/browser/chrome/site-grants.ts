@@ -32,6 +32,10 @@ export class SiteGrants {
     return opens || mode === 'bypass'
   }
 
+  public follows(sessionId: string, host: string, own: boolean): boolean {
+    return this.granted(sessionId, host, own) || (!has(this.denied, sessionId, host) && this.covers(sessionId, host, own))
+  }
+
   public answered(sessionId: string, host: string, answer: SiteAnswer): void {
     if (answer === 'deny') {
       add(this.denied, sessionId, host)
@@ -74,4 +78,12 @@ export function webHost(url: string): string {
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw chromeError.unsupported(url)
   return parsed.hostname
+}
+
+export function hostOf(url: string): string | undefined {
+  try {
+    return new URL(url).hostname || undefined
+  } catch {
+    return undefined
+  }
 }

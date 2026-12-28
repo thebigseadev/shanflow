@@ -8,6 +8,7 @@ import { cardChoice, cardKeys } from './card-keys'
 import { DcHead, DecisionCard } from './DecisionCard'
 import { NextTimes, ScheduleCardFacts, modePicked } from './ScheduleCardFacts'
 import { UnattendedLine } from './UnattendedLine'
+import { Codes, HiddenNote } from './HiddenCodes'
 import { useThreadSession } from '../thread-engine'
 import type { MessageKey } from '@shared/i18n'
 import { useT } from '../../../i18n'
@@ -140,8 +141,9 @@ function PromptHead({ proposal, title }: { proposal: ScheduleProposal; title: st
         {title}
       </DcHead>
       <div className={changed && showOld ? 'dc-quote whole old' : 'dc-quote whole'}>
-        {changed && showOld ? old : proposal.after.prompt}
+        <Codes text={changed && showOld ? old : proposal.after.prompt} />
       </div>
+      <HiddenNote of={[title, old, proposal.after.prompt]} />
     </>
   )
 }

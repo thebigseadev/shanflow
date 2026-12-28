@@ -4,10 +4,9 @@ import type { FrameContentBlock, TranscriptFrame } from './transcript-frame'
 const NOTE_CAP = 2000
 const RESULT_CAP = 4000
 
-export interface ImporterTurn {
-  at: number
-  bytes: number
-  summary: boolean
+interface ImporterMessage {
+  text: string
+  user: boolean
 }
 
 interface Part {
@@ -16,7 +15,7 @@ interface Part {
 }
 
 const capped = (s: string, n: number): string => {
-  const chars = Array.from(s)
+  const chars = Array.from(s.slice(0, 2 * (n + 1)))
   return chars.length <= n ? s : `${chars.slice(0, n - 3).join('')}...`
 }
 
@@ -58,7 +57,7 @@ function part(b: FrameContentBlock): Part | undefined {
   }
 }
 
-function message(f: TranscriptFrame): { text: string; user: boolean } | undefined {
+export function importerMessage(f: TranscriptFrame): ImporterMessage | undefined {
   if ((f.type !== 'user' && f.type !== 'assistant') || f.isMeta === true || f.isSidechain === true) return undefined
   const content = f.message?.content
   if (typeof content === 'string') return content.trim() ? { text: content, user: f.type === 'user' } : undefined
@@ -71,25 +70,10 @@ function message(f: TranscriptFrame): { text: string; user: boolean } | undefine
   return text ? { text, user: f.type === 'user' && !parts.every((p) => p.result) } : undefined
 }
 
-export function importerTurns(frames: readonly TranscriptFrame[]): ImporterTurn[] {
-  const turns: ImporterTurn[] = []
-  frames.forEach((f, at) => {
-    const m = message(f)
-    if (!m) return
-    if (m.user) turns.push({ at, bytes: 0, summary: f.isCompactSummary === true })
-    const turn = turns.at(-1)
-    if (turn) turn.bytes += Buffer.byteLength(m.text, 'utf8')
-  })
-  return turns
-}
-
 export const tokensOf = (bytes: number): number => Math.ceil(bytes / 4)
 
-export function frameBytes(f: TranscriptFrame): number {
-  const m = message(f)
-  return m ? Buffer.byteLength(m.text, 'utf8') : 0
-}
-
 export function importerTokens(frames: readonly TranscriptFrame[]): number {
-  return tokensOf(importerTurns(frames).reduce((n, t) => n + t.bytes, 0))
+  const messages = frames.flatMap((f) => importerMessage(f) ?? [])
+  const first = messages.findIndex((m) => m.user)
+  return first < 0 ? 0 : tokensOf(messages.slice(first).reduce((n, m) => n + Buffer.byteLength(m.text, 'utf8'), 0))
 }

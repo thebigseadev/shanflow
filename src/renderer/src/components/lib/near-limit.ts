@@ -24,8 +24,8 @@ export function nearLimitLive(w: NearLimitWarning, now: number): boolean {
 
 
 export function nearLimitArrival(ws: readonly NearLimitWarning[], running: number, now: number, engine?: string): string {
-  const lines = ws.map((w) => nearLimitLine(w, now, engine))
   const t = getT()
+  const lines = ws.map((w) => nearLimitLine(t, w, now, engine))
   return running
     ? t('chrome.nl.arrivalRunning', { lines: lines.join(' '), count: running })
     : t('chrome.nl.arrival', { lines: lines.join(' ') })

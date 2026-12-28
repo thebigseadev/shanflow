@@ -70,7 +70,7 @@ function ReadSubRow({ item }: { item: ActionItem }) {
 
 function SegmentRow({ seg }: { seg: GroupSegment }) {
   if (seg.kind === 'rollup') return <EditRollup path={seg.path} items={seg.items} />
-  if (seg.kind === 'think') return <ThinkingRow item={seg.item} />
+  if (seg.kind === 'think') return <ThinkingRow item={seg.item} grouped />
   const { card } = seg.item
   if (card.kind === 'read' && card.status === 'done' && !card.images) return <ReadSubRow item={seg.item} />
   return <ActionRow item={seg.item} />

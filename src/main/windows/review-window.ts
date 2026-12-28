@@ -55,7 +55,7 @@ function createReviewWindow(): void {
   reviewWindow.once('ready-to-show', () => {
     if (reviewWindow) revealWindow(reviewWindow)
   })
-  viewerWindowOpened('changes')
+  viewerWindowOpened('changes', reviewWindow.webContents.id)
   reviewWindow.on('closed', () => {
     viewerWindowClosed('changes')
     reviewWindow = null
@@ -88,7 +88,7 @@ function worktreeFor(sessionId: string): SessionWorktree | undefined {
 
 function pushReviewChanges(payload: ReviewChanges): void {
   if (payload.sessionId !== reviewSessionId) return
-  lastReviewChanges = payload
+  lastReviewChanges = { ...payload, file: undefined }
   if (reviewWindow && reviewReady && !reviewWindow.webContents.isDestroyed()) {
     reviewWindow.webContents.send(CHANNELS.reviewChanges, payload)
   } else {
@@ -133,7 +133,7 @@ async function pushReviewSnapshot(sessionId: string, turnRunning: boolean): Prom
   })
 }
 
-export async function openReviewWindow(sessionId: string): Promise<void> {
+export async function openReviewWindow(sessionId: string, file?: string): Promise<void> {
   const manager = deps.manager()
   const rebinding = reviewSessionId !== sessionId
   reviewSessionId = sessionId
@@ -161,7 +161,8 @@ export async function openReviewWindow(sessionId: string): Promise<void> {
     summary,
     vcs,
     turnRunning: manager.hasActiveTurn(sessionId),
-    worktree: worktreeFor(sessionId)
+    worktree: worktreeFor(sessionId),
+    file
   })
 }
 

@@ -10,7 +10,8 @@ import { PageMemory, type PageMemo } from '../cdp/page-memory'
 import { ChromeNetwork } from './chrome-network'
 import { chromeError } from './errors'
 import { PageOwner } from './page-owner'
-import { SiteGrants, webHost } from './site-grants'
+import { whileUsable } from './same-site'
+import { hostOf, SiteGrants, webHost } from './site-grants'
 
 export interface ChromeTab {
   id: number
@@ -103,8 +104,11 @@ export class ChromeTabs {
   }
 
   public async op(sessionId: string, tabId: number, tool: string, signal: AbortSignal): Promise<TabOp> {
-    const seen = await this.peek(sessionId, tabId, signal)
-    return this.held(sessionId, tabId, await this.settled(sessionId, seen, tool, signal), signal)
+    const tab = await this.settled(sessionId, await this.peek(sessionId, tabId, signal), tool, signal)
+    const op = await this.held(sessionId, tabId, tab, signal)
+    const now = await this.peek(sessionId, tabId, signal)
+    if (now && hostOf(now.url) !== hostOf(op.tab.url)) op.tab = (await this.settled(sessionId, now, tool, signal)) ?? now
+    return { ...op, cdp: whileUsable(op.cdp, () => this.checkSite(op)) }
   }
 
   public async leaving(sessionId: string, tabId: number, signal: AbortSignal): Promise<TabOp> {
@@ -162,6 +166,13 @@ export class ChromeTabs {
         if (e.kind === 'cdp' && e.tabId === tabId) cb(e.method, e.params)
       })
     return { sessionId, tab, cdp, memo: this.memory.of(String(tabId)), signal, pointer, on }
+  }
+
+  private checkSite({ sessionId, tab }: TabOp): void {
+    const url = this.owner.address(tab.id) ?? tab.url
+    const host = hostOf(url)
+    if (url === 'about:blank' || host === hostOf(tab.url)) return
+    if (host === undefined || !this.grants.follows(sessionId, host, this.owner.owns(tab.id))) throw chromeError.movedAway(tab.id, url)
   }
 
   private async settled(sessionId: string, first: ChromeTab | null, tool: string, signal: AbortSignal): Promise<ChromeTab | null> {
@@ -260,13 +271,5 @@ export class ChromeTabs {
     if (this.owner.event(event.tabId, event.method, event.params)) this.memory.navigated(page, false)
     else if (event.method === 'Page.navigatedWithinDocument') this.memory.navigated(page, true)
     else if (event.method === 'Page.loadEventFired') this.loads.get(event.tabId)?.()
-  }
-}
-
-function hostOf(url: string): string | undefined {
-  try {
-    return new URL(url).hostname || undefined
-  } catch {
-    return undefined
   }
 }

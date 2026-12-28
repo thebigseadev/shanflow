@@ -3,6 +3,7 @@ import type { ChangesSummary } from '@shared/protocol'
 import type { TurnChangesScope } from '../types'
 import { reconcileSummary } from '../../components/changes/reconcileSummary'
 import { updateAction } from '../helpers'
+import { readingFile } from './changes-place'
 import { trace } from '../../components/lib/trace'
 import type { EventHandlers, Slice, StoreGet } from './kit'
 
@@ -59,11 +60,15 @@ export const createReviewSlice: Slice<ReviewSlice> = (set, get) => ({
   },
 
   async openReviewWindow() {
-    const id = get().activeId
-    if (id) {
-      log('openReviewWindow', { sid: id })
-      await api.openReviewWindow(id)
-    }
+    const s = get()
+    const id = s.activeId
+    if (!id) return
+    const path = s.tmOn ? null : readingFile(s)
+    const file = s.changes[id]?.files.find((f) => f.path === path)?.path
+    log('openReviewWindow', { sid: id, file })
+    s.leaveTm()
+    s.hideChanges()
+    await api.openReviewWindow(id, file)
   },
 
   async loadChanges(sessionId) {

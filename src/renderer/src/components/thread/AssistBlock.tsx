@@ -95,6 +95,8 @@ export const AssistBlock = memo(function AssistBlock({
   const allItems = withoutUndrawn(ownItems)
   const posture = useThinkingPosture()
   const claims = useStore((s) => s.thinkingClaims)
+  const alone = useStore((s) => s.thinkingAlone)
+  const opened = (it: ThreadItem): boolean => alone[it.id] === true
   const { items, departures, covered, tucked } = useHiddenThinking(
     settleStaleThinking(allItems, !!streaming),
     posture,
@@ -114,8 +116,8 @@ export const AssistBlock = memo(function AssistBlock({
   const points = foot.show ? foldPoints(allItems, trailing, isNoticeItem, waiting) : []
   const [shut, setShut] = useState(0)
   const report = (seg: number, on: boolean): void => setShut((m) => (on ? m | (1 << seg) : m & ~(1 << seg)))
-  const settled = streaming ? null : withFoldLines(renderItems(body, { end: stretchEnd(trailing), tucked }), points, { anchorId, fading: foot.fade, report })
-  const flow = withTurnImages(settled ?? renderItems(upToRevealing(items, reveal.ids), { streaming: true, end: 'live', tucked }), items, !settled)
+  const settled = streaming ? null : withFoldLines(renderItems(body, { end: stretchEnd(trailing), tucked, opened }), points, { anchorId, fading: foot.fade, report })
+  const flow = withTurnImages(settled ?? renderItems(upToRevealing(items, reveal.ids), { streaming: true, end: 'live', tucked, opened }), items, !settled)
   const shutCls = [0, 1, 2, 3].filter((seg) => shut & (1 << seg)).map((seg) => ` shut-s${seg}`).join('')
 
   return (

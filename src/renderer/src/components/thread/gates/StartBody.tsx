@@ -7,6 +7,7 @@ import { StartFacts, UnavailableLine } from './StartFacts'
 import { StartOptions } from './StartOptions'
 import { keyTip } from './approval-copy'
 import { cardChoice } from './card-keys'
+import { HiddenNote } from './HiddenCodes'
 import { useT } from '../../../i18n'
 import { Button } from '../../controls'
 
@@ -27,6 +28,7 @@ export function StartBody({ proposal, setup, onSetup, busy, decline, onAnswer, c
   return (
     <>
       <BriefQuote brief={proposal.brief} />
+      <HiddenNote of={[proposal.title, proposal.brief]} />
       <StartFacts proposal={proposal} setup={setup} />
       <UnavailableLine proposal={proposal} />
       {opts && <StartOptions id={optsId} proposal={proposal} setup={setup} onChange={onSetup} />}

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { z } from 'zod'
-import type { Session } from '@shared/protocol'
+import type { PermissionMode, Session } from '@shared/protocol'
 import type { AppToolServer, SessionStore } from '../../ports'
 import { SESSION_MAP_SERVER } from '../../app-mcp-names'
 import { mapReadReply } from './map-read'
@@ -12,10 +12,14 @@ import type { SessionMapCore, SessionMapCoreRef } from './session-map-core'
 export interface SessionMapToolDeps {
   core: SessionMapCoreRef
   sessions: Pick<SessionStore, 'getSession' | 'listSessions'>
+  modeOf(sessionId: string): PermissionMode | undefined
+  isReview(sessionId: string): boolean
 }
 
 const UNAVAILABLE = "The Session map isn't available right now."
 const NOT_OPENED = "This project has no Session map yet: the user hasn't opened it."
+const IN_PLAN = "Error: the Session map can't be changed in Plan mode, only read."
+const IN_REVIEW = "Error: a review can't change the Session map, only read it."
 const ASKS_NOTHING = 'Error: say what to change: add, take_off, guidelines, remove_guidelines or dispatcher.'
 
 class SessionMapTools {
@@ -40,6 +44,8 @@ class SessionMapTools {
 
   private async update(core: SessionMapCore, caller: Session, raw: Record<string, unknown>): Promise<string> {
     const { id, title, projectId } = caller
+    if (this.deps.isReview(id)) return IN_REVIEW
+    if (this.deps.modeOf(id) === 'plan') return IN_PLAN
     const args = z.object(UPDATE_SHAPE).safeParse(raw)
     if (!args.success) return 'Error: invalid arguments for session_map_update.'
     if (asksNothing(args.data)) return ASKS_NOTHING

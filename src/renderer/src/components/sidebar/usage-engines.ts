@@ -11,7 +11,7 @@ import { usePlanUsage } from './usePlanUsage'
 export interface UsageEngine {
   engine: AgentEngine
   rows: LimitRow[]
-  note?: string | undefined
+  note?: string[] | undefined
   age?: string | undefined
 }
 

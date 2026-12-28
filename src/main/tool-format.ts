@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ActionKind, CodeReviewCall, NextStep } from '@shared/protocol'
-import { CROSS_AGENT_TOOL, START_WORKFLOW_TOOL, classify, engineAgentType } from '@shared/tool-kind'
+import { CROSS_AGENT_TOOL, START_WORKFLOW_TOOL, classify, engineAgentType, isShellTool } from '@shared/tool-kind'
 import { bashTitle } from './bash-title'
 import { messageParts, sendOutcome } from './message-card'
 import { browserSubtitle } from './browser/tool-rows'
@@ -52,6 +52,7 @@ export function summarize(
 ): string {
   const i = input ?? {}
   if (toolName.includes('send_message_to_session')) return nonBlank(i.title) ?? `→ ${i.target ?? ''}`
+  if (isShellTool(toolName)) return runCommandTitle(toolName, i)
   switch (CLAUDE_SHAPE[toolName] ?? toolName) {
     case 'SendMessage':
       return nonBlank(i.summary) ?? `→ ${resolveAgent(String(i.to ?? ''))}`
@@ -100,7 +101,6 @@ export function summarize(
     case 'Write':
     case 'NotebookEdit':
       return String(i.file_path ?? i.path ?? '')
-    case 'Bash':
     case 'REPL':
       return runCommandTitle(toolName, i)
     case 'BashOutput':
@@ -167,9 +167,8 @@ export function detailFor(
   if (toolName === 'StructuredOutput') return structuredText(i)
   if (toolName.includes('send_message_to_session'))
     return nonBlank(i.title) ? `to ${String(i.target ?? '')}` : undefined
+  if (isShellTool(toolName)) return nonBlank(i.command)
   switch (toolName) {
-    case 'Bash':
-      return nonBlank(i.command)
     case 'REPL':
       return nonBlank(i.code)
     case 'ToolSearch':

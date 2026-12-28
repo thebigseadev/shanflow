@@ -57,8 +57,8 @@ export function useEscape(active: boolean, run: (e: KeyboardEvent) => boolean | 
     if (!active) return
     const id = openSurface()
     const onKey = (e: KeyboardEvent): void => {
-      if (!freeEsc(e) || (under && openedAfter(id)) || latest.current(e) === false) return
-      claim(e)
+      if (!freeEsc(e) || (under && openedAfter(id))) return
+      if ((under && escTailTakes(e)) || latest.current(e) !== false) claim(e)
     }
     const html = document.documentElement
     html.addEventListener('keydown', onKey)

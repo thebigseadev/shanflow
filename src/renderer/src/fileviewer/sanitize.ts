@@ -16,7 +16,7 @@ function confineStyles(style: Element, id: string): void {
 }
 
 export function sanitizeDiagram(svg: string, id: string): string {
-  const drawing = DOMPurify.sanitize(svg, SVG_ONLY)
+  const drawing = DOMPurify.sanitize(svg, SVG_ONLY)!
   for (const style of drawing.querySelectorAll('style')) confineStyles(style, id)
   return drawing.firstElementChild!.outerHTML
 }
@@ -39,7 +39,7 @@ export async function drawApart<T>(id: string, draw: (holder: Element) => Promis
 }
 
 export function svgPicture(svg: string, color: string): string {
-  const root = DOMPurify.sanitize(svg, SVG_ONLY).querySelector('svg')
+  const root = DOMPurify.sanitize(svg, SVG_ONLY)?.querySelector('svg')
   if (root && !root.hasAttribute('color')) root.setAttribute('color', color)
   return `data:image/svg+xml,${encodeURIComponent(root ? new XMLSerializer().serializeToString(root) : '')}`
 }

@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import type { ThinkingDisplay } from '@shared/protocol'
 import type { ThreadItem } from '../../../store'
 import { withoutHiddenThinking } from '../blocks'
-import { subAgentParentId, type Tucked } from '../units'
+import { subAgentParentId, type ThinkingTest } from '../units'
 
 export const THINK_ERASE_MS = 800
 export const THINK_CLOSE_MS = 300
@@ -88,7 +88,7 @@ export function useHiddenThinking(
   posture: ThinkingDisplay,
   ownClaims: Claims,
   streaming: boolean
-): { items: ThreadItem[]; departures: Departures; covered: ReadonlySet<string>; tucked: Tucked | undefined } {
+): { items: ThreadItem[]; departures: Departures; covered: ReadonlySet<string>; tucked: ThinkingTest | undefined } {
   const claims = openWithTheThoughtBefore(items, ownClaims)
   const tucked = posture === 'hidden' ? (it: ThreadItem) => claims[it.id] !== true : undefined
   const bare = posture === 'hidden' ? withoutHiddenThinking(items, claims) : items

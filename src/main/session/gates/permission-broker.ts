@@ -9,7 +9,7 @@ import { PendingGate, type GateExpiry } from './pending-gate'
 import { HeldCards, type HeldAnswer } from './held-cards'
 import { DISMISSED, HELD, TIMED_OUT, expiredLabel, isAutoAllowable, outcomeFor, validated, type PermissionRequestArgs } from './permission-decision'
 import { SANDBOX_NETWORK } from './claude-card'
-import { CardGrants, EDIT_TOOLS } from './card-grants'
+import { CardGrants, EDIT_TOOLS, isNameEnough } from './card-grants'
 import { settledCardEntry, type CardEnd } from './settled-card'
 import type { RedCard } from './red-card'
 import { CardChecks } from './card-checks'
@@ -144,7 +144,7 @@ export class PermissionBroker {
     if (!plain && args.approval?.approvalKind !== 'subAgent') return undefined
     const saved = plain && !this.isReview(args.sessionId) && args.toolName !== SANDBOX_NETWORK
     const policy = saved ? this.policies.findPolicy(args.projectPath, args.toolName) : undefined
-    if (policy) {
+    if (policy && (policy.decision === 'deny' || isNameEnough(args.toolName))) {
       plog.debug(`[${args.sessionId.slice(0, 8)}] ${args.toolName}: policy ${policy.decision} (auto)`)
       return policy.decision === 'allow'
         ? { decision: 'allow', classification: 'user_permanent' }
@@ -239,9 +239,8 @@ export class PermissionBroker {
     return this.gate.sessionOf(requestId) ?? this.held.sessionOf(requestId)
   }
 
-  public kindOf(requestId: string): 'plan' | 'permission' | undefined {
-    const meta = this.gate.metaOf(requestId) ?? this.held.metaOf(requestId)
-    return meta === undefined ? undefined : (meta.request.kind ?? 'permission')
+  public requestOf(requestId: string): PermissionRequest | undefined {
+    return (this.gate.metaOf(requestId) ?? this.held.metaOf(requestId))?.request
   }
 
   public openRequests(sessionId: string): PermissionRequest[] {

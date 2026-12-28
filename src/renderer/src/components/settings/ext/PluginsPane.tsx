@@ -23,7 +23,7 @@ function EnginePlugins({ engine, projectId, scoped }: { engine: AgentEngine; pro
   const [failures, setFailures] = useState<Record<string, string>>({})
   const [installing, setInstalling] = useState<string | null>(null)
 
-  useEscape(mode === 'pick' && !ask, () => setMode('list'))
+  useEscape(mode === 'pick' && !ask, () => setMode('list'), true)
 
   const confirm = (next: PluginAsk): void => setAsk({ ...next, run: () => (setAsk(null), next.run()) })
 

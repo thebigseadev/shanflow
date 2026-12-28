@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { createContext, useContext, useEffect, useId, useRef, type HTMLAttributes, type ReactNode } from 'react'
 import { settleAct } from './card-keys'
+import { Codes } from './HiddenCodes'
 
 export type DcKind =
   'shield' | 'denied' | 'stop' | 'question' | 'plan' | 'plug' | 'send' | 'closed' | 'nest' | 'clock' | 'search' | 'globe' | 'lock' | 'doc' | 'chat'
@@ -86,7 +87,7 @@ export function DcHead({ kind, children, after }: { kind: DcKind; children: Reac
     <div className="dc-head">
       <DcIcon kind={kind} />
       <span className="dc-title" id={id}>
-        {children}
+        {typeof children === 'string' ? <Codes text={children} /> : children}
       </span>
       {after}
     </div>
@@ -129,7 +130,10 @@ export function DcRecord({
 const CODE = /`([^`\n]+)`/g
 
 export function withInlineCode(text: string): ReactNode[] {
-  return text.split(CODE).map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part))
+  return text.split(CODE).map((part, i) => {
+    const shown = <Codes key={i} text={part} />
+    return i % 2 ? <code key={i}>{shown}</code> : shown
+  })
 }
 
 export const withoutCodeMarks = (text: string): string => text.replace(CODE, '$1')

@@ -64,17 +64,14 @@ export function deriveForecast(
   if (tokens < burnThresholdFor(model)) return null
   const idleMs = lastActiveAt != null ? now - lastActiveAt : null
   if (risk.reason === 'reopened' && idleMs != null && idleMs < WARM_TTL_MS) return null
-  const expiredAt =
-    risk.reason === 'idle-expired' && lastActiveAt != null ? lastActiveAt + WARM_TTL_MS : undefined
-  return { tokens, reason: risk.reason, expiredAt }
+  return { tokens, reason: risk.reason, lastReplyAt: risk.lastReplyAt }
 }
 
 export function coarseIdle(ms: number): string {
   const hr = 3_600_000
   const t = getT()
   if (ms < 2 * hr) return t('chrome.burn.overAnHour')
-  if (ms < 12 * hr) return t('chrome.burn.hours', { n: Math.round(ms / hr) })
-  if (ms < 48 * hr) return t('chrome.burn.overnight')
+  if (ms < 48 * hr) return t('chrome.burn.hours', { n: Math.round(ms / hr) })
   return t('chrome.burn.fewDays')
 }
 
@@ -82,8 +79,7 @@ export type ForecastFamily = 'away' | 'switch' | 'generic'
 
 export function forecastFamily(reason: ColdWriteReason, idleMs: number | null): ForecastFamily {
   if (reason === 'model-changed') return 'switch'
-  const awayIdle = idleMs != null && idleMs >= WARM_TTL_MS
-  return awayIdle && (reason === 'idle-expired' || reason === 'reopened') ? 'away' : 'generic'
+  return reason === 'idle-expired' && idleMs != null ? 'away' : 'generic'
 }
 
 export function atRest(status: string): boolean {

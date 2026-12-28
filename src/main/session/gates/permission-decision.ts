@@ -3,6 +3,7 @@ import { sessionRoot, type ApprovalFacts, type ApprovalKind, type PermissionDeci
 import type { PermissionOutcome, PermissionScope, ToolPermissionRequest } from '../../ports'
 import { needsConfirm } from '../../tool-danger'
 import { commandPrefix } from '../../command-prefix'
+import { shellOf } from '../../command-shell'
 import { isEditInside } from '../../edit-scope'
 import { EDIT_TOOLS, editedPath, isCommandTool, isOnceOnly } from './card-grants'
 import { claudeCard } from './claude-card'
@@ -67,7 +68,7 @@ function approvalFacts({ approval, toolName, input, danger, outsideSandbox }: Pe
   const { summary: _summary, detail: _detail, ...facts } = approval ?? { summary: '', detail: '' }
   const command =
     isCommandTool(toolName, approval?.approvalKind) && !approval?.stdin && !needsConfirm(danger) && typeof input.command === 'string'
-      ? commandPrefix(input.command)
+      ? commandPrefix(input.command, shellOf(toolName, approval?.shell))
       : undefined
   const lasts = approval !== undefined || !isOnceOnly(toolName, input)
   return { canTurn: lasts, canSession: lasts, ...(outsideSandbox ? { outsideSandbox } : {}), ...facts, ...(command ? { commandPrefix: command } : {}) }

@@ -10,7 +10,7 @@ import { projectBoard } from '../../composer/board-ref-store'
 import { activateProps } from '../../lib/activate'
 import { useT } from '../../../i18n'
 
-function showBoardTopic(topicId: string): void {
+export function showBoardTopic(topicId: string): void {
   const s = useStore.getState()
   const projectId = boardProjectId(s)
   if (projectId && toolInWindow(s, 'board')) return void window.api.openBoardInWindow(projectId, { topicId })

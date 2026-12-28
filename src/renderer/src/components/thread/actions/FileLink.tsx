@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { ReactNode } from 'react'
 import { activateProps } from '../../lib/activate'
 import { openFileFromEvent } from '../../lib/openFile'
 import { fullWindowTip } from '../../lib/chords'
@@ -10,11 +11,13 @@ export { fullWindowTip }
 export function FileLink({
   path,
   text,
+  shown = text,
   className = 'act-openable',
   title
 }: {
   path: string
   text: string
+  shown?: ReactNode
   className?: string
   title?: string | undefined
 }) {
@@ -27,7 +30,7 @@ export function FileLink({
         data-tip={title ?? fullWindowTip(text)}
         onContextMenu={menu.onContextMenu}
       >
-        {text}
+        {shown}
       </span>
       {menu.pos && <FileMenu path={path} pos={menu.pos} onClose={menu.close} />}
     </>

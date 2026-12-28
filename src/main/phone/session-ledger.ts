@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ActionStatus, AgentEvent, GateAnswer, Session, SessionStatus } from '@shared/protocol'
+import { isShellTool } from '@shared/tool-kind'
 import { CARD_KINDS, cardId, EDIT_TOOLS, isCard, phoneCard, type CardEvent } from './phone-card'
 import type { DecidedCard, PhoneSession, SessionNeed } from './wire'
 
@@ -109,7 +110,7 @@ export class SessionLedger {
     if (card.kind === 'recipient') return { need: 'message' }
     if (card.kind !== 'permission') return { need: card.kind }
     const r = (card.event as Extract<AgentEvent, { type: 'permission.request' }>).request
-    if (r.approvalKind === 'command' || r.approvalKind === 'terminal' || r.toolName === 'Bash') return { need: 'command' }
+    if (r.approvalKind === 'command' || r.approvalKind === 'terminal' || isShellTool(r.toolName)) return { need: 'command' }
     return r.approvalKind === 'fileChange' || EDIT_TOOLS.has(r.toolName) ? { need: 'edit' } : {}
   }
 

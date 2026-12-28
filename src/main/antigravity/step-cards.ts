@@ -6,6 +6,7 @@ import { toolSeat, AGY_PLAN_HANDBACK_TOOL, AGY_PLAN_HANDOFF_TOOL } from '@shared
 import { appToolName, boardCard, browserCard, busCard, chromeExtCard, codeReviewCard, computerCard, busTaskCard, isBrowserCall, isBusCodeReview, isBusTask, isBusSend, isBusWrapUp, isBoardCall, isChromeExtCall, isComputerCall, isSessionMapCall, isTerminalCall, sessionMapCard, terminalCard, wrapUpCard, type AppMcpCall } from '../app-mcp-cards'
 import { BOARD_SERVER, BROWSER_SERVER, CHROME_EXT_SERVER, CODEX_BUS_SERVER, COMPUTER_SERVER, DIAGRAM_APP_SERVER, OWN_BUS_SERVER, SESSION_MAP_SERVER, TERMINAL_SERVER } from '../app-mcp-names'
 import { classify, detailFor, label, summarize } from '../tool-format'
+import { unknownShell } from '../command-shell'
 import { isShellEgress, needsConfirm, shellDanger } from '../tool-danger'
 import { shownPath } from './folder-paths'
 import type { ToolRef } from './step-types'
@@ -149,8 +150,8 @@ function commandCard(id: string, tool: ToolRef): ActionCard {
   const command = arg(tool, 'command')
   return named(id, 'Bash', summarize('Bash', { command }), {
     detail: command,
-    destructive: needsConfirm(shellDanger(command)),
-    ...(isShellEgress(command) ? { egress: true } : {})
+    destructive: needsConfirm(shellDanger(command, unknownShell())),
+    ...(isShellEgress(command, unknownShell()) ? { egress: true } : {})
   })
 }
 

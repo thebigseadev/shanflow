@@ -3,6 +3,7 @@ import type { AgentEvent, PermissionDecision } from '@shared/protocol'
 import { DEFAULT_MODEL } from '@shared/protocol'
 import type { MessageKey } from '@shared/i18n'
 import { isConfigCommand, isLoopCommand } from '@shared/slash-commands'
+import { answerOnComputer } from '../../computer-only'
 import { mainT } from '../../i18n/main-translator'
 import { logger } from '../../platform/logger'
 import type { Ports } from '../../ports'
@@ -52,28 +53,19 @@ export function buildRemoteSync(wiring: RemoteSyncWiring): RemoteSyncCoordinator
       )
     },
     tellNotSent: (id) => tell(id, 'main.remote.notSent'),
-    answerPermission: (id, requestId, decision) => answerFromPhone(gates, plans, { id, requestId, decision }),
+    answerPermission: (id, requestId, decision) => {
+      const card = gates.permissionRequest(requestId)
+      if (!card || gates.sessionOfPermission(requestId) !== id) return
+      if (card.kind === 'plan') return answerPlan(plans, requestId, decision)
+      if (decision !== 'deny' && answerOnComputer(card)) return tell(id, 'main.remote.answerRefused')
+      gates.answerPermissionFrom(id, requestId, decision)
+    },
     interrupt: (id) => void engine.interrupt(id),
     setModel: (id, model) => ports.settings.saveSessionOptions(id, { model })
   }
   return new RemoteSyncCoordinator(emit, ports, host)
 }
 
-interface PhoneAnswer {
-  readonly id: string
-  readonly requestId: string
-  readonly decision: PermissionDecision
-}
-
-function answerFromPhone(gates: GateRegistry, plans: PlanDecisionCoordinator, answer: PhoneAnswer): void {
-  const { id, requestId, decision } = answer
-  if (gates.sessionOfPermission(requestId) !== id) return
-  if (gates.permissionKindOf(requestId) === 'plan') {
-    plans.answerPlanDecision(
-      requestId,
-      decision === 'deny' ? { kind: 'keep-planning' } : { kind: 'approve', mode: 'default' }
-    )
-    return
-  }
-  gates.answerPermissionFrom(id, requestId, decision)
+function answerPlan(plans: PlanDecisionCoordinator, requestId: string, decision: PermissionDecision): void {
+  plans.answerPlanDecision(requestId, decision === 'deny' ? { kind: 'keep-planning' } : { kind: 'approve', mode: 'default' })
 }

@@ -1,6 +1,4 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { stat } from 'node:fs/promises'
-import { isAbsolute } from 'node:path'
 import { BROWSER_VIEWPORTS, type BrowserViewport } from '@shared/protocol'
 import { browserError } from '../errors'
 import { pageSource } from '../cdp/page-reader'
@@ -8,6 +6,7 @@ import { readConsoleMessages, readNetworkRequests } from '../tools/devtools-tool
 import { resizeWindow } from '../tools/resize-tool'
 import { javascriptTool } from '../tools/script-tool'
 import { fileUpload } from '../tools/upload-tool'
+import { fileToUpload } from '../upload-files'
 import { isLocalPage, originOf, readTabConsole, readTabRequests, resizeTab, runTabScript, uploadToTab } from './tab-page'
 import { op, spec, tabId, tabNumber, type ChromeToolSpec, type Input } from './tool-spec'
 import { chromeError } from './errors'
@@ -16,13 +15,6 @@ const DEFAULT_LIMIT = 100
 const UPLOAD_MB = 50
 
 const RESIZE_SHAPE = { ...resizeWindow.shape, tabId }
-
-async function fileSize(path: string): Promise<number> {
-  if (!isAbsolute(path)) throw browserError.badInput(`${path} is not an absolute path.`)
-  const s = await stat(path).catch(() => undefined)
-  if (!s?.isFile()) throw browserError.badInput(`${path} is not a file.`)
-  return s.size
-}
 
 function viewportOf(input: Input<typeof RESIZE_SHAPE>): BrowserViewport | null {
   const { preset, width, height } = input
@@ -56,11 +48,12 @@ export const DEV_TOOLS: readonly ChromeToolSpec[] = [
     shape: { ...fileUpload.shape, tabId },
     planSafe: () => false,
     run: async (tabs, call, input) => {
-      const sizes = await Promise.all(input.paths.map(fileSize))
-      if (sizes.reduce((sum, size) => sum + size, 0) > UPLOAD_MB * 1024 * 1024) throw chromeError.uploadTooBig(UPLOAD_MB)
+      const files = await Promise.all(input.paths.map(fileToUpload))
+      const paths = files.map((f) => f.path)
+      if (files.reduce((sum, { size }) => sum + size, 0) > UPLOAD_MB * 1024 * 1024) throw chromeError.uploadTooBig(UPLOAD_MB)
       const page = await op(tabs, call, input.tabId)
-      if ((await call.askUpload({ host: pageSource(page.tab.url), paths: input.paths })) === 'deny') throw browserError.uploadDeclined()
-      return { text: await uploadToTab(page, input.ref, input.paths) }
+      if ((await call.askUpload({ host: pageSource(page.tab.url), paths })) === 'deny') throw browserError.uploadDeclined()
+      return { text: await uploadToTab(page, input.ref, paths) }
     }
   }),
   spec({

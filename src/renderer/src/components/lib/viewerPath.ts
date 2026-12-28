@@ -1,5 +1,22 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { isWindowsPlatform } from './keyboard'
+
+function windowsPath(p: string): string {
+  if (!isWindowsPlatform() || !/^[\\/]?[a-z]:[\\/]/i.test(p)) return p
+  const [drive, ...names] = p.replace(/^[\\/]/, '').split(/[\\/]+/)
+  const kept: string[] = []
+  for (const name of names) {
+    if (name === '..') kept.pop()
+    else if (name !== '.') kept.push(name)
+  }
+  return `${drive}\\${kept.join('\\')}`
+}
+
 export function resolveViewerPath(projectPath: string | undefined, p: string, home?: string): string {
+  return windowsPath(joinedPath(projectPath, p, home))
+}
+
+function joinedPath(projectPath: string | undefined, p: string, home?: string): string {
   if (home && /^~[\\/]/.test(p)) return home + p.slice(1)
   if (isAbsolutePath(p) || !projectPath) return p
   const win = /^[A-Za-z]:\\|^\\\\/.test(projectPath)

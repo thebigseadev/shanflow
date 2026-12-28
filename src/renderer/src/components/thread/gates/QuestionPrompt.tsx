@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
+import { withCodes } from '@shared/card-values'
 import type { AgentQuestion } from '@shared/protocol'
 import { useStore } from '../../../store'
 import { isEditableTarget } from '../../lib/keyboard'
@@ -9,6 +10,7 @@ import { QuestionRecords, plural, shownAnswers, type QuestionItem } from './Ques
 import { DcHead, DecisionCard } from './DecisionCard'
 import { ChevronDown, ChevronUp } from '../../icons'
 import { cardChoice, cardKeys, useFocusOnAct } from './card-keys'
+import { Codes, HiddenNote } from './HiddenCodes'
 import { useThreadSession } from '../thread-engine'
 import { getT, useT } from '../../../i18n'
 import { answersOf, initialDrafts, nextUnanswered, setText, toggle, toggleOther, type Draft } from './question-draft'
@@ -71,7 +73,11 @@ export function QuestionPrompt({ item }: { item: QuestionItem }) {
   const progress = <span className="aside prog">{t('thread.pick.shownOf', { shown: count, total: n })}</span>
   const head = item.async ? (
     <>
-      {shut && <span className="dc-ask">{questions[active]!.question}</span>}
+      {shut && (
+        <span className="dc-ask">
+          <Codes text={questions[active]!.question} />
+        </span>
+      )}
       {progress}
       <SeatToggle shut={shut} onToggle={() => setShut(!shut)} />
     </>
@@ -89,6 +95,7 @@ export function QuestionPrompt({ item }: { item: QuestionItem }) {
         {plural(n)}
       </DcHead>
       {!shut && questions.map(row)}
+      {!shut && <HiddenNote of={questions} />}
       {!shut && (
         <div className="dc-acts">
           <Button
@@ -152,7 +159,7 @@ function ActiveQuestion({
       <div className="dc-qblock">
         <span className="dc-tag">{tag}</span>
         <div className="dc-q q-title" id={id}>
-          {q.question}
+          <Codes text={q.question} />
         </div>
       </div>
       <div className="dc-opts" role="group" aria-labelledby={id}>
@@ -198,8 +205,12 @@ function Option({
     >
       <span className="n">{n}</span>
       <span>
-        {label}
-        {description && <span className="d">{description}</span>}
+        <Codes text={label} />
+        {description && (
+          <span className="d">
+            <Codes text={description} />
+          </span>
+        )}
       </span>
     </button>
   )
@@ -210,8 +221,12 @@ function DoneRow({ q, tag, answer, onOpen }: { q: AgentQuestion; tag: string; an
   return (
     <button type="button" className="dc-done" onClick={onOpen} data-tip={t('thread.question.reopen')}>
       <span className="dc-tag">{tag}</span>
-      <span className="qq">{q.question}</span>
-      <b className="q-ans">{answer}</b>
+      <span className="qq">
+        <Codes text={q.question} />
+      </span>
+      <b className="q-ans">
+        <Codes text={answer} />
+      </b>
       <span className="edit">{t('thread.question.change')}</span>
     </button>
   )
@@ -219,9 +234,11 @@ function DoneRow({ q, tag, answer, onOpen }: { q: AgentQuestion; tag: string; an
 
 function TodoRow({ q, tag, onOpen }: { q: AgentQuestion; tag: string; onOpen: () => void }) {
   return (
-    <button type="button" className="dc-todo" onClick={onOpen} data-tip={q.question}>
+    <button type="button" className="dc-todo" onClick={onOpen} data-tip={withCodes(q.question)}>
       <span className="dc-tag">{tag}</span>
-      <span className="qq">{q.question}</span>
+      <span className="qq">
+        <Codes text={q.question} />
+      </span>
     </button>
   )
 }

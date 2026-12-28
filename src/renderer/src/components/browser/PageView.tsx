@@ -13,12 +13,13 @@ import { PageStates } from './PageStates'
 import { registerBrowserSlot } from './browserSlot'
 import { layoutRect } from '../../fontScale'
 import type { Size } from './hostLayout'
+import { useStore, type BrowserState } from './state/bound'
 import { useT } from '../../i18n'
 
 export function PageView({ page, sessionId }: { page: BrowserPage | null; sessionId: string }): React.JSX.Element {
   const t = useT()
   const slotRef = useRef<HTMLDivElement>(null)
-  const slot = useSlotSize(slotRef)
+  const slot = useSlotSize(slotRef, useStore((s) => page !== null && drawnBySize(s, page)))
   const pageId = page?.id
   useEffect(() => {
     if (!pageId || !slotRef.current) return
@@ -41,11 +42,15 @@ export function PageView({ page, sessionId }: { page: BrowserPage | null; sessio
   )
 }
 
-function useSlotSize(ref: React.RefObject<HTMLElement | null>): Size | null {
+function drawnBySize(s: BrowserState, page: BrowserPage): boolean {
+  return page.viewport !== null || s.browserFindOn === page.id || s.browserAnnot?.pageId === page.id || !!s.browserMarks[page.sessionId]?.length
+}
+
+function useSlotSize(ref: React.RefObject<HTMLElement | null>, used: boolean): Size | null {
   const [size, setSize] = useState<Size | null>(null)
   useLayoutEffect(() => {
     const el = ref.current
-    if (!el) return
+    if (!el || !used) return
     const measure = (): void => {
       const { width, height } = layoutRect(el)
       setSize((was) => (was?.width === width && was.height === height ? was : { width, height }))
@@ -54,6 +59,6 @@ function useSlotSize(ref: React.RefObject<HTMLElement | null>): Size | null {
     const observer = new ResizeObserver(measure)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [ref])
+  }, [ref, used])
   return size
 }

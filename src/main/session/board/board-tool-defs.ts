@@ -6,6 +6,8 @@ const NUMBER = z.number().int().describe('The item number, e.g. 12 for #12')
 
 const about = z.string().optional()
 
+const REFUSED = "An output needs its kind's required fields. A build needs its path, and its version goes in its name."
+
 const OUTPUT = z
   .union(
     [
@@ -13,7 +15,7 @@ const OUTPUT = z
       z.object({ kind: z.literal('commit'), sha: z.string().min(4), about }),
       z.object({ kind: z.literal('branch'), name: z.string(), about }),
       z.object({ kind: z.literal('pull_request'), url: z.string().describe('Of the pull or merge request'), title: z.string(), about }),
-      z.strictObject({ kind: z.literal('build'), name: z.string().describe('With its version'), path: z.string(), about }),
+      z.strictObject({ kind: z.literal('build'), name: z.string().describe('With its version'), path: z.string(), about }, { error: REFUSED }),
       z.object({
         kind: z.literal('tests'),
         passed: z.number().int(),
@@ -24,7 +26,7 @@ const OUTPUT = z
       z.object({ kind: z.literal('link'), url: z.string(), title: z.string(), about }),
       z.object({ kind: z.literal('text'), text: z.string().describe('A note for the user, in plain, short sentences.') })
     ],
-    { error: "An output needs its kind's required fields. A build needs its path, and its version goes in its name." }
+    { error: REFUSED }
   )
   .describe('One thing the stage produced. about, on any kind but text: a short line saying what it is, e.g. "Mockup of the empty list"')
 
@@ -141,7 +143,7 @@ export const BOARD_TOOLS: readonly AppToolDef[] = [
   {
     name: 'board_topics',
     description:
-      "List this project's topics, which keep related items together: name, count of done items and description, open ones first, at most 50. With topic, read that one and its items with their stages, closed ones too, at most 100.",
+      "List this project's topics, which keep related items together: name, count of done items and description, open ones first, at most 50. With topic, read that one and its items with their stages, closed ones too, at most 100. Put a topic's name in quotes when naming it to the user.",
     shape: TOPICS_SHAPE,
     annotations: { title: 'List board topics', readOnlyHint: true, openWorldHint: false }
   },

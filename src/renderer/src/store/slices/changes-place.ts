@@ -17,6 +17,10 @@ export function changesShownAt(s: State): InAppPlacement | null {
   return null
 }
 
+export function readingFile(s: State): string | null {
+  return changesShownAt(s) && (s.reviewDocked || s.reviewFull) ? s.reviewReadingPath : null
+}
+
 export interface ChangesPlaceSlice {
   pendingReviewOpen: ReviewOpenIntent | null
   reviewFull: boolean
@@ -122,7 +126,7 @@ export const createChangesPlaceSlice: Slice<ChangesPlaceSlice> = (set, get) => (
     const s = get()
     log('hideChanges', { at: changesShownAt(s) })
     if (s.panelFacet === 'changes' && panelOpen(s)) s.toggleDockCollapsed()
-    const file = changesShownAt(s) && (s.reviewDocked || s.reviewFull) ? s.reviewReadingPath : null
+    const file = readingFile(s)
     set({
       reviewDocked: false,
       reviewFull: false,

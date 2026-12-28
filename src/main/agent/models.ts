@@ -10,6 +10,7 @@ import {
 } from '@shared/protocol'
 import { listedModel } from '@shared/session-words'
 import { resolveClaudeBinary, sdkSpawnEnv } from './env'
+import { noPrompt } from './no-prompt'
 import { startClaude } from './start-claude'
 import { withModelLabels } from './model-labels'
 import { withCuratedLegacy } from './curated-legacy'
@@ -170,15 +171,18 @@ export function refreshStaleClaudeCatalog(cwd: string, planUsage: PlanUsageMemor
 
 async function probeSupportedModels(cwd: string, planUsage: PlanUsageMemory): Promise<SupportedModel[]> {
   const abort = new AbortController()
+  const closed = new Promise<void>((r) => abort.signal.addEventListener('abort', () => r()))
   const timer = setTimeout(() => abort.abort(), PROBE_TIMEOUT_MS)
   const gen = generation
   const stale = (): boolean => gen !== generation
   try {
     const handle = await startClaude({
-      prompt: 'noop',
+      prompt: noPrompt(closed),
       options: {
         cwd,
         settingSources: ['user'],
+        settings: { disableAllHooks: true },
+        settingsDelivery: 'initialize',
         model: 'haiku',
         thinking: { type: 'disabled' },
         persistSession: false,

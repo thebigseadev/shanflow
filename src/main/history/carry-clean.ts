@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { isTurnChromeTool } from '@shared/tool-kind'
-import { isInterruptNotice, pruneDeadBranches } from '../transcript'
-import { frameBytes, importerTurns, tokensOf, type ImporterTurn } from './carry-estimate'
+import { isInterruptNotice } from '../transcript'
+import { streamTranscriptFrames } from '../transcript/stream'
+import { importerMessage, tokensOf } from './carry-estimate'
 import type { FrameContentBlock, TranscriptFrame } from './transcript-frame'
 
 export { importerTokens } from './carry-estimate'
@@ -9,53 +10,24 @@ export { importerTokens } from './carry-estimate'
 export const CARRY_BUDGET_TOKENS = 100_000
 
 export interface CleanedCarry {
-  lines: string[]
+  frames: TranscriptFrame[]
   turns: number
   summary: boolean
   omitted: number
 }
 
+interface Turn {
+  frames: TranscriptFrame[]
+  sizes: number[]
+  bytes: number
+  summary: boolean
+  cut: boolean
+}
+
 const COMMAND_ECHO = /^\s*<(?:local-)?command-/
+const CARRIED = new Set(['user', 'assistant', 'attachment', 'system'])
 
-export function cleanCarry(raw: string, deadRoots: string[], budget = CARRY_BUDGET_TOKENS): CleanedCarry {
-  const lineOf = parsedLines(raw)
-  const live = pruneDeadBranches(firstSightings([...lineOf.keys()]), deadRoots)
-  const frames = withoutTurnChrome(fromLastCompaction(live).filter((f) => !isNoise(f)))
-  const turns = importerTurns(frames)
-  const first = turns[0]?.summary ? 1 : 0
-  const omitted = overBudget(turns, first, budget)
-  const kept = omitted ? [...frames.slice(0, turns[first]!.at), ...frames.slice(turns[first + omitted]!.at)] : frames
-  const lines = newestWithin(kept, budget).map((f) => lineOf.get(f)!)
-  return { lines, turns: turns.length - first - omitted, summary: first === 1, omitted }
-}
-
-function parsedLines(raw: string): Map<TranscriptFrame, string> {
-  const out = new Map<TranscriptFrame, string>()
-  for (const line of raw.split('\n')) {
-    if (!line.trim()) continue
-    try {
-      const frame: unknown = JSON.parse(line)
-      if (typeof frame === 'object' && frame !== null) out.set(frame as TranscriptFrame, line)
-    } catch {
-    }
-  }
-  return out
-}
-
-function firstSightings(frames: TranscriptFrame[]): TranscriptFrame[] {
-  const seen = new Set<string>()
-  return frames.filter((f) => {
-    if (typeof f.uuid !== 'string' || !f.uuid) return true
-    if (seen.has(f.uuid)) return false
-    seen.add(f.uuid)
-    return true
-  })
-}
-
-function fromLastCompaction(frames: TranscriptFrame[]): TranscriptFrame[] {
-  const at = frames.findLastIndex((f) => f.type === 'system' && f.subtype === 'compact_boundary')
-  return at < 0 ? frames : frames.slice(at)
-}
+const isBoundary = (f: TranscriptFrame): boolean => f.type === 'system' && f.subtype === 'compact_boundary'
 
 const userText = (f: TranscriptFrame): string => {
   const content = f.message?.content
@@ -64,37 +36,128 @@ const userText = (f: TranscriptFrame): string => {
 }
 
 function isNoise(f: TranscriptFrame): boolean {
-  if (f.isMeta === true) return true
+  if (f.isMeta === true || f.isSidechain === true || !CARRIED.has(f.type ?? '')) return true
   if (f.type === 'assistant') return f.isApiErrorMessage === true || f.message?.model === '<synthetic>'
   if (f.type !== 'user') return false
   const text = userText(f)
   return COMMAND_ECHO.test(text) || isInterruptNotice(text)
 }
 
-function withoutTurnChrome(frames: TranscriptFrame[]): TranscriptFrame[] {
-  const chrome = new Set<string>()
-  const isChrome = (b: FrameContentBlock): boolean => {
-    if (b.type === 'tool_use' && isTurnChromeTool(b.name) && b.id) chrome.add(b.id)
-    return b.type === 'tool_use' ? isTurnChromeTool(b.name) : b.type === 'tool_result' && chrome.has(b.tool_use_id ?? '')
+export async function readCarry(file: string, deadRoots: string[], upTo?: string): Promise<CleanedCarry> {
+  const window = new CarryWindow(deadRoots)
+  let ended = false
+  const add = (frame: TranscriptFrame): void => {
+    if (ended) return
+    window.add(frame)
+    ended = upTo !== undefined && frame.uuid === upTo
   }
-  return frames.filter((f) => {
-    const content = f.message?.content
-    return !Array.isArray(content) || !content.length || !content.every(isChrome)
-  })
+  await streamTranscriptFrames(file, add, () => !ended)
+  return window.finish()
 }
 
-function overBudget(turns: ImporterTurn[], first: number, budget: number): number {
-  let bytes = turns.reduce((n, t) => n + t.bytes, 0)
-  let k = first
-  while (k < turns.length - 1 && tokensOf(bytes) > budget) bytes -= turns[k++]!.bytes
-  return k - first
-}
+export class CarryWindow {
+  private readonly seen = new Set<string>()
+  private readonly dead: Set<string>
+  private readonly chrome = new Set<string>()
+  private head: TranscriptFrame[] = []
+  private turns: Turn[] = []
+  private bytes = 0
+  private omitted = 0
 
-function newestWithin(frames: TranscriptFrame[], budget: number): TranscriptFrame[] {
-  const turns = importerTurns(frames)
-  let bytes = turns.reduce((n, t) => n + t.bytes, 0)
-  const start = (turns.at(-1)?.at ?? frames.length) + 1
-  let cut = start
-  while (cut < frames.length - 1 && tokensOf(bytes) > budget) bytes -= frameBytes(frames[cut++]!)
-  return cut === start ? frames : [...frames.slice(0, start), ...frames.slice(cut)]
+  public constructor(
+    deadRoots: string[],
+    private readonly budget = CARRY_BUDGET_TOKENS
+  ) {
+    this.dead = new Set(deadRoots)
+  }
+
+  public get frames(): TranscriptFrame[] {
+    return [...this.head, ...this.turns.flatMap((t) => t.frames)]
+  }
+
+  public add(frame: TranscriptFrame): void {
+    const { uuid } = frame
+    if (typeof uuid !== 'string' || !uuid || this.seen.has(uuid)) return
+    this.seen.add(uuid)
+    if (this.isRewound(uuid, frame.parentUuid)) return
+    if (isNoise(frame)) return
+    if (isBoundary(frame)) this.restart()
+    if (!this.isTurnChrome(frame)) this.keep(frame)
+  }
+
+  public finish(): CleanedCarry {
+    this.cutSteps()
+    const first = this.firstPrompt()
+    return { frames: this.frames, turns: this.turns.length - first, summary: first === 1, omitted: this.omitted }
+  }
+
+  private isRewound(uuid: string, parent: unknown): boolean {
+    if (!this.dead.has(uuid) && !(typeof parent === 'string' && this.dead.has(parent))) return false
+    this.dead.add(uuid)
+    return true
+  }
+
+  private restart(): void {
+    this.chrome.clear()
+    this.head = []
+    this.turns = []
+    this.bytes = 0
+    this.omitted = 0
+  }
+
+  private isTurnChrome(frame: TranscriptFrame): boolean {
+    const content = frame.message?.content
+    return Array.isArray(content) && content.length > 0 && content.every((b) => this.isChromeBlock(b))
+  }
+
+  private isChromeBlock(b: FrameContentBlock): boolean {
+    if (b.type === 'tool_result') return this.chrome.has(b.tool_use_id ?? '')
+    if (b.type !== 'tool_use' || !isTurnChromeTool(b.name)) return false
+    if (b.id) this.chrome.add(b.id)
+    return true
+  }
+
+  private keep(frame: TranscriptFrame): void {
+    const message = importerMessage(frame)
+    if (message?.user) this.turns.push({ frames: [], sizes: [], bytes: 0, summary: frame.isCompactSummary === true, cut: false })
+    const turn = this.turns.at(-1)
+    if (!turn) {
+      this.head.push(frame)
+      return
+    }
+    const size = message ? Buffer.byteLength(message.text, 'utf8') : 0
+    turn.frames.push(frame)
+    turn.sizes.push(size)
+    turn.bytes += size
+    this.bytes += size
+    this.dropOldTurns()
+    if (!turn.summary) this.cutSteps()
+  }
+
+  private firstPrompt(): number {
+    return this.turns[0]?.summary ? 1 : 0
+  }
+
+  private isOver(): boolean {
+    return tokensOf(this.bytes) > this.budget
+  }
+
+  private dropOldTurns(): void {
+    const first = this.firstPrompt()
+    while (this.turns.length - 1 > first && (this.isOver() || this.turns[first]!.cut)) {
+      this.bytes -= this.turns.splice(first, 1)[0]!.bytes
+      this.omitted++
+    }
+  }
+
+  private cutSteps(): void {
+    const newest = this.turns.at(-1)
+    while (newest && newest.frames.length > 2 && this.isOver()) {
+      const [size] = newest.sizes.splice(1, 1) as [number]
+      newest.frames.splice(1, 1)
+      newest.bytes -= size
+      newest.cut = true
+      this.bytes -= size
+    }
+  }
 }

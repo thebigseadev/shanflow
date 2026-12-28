@@ -1,10 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { Fragment } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { toLines, highlightLines, type Line } from '../../fileviewer/highlight'
 import { markLine } from '../../fileviewer/markLine'
 import type { LineRange } from '../../fileviewer/fileFind'
 
 export type { Line }
+
+export type TextShown = (props: { text: string }) => ReactNode
 
 export function lineTokens(text: string, lang: string): Line {
   return toLines(text, lang)[0] ?? []
@@ -43,12 +45,15 @@ export function makeLineTokenizer(lang: string, ready: boolean): (text: string) 
 export function DiffText({
   tokens,
   marks,
-  emph
+  emph,
+  codes: Codes
 }: {
   tokens: Line
   marks?: LineRange[] | undefined
   emph?: LineRange[] | undefined
+  codes?: TextShown | undefined
 }) {
+  const shown = (text: string): ReactNode => (Codes ? <Codes text={text} /> : text)
   if (tokens.length === 0) return <>{' '}</>
   if (marks && marks.length) return <>{markLine(tokens, marks)}</>
   if (emph && emph.length) return <>{markLine(tokens, emph, 'ild')}</>
@@ -57,10 +62,10 @@ export function DiffText({
       {tokens.map((t, i) =>
         t.cls ? (
           <span key={i} className={t.cls}>
-            {t.text}
+            {shown(t.text)}
           </span>
         ) : (
-          <Fragment key={i}>{t.text}</Fragment>
+          <Fragment key={i}>{shown(t.text)}</Fragment>
         )
       )}
     </>

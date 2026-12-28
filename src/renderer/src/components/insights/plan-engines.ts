@@ -33,7 +33,8 @@ const WEEK_MINS = 10080
 const DAY_MINS = 1440
 const FIVE_HOUR_MINS = 300
 const SEVERITY_RANK: Record<PlanSeverity, number> = { crit: 2, warn: 1, '': 0 }
-const CODEX_NAMES: Readonly<Record<string, MessageKey>> = { '5-hour limit': 'schedules.insights.plan.fiveHour', 'Weekly limit': 'schedules.insights.plan.weekly' }
+const LIMIT_NAMES: Readonly<Record<string, MessageKey>> = { '5-hour limit': 'schedules.insights.plan.fiveHour', 'Weekly limit': 'schedules.insights.plan.weekly' }
+const GROUP_SEP = ' · '
 
 export function severity(used: number): PlanSeverity {
   return used >= REACHED_PCT ? 'crit' : used >= WARN_PCT ? 'warn' : ''
@@ -72,13 +73,14 @@ export function claudePlan(plan: PlanUsage): EnginePlan {
   }
 }
 
-const codexName = (label: string): string => {
-  const key = CODEX_NAMES[label]
-  return key ? getT()(key) : label
+const limitName = (label: string): string => {
+  const parts = label.split(GROUP_SEP)
+  const key = LIMIT_NAMES[parts.pop()!]
+  return key ? [...parts, getT()(key)].join(GROUP_SEP) : label
 }
 
 const fromWindow = (w: EngineLimitWindow): PlanLimit => ({
-  name: codexName(w.label),
+  name: limitName(w.label),
   used: w.usedPercent,
   resetsAt: w.resetsAt,
   windowMins: w.windowMins

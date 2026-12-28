@@ -11,6 +11,11 @@ export const chromeError = {
     ),
   unsupported: (url: string) =>
     new BrowserToolError('unsupported_address', `Only http and https pages can be used in the user's browser; ${clipPageUrl(url)} can't.`),
+  movedAway: (tabId: number, url: string) =>
+    new BrowserToolError(
+      'needs_access',
+      `Tab ${tabId} went to ${clipPageUrl(url)} (an address from the page) while this ran, so it stopped there. If your task needs that site, use the tab again and the user will be asked.`
+    ),
   uploadTooBig: (mb: number) =>
     new BrowserToolError('bad_input', `An upload in the user's browser can be up to ${mb} MB in all. Ask the user to add these files themselves.`),
   uploadFailed: () => new BrowserToolError('bad_input', "The page didn't take the files. Ask the user to add them themselves."),

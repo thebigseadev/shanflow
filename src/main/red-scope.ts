@@ -2,15 +2,18 @@
 import { lstatSync, realpathSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join, resolve, sep } from 'node:path'
-import type { DangerKind } from '@shared/protocol'
+import type { CommandShell, DangerKind } from '@shared/protocol'
+import { shellOf, singleQuotesHold } from './command-shell'
 import { deleteTargets, mentionsDelete, namedPaths, namesGit } from './delete-paths'
 import { isInsideAnotherRepo, type HoldsRepo } from './nested-repo'
+import { onUnknownComputer } from './platform/other-computer'
 import type { ToolPermissionRequest } from './ports'
 import { everyShellDanger } from './tool-danger'
 
 export type RedScope = 'never' | 'folder' | 'exact' | 'acceptEdits'
 
 export type RedRequest = Pick<ToolPermissionRequest, 'input' | 'cwd' | 'deletes' | 'autoUnchecked' | 'approval'> & {
+  toolName?: string
   danger: DangerKind
 }
 
@@ -61,7 +64,7 @@ function tooBroad(path: string, home: string): boolean {
 }
 
 function isGuarded(path: string, { session, project, home }: RedFolders): boolean {
-  const forms = new Set([path, realOf(path) ?? path])
+  const forms = new Set([path, (onUnknownComputer(path, [session, project]) ? undefined : realOf(path)) ?? path])
   const kept = [session, project].flatMap((p) => [p, realOf(p) ?? p])
   return [...forms].some((p) => tooBroad(p, home) || namesGit(p) || kept.some((k) => holdsAnyCase(p, k)))
 }
@@ -86,7 +89,7 @@ interface Roots {
 }
 
 function coveringRoot(path: string, { own, temps, project }: Roots, holdsRepo: HoldsRepo): string | undefined {
-  const parent = realOf(dirname(path))
+  const parent = onUnknownComputer(path, [...own, ...temps, project]) ? undefined : realOf(dirname(path))
   if (!parent) return undefined
   const place = join(parent, basename(path))
   const there = exists(place)
@@ -113,8 +116,13 @@ function namedIn({ danger, input, cwd, deletes }: RedRequest, folders: RedFolder
   return deletes ?? (Array.isArray(paths) ? paths.map((p) => resolve(folders.session, String(p))) : [])
 }
 
-const provenDeletes = ({ input, deletes }: RedRequest): string[] | undefined =>
-  typeof input.command === 'string' ? deleteTargets(input.command) : deletes
+const shellIn = ({ toolName, approval }: RedRequest): CommandShell | undefined => shellOf(toolName, approval?.shell)
+
+function provenDeletes(request: RedRequest): string[] | undefined {
+  const { command } = request.input
+  if (typeof command !== 'string') return request.deletes
+  return singleQuotesHold(shellIn(request)) || !command.includes("'") ? deleteTargets(command) : undefined
+}
 
 function writesOrIsCutShort({ approval, deletes }: RedRequest): boolean {
   if (approval?.grantRoot) return true
@@ -123,13 +131,13 @@ function writesOrIsCutShort({ approval, deletes }: RedRequest): boolean {
   return (approval.fileCount ?? 0) > files.length || files.some((f) => f.changeType !== 'D')
 }
 
-const namesKeysOrDisk = (command: string): boolean =>
-  KEYS_OR_DISK.test(command) || everyShellDanger(command).some((kind) => NEVER.has(kind))
+const namesKeysOrDisk = (command: string, shell: CommandShell | undefined): boolean =>
+  KEYS_OR_DISK.test(command) || everyShellDanger(command, shell).some((kind) => NEVER.has(kind))
 
 function alwaysAsks(request: RedRequest): boolean {
   const { danger, input, cwd, autoUnchecked, approval } = request
   const command = typeof input.command === 'string' ? input.command : undefined
-  if (command !== undefined && (!cwd || namesKeysOrDisk(command))) return true
+  if (command !== undefined && (!cwd || namesKeysOrDisk(command, shellIn(request)))) return true
   if (NEVER.has(danger)) return true
   return autoUnchecked === true || approval?.canSession === false || approval?.stdin === true || writesOrIsCutShort(request)
 }

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { HookCallback, HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk'
+import { SHELL_TOOLS } from '@shared/tool-kind'
 import { isDestructive } from '../../tool-danger'
 
 export class CommandFolders {
@@ -11,7 +12,7 @@ export class CommandFolders {
     return { continue: true }
   }
 
-  public readonly hook: HookCallbackMatcher = { matcher: 'Bash|Monitor', hooks: [this.note] }
+  public readonly hook: HookCallbackMatcher = { matcher: [...SHELL_TOOLS, 'Monitor'].join('|'), hooks: [this.note] }
 
   public take(toolUseId: string): string | undefined {
     const cwd = this.byCall.get(toolUseId)

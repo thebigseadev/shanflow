@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { homedir } from 'node:os'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
+import { callValues, valueText, type CallValue } from '@shared/card-values'
 import type { DangerKind, McpCallFacts, RequestedAccess } from '@shared/protocol'
 import type { AdditionalFileSystemPermissions } from './server/protocol/v2/AdditionalFileSystemPermissions'
 import type { CommandExecutionRequestApprovalParams } from './server/protocol/v2/CommandExecutionRequestApprovalParams'
@@ -95,25 +96,17 @@ export function accessOf(
   return { access, ...(outside ? { danger: 'writes-outside-project' as const } : {}) }
 }
 
-const MAX_PARAMS = 20
-const MAX_VALUE = 200
-
-const clip = (text: string): string => (text.length > MAX_VALUE ? `${text.slice(0, MAX_VALUE - 1)}…` : text)
-const shown = (value: unknown): string => clip(typeof value === 'string' ? value : (JSON.stringify(value) ?? String(value)))
-
-function displayParam(entry: unknown): { name: string; value: string } | undefined {
+function displayParam(entry: unknown): (CallValue & { key: unknown }) | undefined {
   if (!isRecord(entry)) return undefined
   const name = typeof entry.display_name === 'string' ? entry.display_name : entry.name
-  return typeof name === 'string' ? { name: clip(name), value: shown(entry.value) } : undefined
+  return typeof name === 'string' ? { key: entry.name, name, value: valueText(entry.value) } : undefined
 }
 
 export function mcpParams(meta: unknown): McpCallFacts['params'] {
   if (!isRecord(meta)) return undefined
-  const display = meta.tool_params_display
-  const params = Array.isArray(display)
-    ? display.flatMap((entry) => displayParam(entry) ?? [])
-    : isRecord(meta.tool_params)
-      ? Object.entries(meta.tool_params).map(([name, value]) => ({ name: clip(name), value: shown(value) }))
-      : []
-  return params.length ? params.slice(0, MAX_PARAMS) : undefined
+  const display = Array.isArray(meta.tool_params_display) ? meta.tool_params_display.flatMap((entry) => displayParam(entry) ?? []) : []
+  const params = isRecord(meta.tool_params)
+    ? callValues(meta.tool_params).map(({ name, value }) => ({ name: display.find((d) => d.key === name)?.name ?? name, value }))
+    : display.map(({ name, value }) => ({ name, value }))
+  return params.length ? params : undefined
 }

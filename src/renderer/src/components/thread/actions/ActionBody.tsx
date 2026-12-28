@@ -38,12 +38,13 @@ export function PathCopy({ text, what = '' }: { text: string; what?: string }) {
   )
 }
 
-export function PathRow({ path }: { path: string }) {
+export function PathRow({ path, shown }: { path: string; shown?: ReactNode }) {
   return (
     <div className="act-path">
       <FileLink
         path={path}
         text={path}
+        shown={shown}
         className="act-path-t act-openable"
         data-tip={fullWindowTip('file')}
       />

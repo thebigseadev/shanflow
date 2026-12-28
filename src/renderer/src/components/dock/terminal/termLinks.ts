@@ -4,11 +4,58 @@ import type { IBufferRange, ILink, ILinkHandler, ILinkProvider, Terminal } from 
 const URL_RE = /https?:\/\/[^\s"'<>`]+/g
 const TRAILING = /[.,;:!?)\]}]+$/
 
+const TIP_CHARS = 400
+
 export function openLink(_e: MouseEvent, uri: string): void {
   if (/^https?:\/\//i.test(uri)) window.open(uri, '_blank')
 }
 
-export const linkHandler: ILinkHandler = { activate: openLink }
+function tipText(uri: string): string {
+  const url = new URL(uri)
+  if (url.href.length <= TIP_CHARS) return url.href
+  url.username = url.password = ''
+  return `${url.href.slice(0, TIP_CHARS - 1)}…`
+}
+
+export function forgetReplacedLinks(term: Terminal): void {
+  const core = (term as unknown as { _core: { linkifier?: { currentLink?: unknown; _activeLine: number } } })._core
+  term.onWriteParsed(() => {
+    if (core.linkifier && !core.linkifier.currentLink) core.linkifier._activeLine = -1
+  })
+}
+
+function tipAnchor(term: Terminal, tip: string, { start, end }: IBufferRange): HTMLElement {
+  const screen = term.element!.querySelector('.xterm-screen')!
+  const [w, h] = [screen.clientWidth / term.cols, screen.clientHeight / term.rows]
+  const el = document.createElement('span')
+  el.className = 'term-link-tip'
+  el.dataset.tip = tip
+  el.style.left = `${(start.x - 1) * w}px`
+  el.style.top = `${(start.y - 1 - term.buffer.active.viewportY) * h}px`
+  el.style.width = `${(end.x - start.x + 1) * w}px`
+  el.style.height = `${h}px`
+  screen.append(el)
+  return el
+}
+
+export function oscLinkHandler(term: Terminal): ILinkHandler {
+  let anchor: HTMLElement | undefined
+  const leave = (): void => {
+    delete anchor?.dataset.tip
+    anchor?.remove()
+  }
+  return {
+    activate: openLink,
+    hover: (_e, uri, range) => {
+      leave()
+      const shown = term.buffer.active.getLine(range.start.y - 1)?.translateToString(true, range.start.x - 1, range.end.x)
+      if (shown === uri) return
+      anchor = tipAnchor(term, tipText(uri), range)
+      anchor.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))
+    },
+    leave
+  }
+}
 
 export function findUrls(text: string): { url: string; start: number }[] {
   return [...text.matchAll(URL_RE)].map((m) => ({ url: m[0].replace(TRAILING, ''), start: m.index }))

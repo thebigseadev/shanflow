@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { permissionRowId, type AgentEngine, type Api, type ApprovalKind, type HistoryItem, type PermissionMode, type PermissionRequest, type PlanDecision, type Session, type Workspace } from '@shared/protocol'
+import { permissionRowId, type AgentEngine, type Api, type HistoryItem, type PermissionMode, type PermissionRequest, type PlanDecision, type Session, type Workspace } from '@shared/protocol'
 import { isConfigCommand, isLoopCommand } from '@shared/slash-commands'
+import { answerOnComputer } from '../computer-only'
 import { CALLS, fromBase64Url, PHONE_DECISIONS, type PhoneDecision, type CallName, type ChangedFile, type DecidedCard, type FileDiff, type HistoryReply, type NewSessionSetup, type PhoneSession, type PhoneWorkspace, type PushSubscriptionData, type SessionChoice, type SessionChoices, type SessionFile, type SessionLabels } from './wire'
 import { CallError, desktopOnly, id, MAX_ID, MAX_TEXT } from './call-error'
 import { isPhase3, Phase3Route } from './phase3-route'
@@ -62,10 +63,6 @@ export { CallError }
 
 const MAX_PAGE = 500
 const DEFAULT_PAGE = 200
-const COMPUTER_ONLY_KINDS = new Set<ApprovalKind | undefined>(['permissions', 'computerEnable', 'computerApps', 'computerAccess', 'subAgent'])
-
-const answerOnComputer = (r: PermissionRequest): boolean =>
-  (!!r.danger && r.danger !== 'egress') || COMPUTER_ONLY_KINDS.has(r.approvalKind)
 
 function drawnByEveryPhone(items: HistoryItem[], decided: DecidedCard[]): HistoryItem[] {
   const told = new Set(decided.map((d) => permissionRowId(d.request)))

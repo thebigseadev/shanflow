@@ -2,6 +2,7 @@
 import type { Options, PermissionResult } from '@anthropic-ai/claude-agent-sdk'
 import type { McpServerConfig, McpServerStatus } from '@shared/protocol'
 import { makeClaudeSpawn, resolveClaudeBinary, sdkSpawnEnv } from './env'
+import { noPrompt } from './no-prompt'
 import { startClaude } from './start-claude'
 import { logger } from '../platform/logger'
 
@@ -18,11 +19,12 @@ async function runProbe(servers: Probe[], cwd: string, timeoutMs: number): Promi
   if (servers.length === 0) return []
   const names = servers.map((s) => s.name)
   const abort = new AbortController()
+  const closed = new Promise<void>((r) => abort.signal.addEventListener('abort', () => r()))
   const timer = setTimeout(() => abort.abort(), timeoutMs)
   let last: McpServerStatus[] = []
   try {
     const handle = await startClaude({
-      prompt: 'probe',
+      prompt: noPrompt(closed),
       options: {
         cwd,
         includePartialMessages: false,

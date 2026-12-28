@@ -16,7 +16,7 @@ export function reviewHandlers(
   ctx: HandlerContext
 ): HandlersFor<'openReviewWindow' | 'reviewWindowReady' | 'readReviewFile' | 'saveReviewViewPrefs'> {
   return {
-    openReviewWindow: (sessionId: string) => openReviewWindow(sessionId),
+    openReviewWindow: (sessionId: string, file?: string) => openReviewWindow(sessionId, file),
     reviewWindowReady: () => markReviewWindowReady(),
     readReviewFile: (sessionId: string, relPath: string) => ctx.readReviewFile(sessionId, relPath),
     saveReviewViewPrefs: (prefs: {

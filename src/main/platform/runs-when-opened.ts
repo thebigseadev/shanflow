@@ -5,12 +5,14 @@ import { canonicalPath } from '../allowed-root'
 
 const RUN_EVERYWHERE = [
   '.app', '.command', '.tool', '.terminal', '.workflow', '.scpt', '.applescript', '.pkg', '.mpkg', '.prefpane',
-  '.fileloc', '.inetloc', '.jar', '.desktop', '.appimage'
+  '.fileloc', '.inetloc', '.jar', '.desktop', '.appimage', '.dylib', '.saver', '.mobileconfig', '.jnlp'
 ]
 const RUN_ON_WINDOWS = [
   '.exe', '.bat', '.cmd', '.com', '.ps1', '.psm1', '.vbs', '.vbe', '.js', '.jse', '.wsf', '.wsh', '.msi', '.msp', '.msc',
   '.lnk', '.scr', '.pif', '.hta', '.cpl', '.reg', '.url', '.inf', '.appref-ms', '.application', '.scf',
-  '.settingcontent-ms', '.chm', '.py', '.pyw'
+  '.settingcontent-ms', '.chm', '.py', '.pyw', '.pyz', '.pyzw', '.sh', '.msix', '.msixbundle', '.appx', '.appxbundle',
+  '.appinstaller', '.iso', '.img', '.vhd', '.vhdx', '.rb', '.rbw', '.pl', '.diagcab', '.xll', '.rdp', '.library-ms', '.search-ms',
+  '.website', '.msu'
 ]
 
 function runsByType(path: string, platform: NodeJS.Platform): boolean {

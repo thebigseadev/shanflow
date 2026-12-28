@@ -1,12 +1,14 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { withCodes } from '@shared/card-values'
 import type { PermissionDecision, PermissionRequest } from '@shared/protocol'
 import { ENGINE_NAME } from '@shared/engines'
 import { useStore, type ThreadItem } from '../../../store'
 import { sessionEngineOf } from '../../../store/context-window'
 import { useShownLabel } from '../../lib/profile-name'
 import { trace } from '../../lib/trace'
+import { Codes } from './HiddenCodes'
 import { useT } from '../../../i18n'
-import { ApprovalBody, DangerLine, PermAside } from './approval-bodies'
+import { ApprovalBody, CodesLine, DangerLine, PermAside } from './approval-bodies'
 import { approvalTitle, dangerToConfirm, keyTip } from './approval-copy'
 import { allowChoices, lineText, type ScopeItem } from './allow-choices'
 import { AllowSplit } from './AllowSplit'
@@ -54,22 +56,31 @@ export function EngineApproval({ item }: { item: PermItem }) {
         kind="shield"
         after={
           <>
-            {request.approvalKind === 'browserScript' && <span className="sub">{request.summary}</span>}
+            {request.approvalKind === 'browserScript' && (
+              <span className="sub">
+                <Codes text={request.summary} />
+              </span>
+            )}
             <PermAside request={request} />
           </>
         }
       >
         {approvalTitle(request, ENGINE_NAME[engine])}
       </DcHead>
-      {why && <div className="dc-note perm-why">{why}</div>}
+      {why && (
+        <div className="dc-note perm-why">
+          <Codes text={why} />
+        </div>
+      )}
       <ApprovalBody request={request} />
+      <CodesLine request={request} />
       <DangerLine danger={request.danger} />
       <UnattendedLine requestId={request.id} safe={t('thread.approval.denied')} />
       <div className="dc-acts perm-act">
         <AllowSplit
           primary={split(choices.primary)}
           items={choices.items.map(split)}
-          primaryAttrs={{ ...keyTip(1, lineText(choices.primary.line)), ...cardChoice(1) }}
+          primaryAttrs={{ ...keyTip(1, withCodes(lineText(choices.primary.line))), ...cardChoice(1) }}
         />
         <Button {...keyTip(2, t('common.deny'))} {...cardChoice(2, 'safe')} onClick={() => answer('deny')}>
           {t('common.deny')}

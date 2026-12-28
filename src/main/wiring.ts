@@ -5,7 +5,8 @@ import type { AppToolHost, BrowserPort, ConversationLimitsService, MachineIdenti
 import { AppMcpHost } from './app-mcp/host'
 import { BrowserService } from './browser/browser-service'
 import { ProjectSavedSites } from './browser/saved-sites'
-import { ElectronGuestHost, type BrowserEmbedder } from './browser/electron/guest-host'
+import type { BrowserEmbedder } from './browser/electron/browser-embedder'
+import { ElectronGuestHost } from './browser/electron/guest-host'
 import { browserToolHooks, browserWindowOptions } from './browser/electron/window-hooks'
 import { ElectronBrowserJars } from './browser/electron/jar'
 import { ProjectKeepCookies } from './browser/keep-cookies'
@@ -276,7 +277,7 @@ export function toolWindowPorts(
   hooks: ToolWindowPorts['hooks'] = {}
 ): ToolWindowPorts {
   return {
-    host: new ElectronToolWindowHost({ browser: browserWindowOptions(browser), terminal: { wire: wireTerminalWindowKeys } }),
+    host: new ElectronToolWindowHost({ browser: browserWindowOptions(browser, browserHost), terminal: { wire: wireTerminalWindowKeys } }),
     frames: new JsonToolWindowFrames(app.getPath('userData')),
     hooks: { browser: browserToolHooks(browser, browserHost), ...hooks }
   }

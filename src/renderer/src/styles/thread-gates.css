@@ -1,11 +1,4 @@
 /* Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0. */
-.perm-param {
-  font-family: var(--font-mono);
-  font-size: var(--fs-code-meta);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .perm-files {
   display: flex;
   flex-direction: column;

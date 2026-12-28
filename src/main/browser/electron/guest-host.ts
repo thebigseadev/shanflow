@@ -19,18 +19,13 @@ import { insideRoot, webPage } from '../local-page'
 import { NetworkLog } from '../net/network-log'
 import { nextZoom } from '../page-zoom'
 import { guestUrl, shownUrl } from '../project-url'
+import type { BrowserEmbedder } from './browser-embedder'
 import { ElectronDownloads } from './downloads'
 import { ElectronGuestHandle } from './guest-handle'
 import { GuestHosts, type Admission } from './guest-hosts'
 import { wireGuest, type GuestSink } from './guest-wiring'
 import { projectSession, type PartitionHooks } from './partition-session'
 import { watchScrollInput } from './scroll-watch'
-
-export interface BrowserEmbedder {
-  embedIn(embedder: WebContents): void
-  hostWindow(host: WebContents, sessionId: string): void
-  closeWindow(): void
-}
 
 const USER_GESTURE_MS = 1000
 
@@ -84,6 +79,10 @@ export class ElectronGuestHost implements GuestDriver, BrowserEmbedder {
 
   public embedIn(embedder: WebContents): void {
     this.hosts.embedMain(embedder)
+  }
+
+  public guardWindow(host: WebContents): void {
+    this.hosts.hear(host)
   }
 
   public hostWindow(host: WebContents, sessionId: string): void {

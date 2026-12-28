@@ -4,7 +4,7 @@ import type { AgentEvent, QuitFacts } from '@shared/protocol'
 import { createWindow, reopenMainWindow } from '../windows/main-window'
 import { wireCrashMessage } from '../windows/crash-message'
 import { keepAppWindowsUnzoomed } from '../windows/window-shared'
-import { keepFileRequestsHere } from '../windows/page-requests'
+import { limitAppPages } from '../windows/page-requests'
 import { logger } from '../platform/logger'
 
 const log = logger('quit')
@@ -91,7 +91,7 @@ export function registerAppLifecycle(deps: AppLifecycleDeps): AppLifecycle {
     }
   })
   app.whenReady().then(() => {
-    keepFileRequestsHere()
+    limitAppPages()
     createWindow()
     powerMonitor.on('shutdown', machineEnding)
     if (process.env.E2E_HEADLESS !== '1') deps.preWarmBoot()

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { readFile, stat, writeFile } from 'fs/promises'
+import { lstat, readFile, stat, writeFile } from 'fs/promises'
 import { join } from 'path'
+import { mainT } from '../i18n/main-translator'
 
 export async function ignorePaths(root: string, paths: string[]): Promise<void> {
   const rel = paths
@@ -17,6 +18,7 @@ export async function ignorePaths(root: string, paths: string[]): Promise<void> 
     patterns.push(isDir ? `/${p}/` : `/${p}`)
   }
   const file = join(root, '.gitignore')
+  if ((await lstat(file).catch(() => undefined))?.isSymbolicLink()) throw new Error(mainT().t('main.gitignore.isLink'))
   let existing = ''
   try {
     existing = await readFile(file, 'utf8')

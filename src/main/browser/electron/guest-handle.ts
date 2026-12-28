@@ -23,6 +23,8 @@ const SYNTHETIC_TAIL_MS = 100
 const ERR_ABORTED = -3
 const FIND_MS = 1000
 const CAPTURE_MS = 15_000
+const CAPTURE_TRIES = 15
+const CAPTURE_RETRY_MS = 200
 const ANNOTATE_WORLD = 1001
 
 export class ElectronGuestHandle implements GuestHandle {
@@ -107,8 +109,7 @@ export class ElectronGuestHandle implements GuestHandle {
   }
 
   public async capture(rect?: CaptureRect, maxEdge?: number): Promise<CapturedImage | undefined> {
-    const shot = rect ? this.wc.capturePage(rect) : this.wc.capturePage()
-    const image = await withTimeout<NativeImage | undefined>(shot, CAPTURE_MS, () => this.noFrame())
+    const image = await withTimeout(this.shoot(rect), CAPTURE_MS, () => this.noFrame(`no frame in ${CAPTURE_MS} ms`))
     if (!image || image.isEmpty()) return undefined
     const sized = fitImage(image, maxEdge ?? MAX_SHOT_EDGE, rect || maxEdge ? 1 : this.pixelRatio())
     const { width, height } = sized.getSize()
@@ -136,8 +137,19 @@ export class ElectronGuestHandle implements GuestHandle {
     if (!this.wc.isDestroyed()) this.wc.setBackgroundThrottling(allowed)
   }
 
-  private noFrame(): undefined {
-    logger('browser').warn(noFrameLine(this.window()))
+  private async shoot(rect: CaptureRect | undefined, tries = CAPTURE_TRIES): Promise<NativeImage | undefined> {
+    try {
+      return await (rect ? this.wc.capturePage(rect) : this.wc.capturePage())
+    } catch (err) {
+      if (tries === 1) return this.noFrame(String(err))
+      await new Promise((resolve) => setTimeout(resolve, CAPTURE_RETRY_MS))
+      return this.shoot(rect, tries - 1)
+    }
+  }
+
+  private noFrame(why: string): undefined {
+    const win = this.window()
+    logger('browser').warn(`capture: ${why} (window shown ${win?.isVisible()}, minimized ${win?.isMinimized()})`)
     return undefined
   }
 
@@ -224,8 +236,4 @@ function debuggerChannel(wc: WebContents): CdpChannel {
       }
     }
   }
-}
-
-function noFrameLine(win: BrowserWindow | null): string {
-  return `capture: no frame in ${CAPTURE_MS} ms (window shown ${win?.isVisible()}, minimized ${win?.isMinimized()})`
 }

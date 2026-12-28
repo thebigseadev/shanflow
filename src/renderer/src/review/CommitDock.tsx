@@ -5,6 +5,7 @@ import { RequestLink } from '../components/requests/RequestLink'
 import { prHost, type CommitReceipt } from '../components/review/reviewLogic'
 import { ChevronDown } from '../components/icons'
 import { isComposing } from '../components/lib/keyboard'
+import { escTailTakes } from '../components/lib/overlay/escape'
 import { Facts } from '../components/lib/FactDot'
 import { CommitBox } from './CommitBox'
 import type { PushFlow } from '../components/changes/push/usePushFlow'
@@ -113,6 +114,7 @@ export function CommitDock({
     if (e.currentTarget.querySelector('.commit-body [aria-expanded="true"]')) return
     e.preventDefault()
     e.stopPropagation()
+    if (escTailTakes(e)) return
     if (prOpen) leavePr()
     else close()
   }

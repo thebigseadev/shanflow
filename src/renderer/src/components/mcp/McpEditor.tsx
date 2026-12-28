@@ -52,7 +52,7 @@ export function McpEditor({
   useEscape(active, () => {
     if (catalogRef.current?.handleEscape() || formRef.current?.handleEscape()) return
     back()
-  })
+  }, true)
 
   const save = async (name: string, config: McpServerConfig, scope: McpConfigScope): Promise<void> => {
     if (view.mode !== 'form') return

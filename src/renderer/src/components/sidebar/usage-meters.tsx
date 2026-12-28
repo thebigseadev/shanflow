@@ -2,77 +2,112 @@
 import type { AgentEngine } from '@shared/protocol'
 import { ENGINE_NAME } from '@shared/codex'
 import { Clock, ENGINE_MARK } from '../icons'
-import { resetsText, rowTitle, type LimitRow } from './limit-rows'
-import { FactDot, Facts } from '../lib/FactDot'
+import { allUsed, lineTitle, resetText, rowTitle, tightest, type LimitRow } from './limit-rows'
 
-export function LimitMeter({ row }: { row: LimitRow }): React.JSX.Element {
+function Bar({ pct }: { pct: number }): React.JSX.Element {
   return (
-    <div className={`mtr${row.hot ? ' warn' : ''}`}>
-      <div className="mtr-top">
-        <span className="k">{row.label}</span>
-        <span className="v num">
-          <span className="pct">{row.pct}%</span>
-          {row.reset !== undefined && (
-            <>
-              <FactDot />
-              {resetsText(row.reset)}
-            </>
-          )}
-        </span>
-      </div>
-      <span className="mtr-bar">
-        <i style={{ width: `${row.pct}%` }} />
-      </span>
-    </div>
+    <span className="mtr-bar">
+      <i style={{ width: `${pct}%` }} />
+    </span>
   )
 }
 
 interface LineProps {
-  row: LimitRow
-  note: string | undefined
-  engine?: AgentEngine
+  meters: LimitRow[]
+  note: string[] | undefined
+  engine: AgentEngine
   named: boolean
-  age?: string | undefined
+  age: string | undefined
 }
 
-export function LimitLine({ row, note, engine, named, age }: LineProps): React.JSX.Element {
-  const Mark = engine && ENGINE_MARK[engine]
+export function LimitLine({ meters, note, engine, named, age }: LineProps): React.JSX.Element {
+  const Mark = ENGINE_MARK[engine]
+  const title = note?.join(' · ') ?? lineTitle(meters)
   return (
     <div
-      className={`limits-line${row.hot || note ? ' warn' : ''}`}
+      className="limits-line"
       role={note ? 'status' : undefined}
-      data-tip={note ? undefined : `${engine && named ? `${ENGINE_NAME[engine]} · ` : ''}${rowTitle(row)}${age ? ` · ${age}` : ''}`}
+      data-tip={`${named ? `${ENGINE_NAME[engine]} · ` : ''}${title}${age ? ` · ${age}` : ''}`}
     >
-      {Mark ? <Mark className="em" aria-hidden="true" /> : <Clock className="limits-ic" />}
-      <span className="limits-sum num">
-        <span className="pct">{note ? <Facts text={note} /> : `${row.pct}%`}</span>
-      </span>
-      {!note && (
-        <span className="mtr-bar">
-          <i style={{ width: `${row.pct}%` }} />
+      <Mark className="em" aria-hidden="true" />
+      {note ? (
+        <span className="limits-note">
+          {note.map((part, i) => (
+            <span key={i}>{i > 0 ? ` · ${part}` : part}</span>
+          ))}
         </span>
+      ) : (
+        meters.map((row, i) => <LineMeter key={i} row={row} paired={meters.length > 1} ruled={i > 0} />)
       )}
-      {!note && row.reset !== undefined && <span className="limits-reset num">{row.reset}</span>}
     </div>
   )
 }
 
-interface EngineLineProps {
+function LineMeter({ row, paired, ruled }: { row: LimitRow; paired: boolean; ruled: boolean }): React.JSX.Element {
+  return (
+    <span className={`lm${paired ? ' two' : ''}${row.hot ? ' warn' : ''}`}>
+      {ruled && <span className="limits-sep" aria-hidden="true" />}
+      <span className="limits-sum num">
+        <span className="pct">{row.pct}%</span>
+      </span>
+      <Bar pct={row.pct} />
+      {row.reset !== undefined && <span className="limits-reset num">{resetText(row.reset)}</span>}
+    </span>
+  )
+}
+
+export function ReachedNote({ note }: { note: string[] }): React.JSX.Element {
+  const [reached, reset] = note
+  return (
+    <div className="lnote" role="status">
+      <Clock className="limits-ic" />
+      <span>
+        {reached}
+        {reset && ' · '}
+        {reset && <span className="lnote-reset">{reset}</span>}
+      </span>
+    </div>
+  )
+}
+
+function RowCells({ row }: { row: LimitRow }): React.JSX.Element {
+  return (
+    <>
+      <span className="k">{row.label}</span>
+      <Bar pct={row.pct} />
+      <span className="pct num">{row.pct}%</span>
+      <span className="limits-reset num">{row.reset === undefined ? '–' : resetText(row.reset)}</span>
+    </>
+  )
+}
+
+const rowClass = (row: LimitRow): string => `lrow${row.hot ? ' warn' : ''}`
+
+export function OwnLimit({ row }: { row: LimitRow }): React.JSX.Element {
+  return (
+    <div className={rowClass(row)} data-tip={rowTitle(row)}>
+      <RowCells row={row} />
+    </div>
+  )
+}
+
+interface EngineLimitProps {
   engine: AgentEngine
-  row: LimitRow
-  hot: boolean
+  rows: LimitRow[]
   onOpen: () => void
 }
 
-export function EngineLine({ engine, row, hot, onOpen }: EngineLineProps): React.JSX.Element {
+export function EngineLimit({ engine, rows, onOpen }: EngineLimitProps): React.JSX.Element {
   const Mark = ENGINE_MARK[engine]
-  const name = ENGINE_NAME[engine]
+  const row = tightest(rows)
+  const title = `${ENGINE_NAME[engine]} — ${allUsed(rows)}`
   return (
     <div
-      className={`eng-row${hot ? ' warn' : ''}`}
+      className={`${rowClass(row)} eng-row`}
       role="button"
       tabIndex={0}
-      data-tip={rowTitle(row)}
+      data-tip={title}
+      aria-label={title}
       onClick={onOpen}
       onKeyDown={(e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return
@@ -81,12 +116,7 @@ export function EngineLine({ engine, row, hot, onOpen }: EngineLineProps): React
       }}
     >
       <Mark className="em" aria-hidden="true" />
-      <span className="nm">{name}</span>
-      <span className="pct num">{row.pct}%</span>
-      <span className="mtr-bar">
-        <i style={{ width: `${row.pct}%` }} />
-      </span>
-      {row.reset !== undefined && <span className="limits-reset num">{row.reset}</span>}
+      <RowCells row={row} />
     </div>
   )
 }

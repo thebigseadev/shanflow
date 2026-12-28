@@ -6,6 +6,7 @@ import { modelLabelFromRaw, sessionRoot, type AgentEngine, type ChangeType, type
 import type { SessionOptions, SupportedModel } from '@shared/protocol'
 import type { TimelinePoint, TimelinePointDiff } from '@shared/protocol'
 import { engineDefaults, type AppTier } from '@shared/options'
+import { onUnknownComputer } from '../platform/other-computer'
 import { CallError } from './call-error'
 import { choicesFor } from './session-choices'
 import type { PhoneOnlyHandlers } from './rpc-router'
@@ -115,6 +116,7 @@ export function phase3Handlers(d: Phase3Deps): Omit<PhoneOnlyHandlers, 'getSessi
 
 async function readWithin(root: string, path: string): Promise<SessionFile> {
   const realRoot = await realpath(root)
+  if (onUnknownComputer(path, [realRoot])) throw new CallError('bad-args', 'outside the session')
   let real: string
   try {
     real = await realpath(resolve(realRoot, path))

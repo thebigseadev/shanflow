@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { PermissionDecision, PermissionRequest } from '@shared/protocol'
 import type { MessageKey } from '@shared/i18n'
+import { isShellTool } from '@shared/tool-kind'
 import { getT } from '../../../i18n'
 import { accessNoun, dangerToConfirm, fileCount, isClaudeEdit, toolLabel } from './approval-copy'
 
@@ -21,12 +22,12 @@ const CODE = '\u2063'
 
 const isCommand = (request: PermissionRequest): boolean =>
   !request.stdin &&
-  (request.approvalKind === 'command' || (request.approvalKind === undefined && request.toolName === 'Bash'))
+  (request.approvalKind === 'command' || (request.approvalKind === undefined && isShellTool(request.toolName)))
 
 type Noun = { key: MessageKey; code?: string }
 
 function grantNoun(request: PermissionRequest): Noun {
-  if (isCommand(request))
+  if (isCommand(request) || request.approvalKind === 'terminal')
     return request.commandPrefix ? { key: 'thread.allow.noun.code', code: request.commandPrefix } : { key: 'thread.allow.noun.command' }
   switch (request.approvalKind) {
     case 'command':
@@ -45,8 +46,6 @@ function grantNoun(request: PermissionRequest): Noun {
       return { key: 'thread.allow.noun.scripts' }
     case 'browserUpload':
       return { key: 'thread.allow.noun.uploads' }
-    case 'terminal':
-      return { key: 'thread.allow.noun.terminals' }
     default:
       return toolNoun(request)
   }
@@ -57,6 +56,9 @@ function toolNoun({ toolName, input }: PermissionRequest): Noun {
   switch (toolName) {
     case 'Read':
       return { key: 'thread.allow.noun.readFile' }
+    case 'Glob':
+    case 'Grep':
+      return { key: 'thread.allow.noun.readFolder' }
     case 'SandboxNetworkAccess':
       return { key: 'thread.allow.noun.host' }
     case 'Monitor':

@@ -13,6 +13,7 @@ import { initialSetup } from './start-setup'
 import { UnattendedLine } from './UnattendedLine'
 import { ChevronRight, ENGINE_MARK, IsoMark } from '../../icons'
 import type { MessageKey } from '@shared/i18n'
+import { Codes } from './HiddenCodes'
 import { getT, useT } from '../../../i18n'
 import { Button } from '../../controls'
 
@@ -137,7 +138,9 @@ function DeckLine({ proposal, setup, open, onToggle, children }: DeckLineProps) 
       <button type="button" className="dc-ln-h" aria-expanded={open} aria-controls={id} onClick={onToggle}>
         <Mark className="em" />
         <span className="t">
-          <span className="n">{proposal.title}</span>
+          <span className="n">
+            <Codes text={proposal.title} />
+          </span>
           {!open && (
             <span className="sub">
               {model}

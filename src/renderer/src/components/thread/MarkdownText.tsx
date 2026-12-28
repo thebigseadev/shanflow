@@ -20,6 +20,8 @@ import { HtmlSpecimen } from './prose/HtmlSpecimen'
 import { keepFileUrls } from './prose/fileLink'
 import { MdImage } from './prose/MdImage'
 import { MermaidBlock } from './prose/MermaidBlock'
+import { BoardRefContext, BoardRefLink, type BoardRefAttrs } from './prose/BoardRefLink'
+import { remarkBoardRefs } from './prose/remark-board-refs'
 import { remarkChatBreaks } from './prose/remark-chat-breaks'
 import { ThreadLink, type LeadAttrs } from './prose/ThreadLink'
 import { newSpawnState, rehypeStreamSpawn, SETTLE_LINGER_MS, syncSpawnMount } from './prose/stream-spawn'
@@ -33,6 +35,14 @@ import { useT } from '../../i18n'
 
 export const REMARK_PLUGINS = [remarkGfm, remarkChatBreaks]
 const DOC_REMARK_PLUGINS = [remarkGfm]
+const REPLY_REMARK_PLUGINS: Options['remarkPlugins'] = [...REMARK_PLUGINS, remarkBoardRefs]
+const LIVE_REPLY_REMARK_PLUGINS: Options['remarkPlugins'] = [...REMARK_PLUGINS, [remarkBoardRefs, { live: true }]]
+
+function remarkPluginsFor(doc: boolean | undefined, reply: boolean, live: boolean): Options['remarkPlugins'] {
+  if (doc) return DOC_REMARK_PLUGINS
+  if (!reply) return REMARK_PLUGINS
+  return live ? LIVE_REPLY_REMARK_PLUGINS : REPLY_REMARK_PLUGINS
+}
 
 type SpawnAttrs = Pick<ComponentProps<'div'>, 'className' | 'style'> & { 'data-sa'?: string; 'data-dur'?: string }
 
@@ -134,16 +144,36 @@ function CodeText({
   )
 }
 
+function MarkdownLink({
+  href,
+  children,
+  className,
+  style,
+  'data-sa': sa,
+  'data-dur': dur,
+  'data-board-item': item,
+  'data-board-topic': topic
+}: ComponentProps<'a'> & LeadAttrs & BoardRefAttrs) {
+  const lead = { className, style, 'data-sa': sa, 'data-dur': dur }
+  if (item !== undefined || topic !== undefined)
+    return (
+      <BoardRefLink item={item} topic={topic} lead={lead}>
+        {children}
+      </BoardRefLink>
+    )
+  return (
+    <ThreadLink href={href} lead={lead}>
+      {children}
+    </ThreadLink>
+  )
+}
+
 export const MARKDOWN_COMPONENTS: Components = {
   pre: PreBlock,
   code: CodeText,
   span: ({ node: _node, ...props }) => <span ref={syncSpawnMount} {...props} />,
   li: ({ node: _node, ...props }) => <li ref={syncSpawnMount} {...props} />,
-  a: ({ href, children, className, style, 'data-sa': sa, 'data-dur': dur }: ComponentProps<'a'> & LeadAttrs) => (
-    <ThreadLink href={href} lead={{ className, style, 'data-sa': sa, 'data-dur': dur }}>
-      {children}
-    </ThreadLink>
-  ),
+  a: MarkdownLink,
   img: ({ src, alt }) => <MdImage src={typeof src === 'string' ? src : undefined} alt={alt} />,
   table: ({ node: _node, ...props }) => (
     <div className="md-table">
@@ -234,11 +264,13 @@ export const MarkdownText = memo(function MarkdownText({
   const throttled = useThrottledText(revealed, live && (!!streaming || draining))
   const source = live || throttled.length < text.length ? partialSource(throttled, live) : throttled
   const rehype = live || linger ? spawn.current : undefined
+  const reply = useContext(BoardRefContext) !== null
+  const remark = remarkPluginsFor(doc, reply, live)
   const md = useMemo(
     () => (
       <StreamingCtx.Provider value={live || linger}>
         <Markdown
-          remarkPlugins={doc ? DOC_REMARK_PLUGINS : REMARK_PLUGINS}
+          remarkPlugins={remark}
           rehypePlugins={rehype}
           components={MARKDOWN_COMPONENTS}
           urlTransform={keepFileUrls}
@@ -247,7 +279,7 @@ export const MarkdownText = memo(function MarkdownText({
         </Markdown>
       </StreamingCtx.Provider>
     ),
-    [source, rehype, doc]
+    [source, rehype, remark]
   )
   if (text.length > HUGE_TEXT && !whole) return <HugeText text={text} />
   return md

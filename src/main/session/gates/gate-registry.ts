@@ -282,8 +282,8 @@ export class GateRegistry {
     return this.broker.sessionOf(requestId)
   }
 
-  public permissionKindOf(requestId: string): 'plan' | 'permission' | undefined {
-    return this.broker.kindOf(requestId)
+  public permissionRequest(requestId: string): PermissionRequest | undefined {
+    return this.broker.requestOf(requestId)
   }
 
   public openPermissionRequests(sessionId: string): PermissionRequest[] {

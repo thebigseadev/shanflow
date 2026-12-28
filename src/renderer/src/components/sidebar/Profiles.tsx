@@ -12,7 +12,7 @@ import { engineStateWord } from '../engines/engine-words'
 import { planShort } from '../engines/pay-line'
 import { claudePlanShort, codexWarns, useClaudeAccount } from '../settings/EngineStatus'
 import { openPlanBox } from './EngineUsageBox'
-import { limitRows, planRows } from './limit-rows'
+import { limitRows, planRows, resetText } from './limit-rows'
 import { RailMenu, type MenuPos } from './RailMenu'
 import { Facts } from '../lib/FactDot'
 import { useT } from '../../i18n'
@@ -72,7 +72,7 @@ function useLineMeta(engine: AgentEngine): string | undefined {
   const limits = useStore((s) => (isExternalEngine(engine) ? s.engineLimits[engine] : undefined))
   const now = Date.now()
   const row = (engine === 'claude' ? (plan ? planRows(plan, now) : []) : limitRows(limits, now))[0]
-  return row && `${row.pct}%${row.reset === undefined ? '' : ` · ${row.reset}`}`
+  return row && `${row.pct}%${row.reset === undefined ? '' : ` · ${resetText(row.reset)}`}`
 }
 
 interface PopProps {

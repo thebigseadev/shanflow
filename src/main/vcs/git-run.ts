@@ -5,6 +5,7 @@ import { dirname, join } from 'path'
 import { promisify } from 'util'
 import { programPath } from '../platform/program-path'
 import { assertGit } from './git-available'
+import { checkPlaces, type AskGit } from './git-places'
 
 const exec = promisify(execFile)
 const MAX_BUFFER = 64 * 1024 * 1024
@@ -26,6 +27,7 @@ const FLAGS: Record<string, string[]> = {
   status: ['--ignore-submodules=dirty'],
   diff: ['--ignore-submodules=dirty', '--no-ext-diff', '--no-textconv']
 }
+const GOES_INSIDE = new Set(['status', 'diff', '--others'])
 const FILTER = /^filter\..*\.(?:clean|smudge|process|required)$/
 const LFS_RUNS = /^lfs\.extension\./i
 const LFS: Record<string, string[]> = {
@@ -49,6 +51,17 @@ function inBareRepo(cwd: string): boolean {
     if (dirname(dir) === dir) return false
     dir = dirname(dir)
   }
+}
+
+const asks = (env: NodeJS.ProcessEnv): AskGit => async (cwd, args, input = '') => {
+  const running = exec(programPath('git', env), [...ALWAYS, ...NO_HOOKS, ...args], { cwd, env: { ...env, ...NO_FETCH }, windowsHide: true, maxBuffer: MAX_BUFFER })
+  running.child.stdin?.on('error', () => {})
+  running.child.stdin?.end(input)
+  return (await running).stdout
+}
+
+export async function pointsToOtherComputer(cwd: string): Promise<boolean> {
+  return process.platform === 'win32' && checkPlaces(cwd, true, asks(process.env)).then(() => false, () => true)
 }
 
 interface FilterSetting {
@@ -99,6 +112,7 @@ function subcommandAt(args: string[]): number {
 export async function gitCall(cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env): Promise<{ file: string; args: string[]; env: NodeJS.ProcessEnv }> {
   assertGit()
   if (inBareRepo(cwd)) throw new Error('fatal: not a git repository')
+  if (process.platform === 'win32') await checkPlaces(cwd, args.some((arg) => GOES_INSIDE.has(arg)), asks(env))
   const at = subcommandAt(args)
   const name = args[at] ?? ''
   const flags = FLAGS[name]

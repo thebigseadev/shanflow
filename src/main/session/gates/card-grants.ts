@@ -1,7 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { isComputerApproval, type ApprovalKind, type PermissionRequest } from '@shared/protocol'
+import { isShellTool } from '@shared/tool-kind'
 import { commandKey } from '../../command-prefix'
-import { sameFile } from '../../edit-scope'
+import { shellOf } from '../../command-shell'
+import { placeOf, sameFile } from '../../edit-scope'
+import { holds } from '../../red-scope'
 import { SANDBOX_NETWORK } from './claude-card'
 
 export type GrantScope = 'turn' | 'session'
@@ -20,7 +23,7 @@ function fileKeys(kind: 'edit' | 'read', path: string): string[] {
 }
 
 export const isCommandTool = (toolName: string, kind: ApprovalKind | undefined): boolean =>
-  kind === 'command' || (kind === undefined && toolName === 'Bash')
+  kind === 'command' || (kind === undefined && isShellTool(toolName))
 
 const commandScope = ({ toolName, outsideSandbox }: PermissionRequest): string => (outsideSandbox ? `${toolName}:outside` : toolName)
 
@@ -35,6 +38,15 @@ function monitorKeys(input: Record<string, unknown>): string[] {
   return named('socket', URL.canParse(url) ? new URL(url).host : undefined)
 }
 
+const LEAVES_FOLDER = /\.\.|(?:^|[{,(|])\s*(?:[\\/~]|[A-Za-z]:)/
+
+function searchKeys(tool: string, input: Record<string, unknown>): string[] {
+  const leaves = tool === 'Glob' && LEAVES_FOLDER.test(text(input.pattern))
+  return leaves ? [] : named('search', placeOf(text(input.path)))
+}
+
+const isNamedOnCard = (tool: string): boolean => tool === 'WebFetch' || tool === 'WebSearch' || tool.startsWith('mcp__')
+
 function toolKeys(tool: string, input: Record<string, unknown>): string[] {
   switch (tool) {
     case 'Read':
@@ -45,21 +57,26 @@ function toolKeys(tool: string, input: Record<string, unknown>): string[] {
       return monitorKeys(input)
     case 'Workflow':
       return input.script || input.scriptPath ? [] : named('workflow', text(input.name))
+    case 'Glob':
+    case 'Grep':
+      return searchKeys(tool, input)
     case SANDBOX_NETWORK:
       return named('host', text(input.host))
     default:
-      return named('tool', tool)
+      return isNamedOnCard(tool) ? named('tool', tool) : []
   }
 }
 
 export const isOnceOnly = (tool: string, input: Record<string, unknown>): boolean =>
-  !EDIT_TOOLS.has(tool) && tool !== 'Bash' && toolKeys(tool, input).length === 0
+  !EDIT_TOOLS.has(tool) && !isShellTool(tool) && toolKeys(tool, input).length === 0
+
+export const isNameEnough = (tool: string): boolean => isShellTool(tool) || EDIT_TOOLS.has(tool) || isNamedOnCard(tool)
 
 function grantKeys(request: PermissionRequest): string[] {
   const input = record(request.input)
   const tool = request.toolName
   if (request.stdin) return [`stdin\n${text(input.command)}`]
-  if (isCommandTool(tool, request.approvalKind)) return [`${commandScope(request)}\n${commandKey(text(input.command))}`]
+  if (isCommandTool(tool, request.approvalKind)) return [`${commandScope(request)}\n${commandKey(text(input.command), shellOf(tool, request.shell))}`]
   if (EDIT_TOOLS.has(tool)) return editKeys(request)
   switch (request.approvalKind) {
     case 'fileChange':
@@ -74,7 +91,7 @@ function grantKeys(request: PermissionRequest): string[] {
     case 'browserUpload':
       return [`${request.approvalKind}\n${tool}`]
     case 'terminal':
-      return [request.approvalKind]
+      return typeof input.command === 'string' ? [`terminal\n${commandKey(input.command, request.shell)}`] : []
     case 'browserProfile':
       return []
     default:
@@ -82,10 +99,13 @@ function grantKeys(request: PermissionRequest): string[] {
   }
 }
 
+const isInsideSearched = (key: string, held: Set<string>): boolean =>
+  key.startsWith('search\n') && [...held].some((h) => h.startsWith('search\n') && holds(h, key))
+
 function covered(request: PermissionRequest, held: Set<string>): boolean {
   if (!request.stdin && isCommandTool(request.toolName, request.approvalKind) && held.has(`${commandScope(request)}\nall`)) return true
   const keys = grantKeys(request)
-  return keys.length > 0 && keys.every((k) => held.has(k))
+  return keys.length > 0 && keys.every((k) => held.has(k) || isInsideSearched(k, held))
 }
 
 export class CardGrants {

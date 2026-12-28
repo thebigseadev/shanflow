@@ -1,17 +1,20 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { ComputerCardFacts, PermissionMode, Session } from '@shared/protocol'
+import type { ApprovalFacts, ComputerCardFacts, PermissionMode, Session } from '@shared/protocol'
 import { sessionEngine } from '@shared/codex'
 import { ENGINES } from '@shared/engines'
 import type { AppToolServer, Ports } from '../../ports'
 import { BROWSER_SERVER, COMPUTER_SERVER, TERMINAL_SERVER } from '../../app-mcp-names'
 import { browserToolServer } from '../../browser/tools'
 import { terminalHome } from '../../terminal/terminal-home'
-import { terminalToolServer, type TerminalToolDeps } from '../../terminal/tools'
+import { terminalToolServer, type TerminalAsk, type TerminalToolDeps } from '../../terminal/tools'
 import { ComputerUse, type ComputerAsk, type ComputerUseDeps } from '../../computer/computer-use'
 import { computerToolServer } from '../../computer/tools'
 import { scriptCard, siteCard, turnEnded, uploadCard, type SessionOf } from './browser-cards'
 import { chromeServer } from './chrome-server'
 import { diagramToolServer } from '../../app-mcp/diagram-server'
+import { commandPrefix } from '../../command-prefix'
+import { unknownShell } from '../../command-shell'
+import { shellDanger } from '../../tool-danger'
 import { crossSessionServer } from '../messaging/cross-session-tools'
 import { workflowToolServer } from '../workflows/workflow-tool'
 import { crossAgentToolServer } from '../cross-agent/cross-agent-tool'
@@ -63,6 +66,7 @@ export function appToolServers(
   ]
   const bus = own.reduce(joinServers, crossSessionServer(seams.messaging))
   const session: SessionOf = (id) => ports.sessionStore.getSession(id)
+  const isReview = (id: string): boolean => session(id)?.readOnly === 'review'
   const modeOf = (id: string) => {
     const s = session(id)
     return s && config.effectiveOptions(s).permissionMode
@@ -84,7 +88,7 @@ export function appToolServers(
     ports.terminals &&
     terminalToolServer(ports.terminals, {
       modeOf,
-      isReview: (id) => session(id)?.readOnly === 'review',
+      isReview,
       projectOf: (id) => session(id)?.projectPath,
       rootOf: (id) => terminalHome(ports.sessionStore, id)?.cwd,
       askTerminal: terminalCard(seams.gates, session),
@@ -93,10 +97,10 @@ export function appToolServers(
   if (terminals && process.env.E2E_HEADLESS === '1') (globalThis as { __e2eTerminalTools?: AppToolServer }).__e2eTerminalTools = terminals
   const diagram = ports.diagramValidator && diagramToolServer(ports.diagramValidator)
   const titleOf = (id: string): string => session(id)?.title ?? 'another conversation'
-  const computer = computerServer(seams, ports, { titleOf, engineOf, modeOf })
+  const computer = computerServer(seams, ports, { titleOf, engineOf, modeOf, isReview })
   const chrome = chromeServer(seams, ports, config, { titleOf, modeOf })
   const board = seams.board && boardToolServer({ core: seams.board, waits, sessions: ports.sessionStore })
-  const sessionMap = seams.sessionMap && sessionMapToolServer({ core: seams.sessionMap, sessions: ports.sessionStore })
+  const sessionMap = seams.sessionMap && sessionMapToolServer({ core: seams.sessionMap, sessions: ports.sessionStore, modeOf, isReview })
   return [bus, ...[browser, terminals, diagram, computer, chrome, board, sessionMap].filter((server): server is AppToolServer => !!server)]
 }
 
@@ -136,17 +140,27 @@ function joinServers(first: AppToolServer, second: AppToolServer): AppToolServer
   }
 }
 
+function terminalReach({ input }: TerminalAsk): ApprovalFacts {
+  if (typeof input.command !== 'string') return { canTurn: false, canSession: false }
+  const shell = unknownShell()
+  const prefix = commandPrefix(input.command, shell)
+  return { ...(shell ? { shell } : {}), ...(prefix ? { commandPrefix: prefix } : {}) }
+}
+
 function terminalCard(gates: TurnGates, sessionOf: SessionOf): TerminalToolDeps['askTerminal'] {
   return async (sessionId, ask, signal) => {
+    const danger = shellDanger(String(ask.input.command ?? ask.input.text ?? ''), unknownShell())
     const outcome = await gates.requestPermission(sessionId, sessionOf(sessionId)?.projectPath ?? '', {
       toolName: `mcp__${TERMINAL_SERVER}__${ask.tool}`,
       input: ask.input,
+      ...(danger ? { danger } : {}),
       signal: turnEnded(signal),
       approval: {
         approvalKind: 'terminal',
         summary: ask.summary,
         detail: ask.detail,
-        ...(ask.reason ? { reason: ask.reason } : {})
+        ...(ask.reason ? { reason: ask.reason } : {}),
+        ...terminalReach(ask)
       }
     })
     return outcome.decision === 'allow' ? 'once' : 'deny'

@@ -42,4 +42,6 @@ export function isEditInside(path: string, root: string): boolean {
   return named !== undefined && !isProtectedPath(path.slice(named.length)) && !isProtectedPath(at.slice(realRoot.length))
 }
 
+export const placeOf = (path: string): string | undefined => (isClear(path) ? landsAt(path) : undefined)
+
 export const sameFile = (path: string): string | undefined => (isClear(path) ? landsAt(path) : path || undefined)

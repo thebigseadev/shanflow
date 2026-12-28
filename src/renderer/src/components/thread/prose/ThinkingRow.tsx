@@ -44,7 +44,7 @@ function ThinkingSentence({
   )
 }
 
-export function ThinkingRow({ item }: { item: ThinkingLine }) {
+export function ThinkingRow({ item, grouped }: { item: ThinkingLine; grouped?: boolean | undefined }) {
   const t = useT()
   const posture = useThinkingPosture()
   const claim = useStore((s) => s.thinkingClaims[item.id])
@@ -55,7 +55,7 @@ export function ThinkingRow({ item }: { item: ThinkingLine }) {
 
   const expandable = item.text.length > 0
   const open = expandable && (m.departing && m.byHand ? true : (claim ?? posture === 'expanded'))
-  const toggle = (): void => [item.id, ...(item.also ?? [])].forEach((id) => setThinkingClaim(id, !open))
+  const toggle = (): void => [item.id, ...(item.also ?? [])].forEach((id) => setThinkingClaim(id, !open, !grouped))
   const waitingOn = useCommandWait(item)
   const label = waitingOn ? { verb: t('thread.band.bgWait', { count: waitingOn }) } : ribbonLabel(m.showLive ? { ...item, streaming: true } : item)
   return (

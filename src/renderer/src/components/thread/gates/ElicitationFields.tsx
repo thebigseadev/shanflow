@@ -2,6 +2,7 @@
 import type { ElicitationField, ElicitationValue } from '@shared/protocol'
 import type { FieldProblem } from '@shared/mcp-elicitation-form'
 import type { MessageKey } from '@shared/i18n'
+import { Codes } from './HiddenCodes'
 import { getT, useT } from '../../../i18n'
 import { Choice } from './CardControls'
 
@@ -84,7 +85,7 @@ function Choices({ f, value, set }: ControlProps<Kind<'choice'>>) {
     <div className="dc-chs" role={f.multiple ? 'group' : 'radiogroup'} aria-label={f.label}>
       {f.options.map((o) => (
         <Choice key={o.value} box={f.multiple} on={on(o.value)} onPick={() => pick(o.value)}>
-          {o.label}
+          <Codes text={o.label} />
         </Choice>
       ))}
     </div>
@@ -128,10 +129,14 @@ export function Field({
   return (
     <div className={`dc-f${error ? ' bad' : ''}`}>
       <span className="dc-t">
-        {f.label}
+        <Codes text={f.label} />
         {!f.required && <span className="opt">{t('thread.field.optional')}</span>}
       </span>
-      {f.description && <span className="dc-hint">{f.description}</span>}
+      {f.description && (
+        <span className="dc-hint">
+          <Codes text={f.description} />
+        </span>
+      )}
       <Control f={f} value={value} set={set} bad={!!error} />
       {error && <span className="err el-err">{error}</span>}
     </div>

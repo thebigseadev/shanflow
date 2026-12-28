@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { DangerKind, PermissionRequest } from '@shared/protocol'
+import { callValues, FILES_WITH_CHANGES, withCodes } from '@shared/card-values'
 import { langFromExt } from '@shared/file-lang'
 import { Diff } from '../../diff/Diff'
 import { PathRow } from '../actions/ActionBody'
@@ -8,36 +9,25 @@ import { Delta } from '../actions/StatusMarks'
 import { useT } from '../../../i18n'
 import { richT } from '../../../i18n/rich'
 import { commandText, cwdMeta, dangerText, grantsNetwork, writerNote } from './approval-copy'
+import { ClampedWell, ValuesWell } from './CardWells'
 import { editDelta } from './edit-delta'
+import { Codes, HiddenNote, WarnMark } from './HiddenCodes'
 import { siteParts } from './site-copy'
 
-const WELL_LINES = 12
-const WELL_CHARS = 1200
-
-function ClampedWell({ text }: { text: string }) {
-  const t = useT()
-  const [open, setOpen] = useState(false)
-  const lines = text.split('\n')
-  const head = lines.slice(0, WELL_LINES).join('\n').slice(0, WELL_CHARS)
-  const long = head.length < text.length
-  return (
-    <div className="dc-well perm-cmd">
-      {long && !open ? head : text}
-      {long && (
-        <button type="button" className="well-more" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? t('common.showLess') : t('thread.approval.showAll', { count: lines.length })}
-        </button>
-      )}
-    </div>
-  )
-}
+export const listsInput = ({ approvalKind, toolName, detail }: PermissionRequest): boolean =>
+  approvalKind === undefined && (toolName.startsWith('mcp__') || detail.startsWith('{"'))
 
 function CommandBody({ request }: { request: PermissionRequest }) {
   const t = useT()
+  if (listsInput(request)) return <ValuesWell values={callValues(request.input)} />
   return (
     <>
       <ClampedWell text={commandText(request.detail)} />
-      {request.cwd && <div className="dc-note perm-meta">{cwdMeta(request.cwd)}</div>}
+      {request.cwd && (
+        <div className="dc-note perm-meta">
+          <Codes text={cwdMeta(request.cwd)} />
+        </div>
+      )}
       {request.outsideSandbox && <div className="dc-note perm-meta">{t('thread.approval.outsideSandboxNote')}</div>}
       {request.stdin && <div className="dc-note perm-meta">{t('thread.approval.stdinNote')}</div>}
     </>
@@ -46,15 +36,21 @@ function CommandBody({ request }: { request: PermissionRequest }) {
 
 function NetworkBody({ request }: { request: PermissionRequest }) {
   const { network } = request
-  return <div className="dc-well perm-cmd">{network ? `${network.protocol}://${network.host}` : request.detail}</div>
+  return <ClampedWell text={network ? `${network.protocol}://${network.host}` : request.detail} />
 }
 
 export function SiteWell({ url }: { url: string }) {
   const { site, page } = siteParts(url)
   return (
-    <div className="dc-well site-well" data-tip={url}>
-      <span className="s">{site}</span>
-      {page && <span className="p">{page}</span>}
+    <div className="dc-well site-well" data-tip={withCodes(url)}>
+      <span className="s">
+        <Codes text={site} />
+      </span>
+      {page && (
+        <span className="p">
+          <Codes text={page} />
+        </span>
+      )}
     </div>
   )
 }
@@ -76,7 +72,9 @@ function DetailBody({ request }: { request: PermissionRequest }) {
 function SubAgentBody({ request }: { request: PermissionRequest }) {
   return (
     <>
-      <div className="dc-quote perm-msg">{request.detail}</div>
+      <div className="dc-quote perm-msg">
+        <Codes text={request.detail} />
+      </div>
       <div className="dc-note">{writerNote(request)}</div>
     </>
   )
@@ -84,21 +82,35 @@ function SubAgentBody({ request }: { request: PermissionRequest }) {
 
 function FileChangeBody({ request }: { request: PermissionRequest }) {
   const t = useT()
+  const files = request.files ?? []
+  const rest = files.slice(FILES_WITH_CHANGES)
   return (
     <div className="perm-files">
-      {(request.files ?? []).map((f) => (
+      {files.slice(0, FILES_WITH_CHANGES).map((f) => (
         <div key={f.path} className="perm-file">
-          <PathRow path={f.path} />
-          {f.changeType === 'R' && <div className="dc-note perm-meta">{request.detail}</div>}
+          <PathRow path={f.path} shown={<Codes text={f.path} />} />
+          {f.changeType === 'R' && (
+            <div className="dc-note perm-meta">
+              <Codes text={request.detail} />
+            </div>
+          )}
           {f.hunks.length > 0 && (
             <div className="act-box">
-              <Diff hunks={f.hunks} lang={langFromExt(f.path)} signs />
+              <Diff hunks={f.hunks} lang={langFromExt(f.path)} signs codes={Codes} />
             </div>
           )}
         </div>
       ))}
+      {rest.length > 0 && (
+        <>
+          <div className="dc-note">{t('thread.approval.changesNotShown')}</div>
+          <ClampedWell text={rest.map((f) => f.path).join('\n')} />
+        </>
+      )}
       {request.grantRoot && (
-        <div className="dc-note perm-meta">{t('thread.approval.grantRoot', { root: request.grantRoot })}</div>
+        <div className="dc-note perm-meta">
+          <Codes text={t('thread.approval.grantRoot', { root: request.grantRoot })} />
+        </div>
       )}
     </div>
   )
@@ -109,7 +121,10 @@ function AccessLine({ label, paths }: { label: string; paths: string[] | undefin
   if (!paths?.length) return null
   return (
     <div className="dc-note perm-meta">
-      {richT(t, 'thread.approval.access.line', { label: <b>{t('thread.approval.access.label', { label })}</b> }, { paths: paths.join(', ') })}
+      {richT(t, 'thread.approval.access.line', {
+        label: <b>{t('thread.approval.access.label', { label })}</b>,
+        paths: <Codes text={paths.join(', ')} />
+      })}
     </div>
   )
 }
@@ -131,12 +146,10 @@ function PermissionsBody({ request }: { request: PermissionRequest }) {
 function McpBody({ request }: { request: PermissionRequest }) {
   return (
     <>
-      <div className="dc-quote perm-msg">{request.detail}</div>
-      {request.mcp?.params?.map((p) => (
-        <div key={p.name} className="dc-note perm-meta perm-param" data-tip={p.value}>
-          {p.name}: {p.value}
-        </div>
-      ))}
+      <div className="dc-quote perm-msg">
+        <Codes text={request.detail} />
+      </div>
+      <ValuesWell values={request.mcp?.params ?? []} />
     </>
   )
 }
@@ -175,19 +188,16 @@ export function ApprovalBody({ request }: { request: PermissionRequest }) {
 function WarningNote({ children }: { children: ReactNode }) {
   return (
     <div className="dc-note danger">
-      <svg
-        viewBox="0 0 16 16"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={1.5}
-        strokeLinecap="round"
-        aria-hidden="true"
-      >
-        <path d="M8 1.6L1 14h14L8 1.6zM8 6.4v3.1M8 11.6v.1" />
-      </svg>
+      <WarnMark />
       {children}
     </div>
   )
+}
+
+export function CodesLine({ request }: { request: PermissionRequest }) {
+  const { input, summary, detail, ...rest } = request
+  const shown = rest.approvalKind === 'browserSite' ? siteParts(detail) : detail
+  return <HiddenNote of={[rest, shown, rest.approvalKind && summary, listsInput(request) && callValues(input)]} />
 }
 
 export function DangerLine({ danger }: { danger: DangerKind | undefined }) {

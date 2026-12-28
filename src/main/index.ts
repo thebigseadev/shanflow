@@ -56,6 +56,7 @@ import { electronTurnNotices } from './platform/turn-notices'
 import { followThemeOnTitleBars } from './windows/window-shared'
 import { installAppMenu, refreshAppMenu } from './menu/install-menu'
 import { onReviewSignal, wireReviewWindow } from './windows/review-window'
+import { fenceViewers } from './windows/viewer-windows'
 import { ChangesWatchRegistry } from './changes/changes-watch-registry'
 import { TimelineConsumers } from './platform/push-consumers'
 import { QuitGate, registerAppLifecycle } from './boot/app-lifecycle'
@@ -246,7 +247,7 @@ for (const engine of externalEngines(ports)) {
 }
 wireMcpRosterEvents(ports.mcpRosters, emit)
 const handlers = allHandlers(ctx)
-registerIpcChannels(handlers, (msg, senderId) => terminalWindow.input(msg, senderId), toolWindows)
+registerIpcChannels(handlers, (msg, senderId) => terminalWindow.input(msg, senderId), fenceViewers(toolWindows))
 manager.messages.restoreQueues()
 
 const checkUpdates =

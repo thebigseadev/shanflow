@@ -117,7 +117,7 @@ function SheetShell({ blocks, now, sayFor }: ShellProps) {
       onKeyDown={onEscape(() => leave())}
     >
       <div className="sheet-head">
-        <b id={titleId}>{nearLimitTitle(all)}</b>
+        <b id={titleId}>{nearLimitTitle(t, all)}</b>
         {blocks.length > 1 && (
           <button type="button" className="nl-close" aria-label={t('common.close')} data-tip={t('common.close')} onClick={() => leave()}>
             <Close aria-hidden="true" />

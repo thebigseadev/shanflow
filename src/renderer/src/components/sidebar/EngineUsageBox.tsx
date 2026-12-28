@@ -1,12 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import type { AgentEngine } from '@shared/protocol'
 import { ENGINE_NAME } from '@shared/codex'
 import { ChevronUp, Clock, Close, ENGINE_MARK } from '../icons'
 import { trace } from '../lib/trace'
-import { tightest, type LimitRow } from './limit-rows'
+import { byGroup, lineMeters, rowTitle, type LimitRow } from './limit-rows'
 import { useUsageEngines, type UsageEngine } from './usage-engines'
-import { EngineLine, LimitLine, LimitMeter } from './usage-meters'
+import { EngineLimit, LimitLine, OwnLimit, ReachedNote } from './usage-meters'
 import { useT, getT } from '../../i18n'
 
 const log = trace('app')
@@ -26,12 +26,12 @@ interface Swap {
 let opener: ((to: AgentEngine) => boolean) | null = null
 export const openPlanBox = (to: AgentEngine): boolean => opener?.(to) ?? false
 
-const hotNames = (engines: UsageEngine[], multi: boolean, except?: LimitRow): string[] =>
+const hotNames = (engines: UsageEngine[], multi: boolean, onLine: LimitRow[] = []): string[] =>
   engines.flatMap((e) =>
     e.rows
-      .filter((r) => r.hot && r !== except)
+      .filter((r) => r.hot && !onLine.includes(r))
       .map((r) => {
-        const hot = getT()('chrome.usage.hotAt', { label: r.label, pct: r.pct })
+        const hot = getT()('chrome.usage.hotAt', { label: rowTitle(r), pct: r.pct })
         return multi ? `${ENGINE_NAME[e.engine]} · ${hot}` : hot
       })
   )
@@ -64,17 +64,17 @@ export function EngineUsageBox(): React.JSX.Element | null {
   const caption = multi ? t('chrome.usage.engineUsage', { engine: ENGINE_NAME[shown.engine] }) : t('chrome.usage.planUsage')
 
   if (view === 'hidden') {
-    return <UsagePull caption={caption} why={shown.note ?? hotNames(engines, multi)[0]} onShow={() => show('line')} />
+    return <UsagePull caption={caption} why={shown.note?.join(' · ') ?? hotNames(engines, multi)[0]} onShow={() => show('line')} />
   }
 
-  const line = shown.rows[0]!
+  const line = lineMeters(shown.rows)
   const onAreaClick = (e: React.MouseEvent): void => {
     const target = e.target as Element
     if (target.closest('.limits-x') || !target.closest('.limits-head, .limits-line')) return
     show(view === 'full' ? 'line' : 'full')
   }
   return (
-    <section className="limits" data-state={view} aria-label={caption} onClick={onAreaClick}>
+    <section className="limits" data-state={view} data-multi={multi || undefined} aria-label={caption} onClick={onAreaClick}>
       <UsageHead
         engine={multi ? shown.engine : undefined}
         caption={caption}
@@ -89,7 +89,7 @@ export function EngineUsageBox(): React.JSX.Element | null {
           onOpen={(to) => setSwap({ from: selected, to })}
         />
       ) : (
-        <LimitLine row={line} note={shown.note} engine={shown.engine} named={multi} age={shown.age} />
+        <LimitLine meters={line} note={shown.note} engine={shown.engine} named={multi} age={shown.age} />
       )}
     </section>
   )
@@ -155,23 +155,22 @@ interface FullProps {
 function UsageFull({ shown, others, onOpen }: FullProps): React.JSX.Element {
   return (
     <div className="limits-more" id="limitsMore">
-      <div className="limits-more eng-wins">
-        {shown.note && <LimitLine row={shown.rows[0]!} note={shown.note} named={false} />}
-        {shown.rows.map((r) => (
-          <LimitMeter key={r.label} row={r} />
+      <div className="eng-wins">
+        {shown.note && <ReachedNote note={shown.note} />}
+        {byGroup(shown.rows).map((rows) => (
+          <Fragment key={rows[0]!.group ?? ''}>
+            {rows[0]!.group && <span className="lgroup">{rows[0]!.group}</span>}
+            {rows.map((r) => (
+              <OwnLimit key={r.label} row={r} />
+            ))}
+          </Fragment>
         ))}
         {shown.age && <span className="limits-age">{shown.age}</span>}
       </div>
       {others.length > 0 && (
         <div className="eng-list">
           {others.map((e, slot) => (
-            <EngineLine
-              key={slot}
-              engine={e.engine}
-              row={tightest(e.rows)}
-              hot={e.rows.some((r) => r.hot)}
-              onOpen={() => onOpen(e.engine)}
-            />
+            <EngineLimit key={slot} engine={e.engine} rows={e.rows} onOpen={() => onOpen(e.engine)} />
           ))}
         </div>
       )}

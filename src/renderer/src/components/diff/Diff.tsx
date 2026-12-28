@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useMemo, useRef, type RefObject } from 'react'
+import { useMemo, useRef, type ReactNode, type RefObject } from 'react'
 import type { DiffLine } from '@shared/protocol'
-import { DiffText, makeLineTokenizer } from './diffTokens'
+import { DiffText, makeLineTokenizer, type TextShown } from './diffTokens'
 import { wordMarks } from './intraline'
 import { useVirtualRows } from '../lib/useRowWindow'
 import { useHighlightReady } from '../../fileviewer/highlight'
@@ -14,7 +14,8 @@ export function Diff({
   flashRow,
   signs = false,
   find,
-  intraline = false
+  intraline = false,
+  codes: Codes
 }: {
   hunks: DiffLine[]
   lang?: string | undefined
@@ -23,6 +24,7 @@ export function Diff({
   signs?: boolean
   find?: Map<number, LineRange[]> | undefined
   intraline?: boolean
+  codes?: TextShown | undefined
 }) {
   const highlightReady = useHighlightReady()
   const tok = useMemo(() => makeLineTokenizer(lang, highlightReady), [lang, highlightReady])
@@ -50,7 +52,7 @@ export function Diff({
         const i = lo + k
         const flash = i === flashRow ? ' chg-flash' : ''
         if (l.type === 'hunk') {
-          return <HunkHeaderRow key={i} text={l.text} flash={flash} rowIndex={i} />
+          return <HunkHeaderRow key={i} text={Codes ? <Codes text={l.text} /> : l.text} flash={flash} rowIndex={i} />
         }
         const cls = l.type === 'add' ? 'add' : l.type === 'del' ? 'del' : 'ctx'
         const gut = l.type === 'add' ? l.newNo : l.type === 'del' ? l.oldNo : l.newNo
@@ -60,7 +62,7 @@ export function Diff({
             <div className="gut">{gut ?? ''}</div>
             <div className="txt">
               {signs && <span className="sg">{sign}</span>}
-              <DiffText tokens={tok(l.text)} marks={find?.get(i)} emph={emph?.get(i)} />
+              <DiffText tokens={tok(l.text)} marks={find?.get(i)} emph={emph?.get(i)} codes={Codes} />
             </div>
           </div>
         )
@@ -75,7 +77,7 @@ function HunkHeaderRow({
   flash,
   rowIndex
 }: {
-  text: string
+  text: ReactNode
   flash: string
   rowIndex: number
 }): React.JSX.Element {

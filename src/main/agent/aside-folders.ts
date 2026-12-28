@@ -2,6 +2,7 @@
 import { realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { onUnknownComputer } from '../platform/other-computer'
 
 export interface FileRead {
   label: string
@@ -81,6 +82,7 @@ export class AsideFolders {
   }
 
   private inside(path: string): boolean {
+    if (onUnknownComputer(path, this.roots)) return false
     const at = real(path)
     return this.roots.some((root) => {
       const rel = relative(root, at)

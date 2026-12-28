@@ -1,4 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { CommandShell } from '@shared/protocol'
+import { readsAsInBash } from './command-shell'
 import { isPlainLine, replaceWords, unquote } from './shell-words'
 
 interface Program {
@@ -106,11 +108,17 @@ function coverOf(line: string): { prefix: string; remote?: string } | undefined 
   return remote === undefined ? undefined : { prefix, remote }
 }
 
-export const commandPrefix = (command: string): string | undefined => coverOf(command.trim())?.prefix
+function coverIn(shell: CommandShell | undefined, line: string): ReturnType<typeof coverOf> {
+  const [program = ''] = line.split(/\s/, 1)
+  if (shell && !(PROGRAMS.get(program)?.subs && readsAsInBash(line, shell))) return undefined
+  return coverOf(line)
+}
 
-export function commandKey(command: string): string {
+export const commandPrefix = (command: string, shell?: CommandShell): string | undefined => coverIn(shell, command.trim())?.prefix
+
+export function commandKey(command: string, shell?: CommandShell): string {
   const line = command.trim()
-  const cover = coverOf(line)
+  const cover = coverIn(shell, line)
   if (!cover) return `exact:${line}`
   return `prefix:${cover.prefix}${cover.remote ? ` → ${cover.remote}` : ''}`
 }

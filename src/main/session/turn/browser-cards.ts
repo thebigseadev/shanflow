@@ -3,6 +3,7 @@ import type { Session } from '@shared/protocol'
 import { BROWSER_SERVER } from '../../app-mcp-names'
 import { clip } from '../../browser/errors'
 import { isMoneySite } from '../../browser/money-sites'
+import { isSecretFile } from '../../browser/page-files'
 import type { BrowserToolDeps } from '../../browser/tools'
 import type { TurnGates } from './turn-seams'
 
@@ -54,6 +55,7 @@ export function uploadCard(gates: TurnGates, sessionOf: SessionOf, server = BROW
       toolName: `mcp__${server}__file_upload`,
       input: { paths: [...ask.paths] },
       signal: turnEnded(signal),
+      ...(ask.paths.some(isSecretFile) && { danger: 'reads-secrets' as const }),
       approval: { approvalKind: 'browserUpload', summary: ask.host, detail: ask.paths.join('\n') }
     })
     return outcome.decision === 'allow' ? 'once' : 'deny'

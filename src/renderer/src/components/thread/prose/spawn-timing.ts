@@ -12,7 +12,6 @@ export type SpawnLedger = Set<number>
 export interface SpawnState {
   seen: SpawnLedger
   capped: Set<number>
-  capFresh: number
   hotUntil: Map<number, number>
   floor: number
   delays: Map<number, number>
@@ -29,7 +28,6 @@ export interface SpawnState {
 export const newSpawnState = (floor = 0): SpawnState => ({
   seen: new Set(),
   capped: new Set(),
-  capFresh: 0,
   hotUntil: new Map(),
   floor,
   delays: new Map(),
@@ -75,14 +73,6 @@ export function delayFor(state: SpawnState, off: number): number {
     return delay
   }
   state.maxOff = off
-  if (state.capFresh > 0) {
-    state.capFresh--
-    state.capped.add(off)
-    state.delays.set(off, 0)
-    state.startAt.set(off, state.now - SPAWN_MS)
-    state.durs.set(off, SPAWN_MS)
-    return 0
-  }
   const delay = claimDelay(state)
   const startAt = state.now + delay
   const dur = Math.min(SPAWN_MS, Math.max(state.dur, Math.round(state.lastEnd - startAt)))
@@ -118,13 +108,9 @@ export function stampTiming(props: Record<string, unknown>, off: number, delay: 
 
 export function capSweeps(state: SpawnState, fresh: number): void {
   const flying = [...state.startAt]
-    .filter(([off, at]) => !state.capped.has(off) && state.now < at + (state.durs.get(off) ?? SPAWN_MS))
+    .filter(([off]) => !isCold(state, off))
     .sort((a, b) => a[1] - b[1] || a[0] - b[0])
-  let over = flying.length + fresh - SWEEP_CAP
-  for (const [off] of flying) {
-    if (over <= 0) break
-    state.capped.add(off)
-    over--
-  }
-  state.capFresh = Math.max(0, over)
+  const over = Math.min(fresh, flying.length + fresh - SWEEP_CAP)
+  for (const [off] of flying.slice(0, Math.max(0, over))) state.capped.add(off)
+  if (over >= flying.length) state.lastEnd = state.now
 }

@@ -12,7 +12,7 @@ export interface MdastNode {
   position?: { start: Point; end: Point } | undefined
 }
 
-function fragment(value: string, line: number, column: number, offset: number | undefined): MdastNode {
+export function fragment(value: string, line: number, column: number, offset: number | undefined): MdastNode {
   if (offset == null) return { type: 'text', value }
   return {
     type: 'text',

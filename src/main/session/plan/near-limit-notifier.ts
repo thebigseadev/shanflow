@@ -4,6 +4,7 @@ import type { AgentEngine, EngineAuth, NearLimitWarning } from '@shared/protocol
 import type { CodexEnginePort } from '../../ports'
 import { ENGINE_NAME } from '@shared/codex'
 import { namedNearLimitEngine, nearLimitNotice } from '@shared/near-limit'
+import { mainT } from '../../i18n/main-translator'
 import { reopenMainWindow } from '../../windows/main-window'
 
 const shown = new Map<AgentEngine, Notification>()
@@ -28,7 +29,7 @@ function byEngine(warnings: readonly NearLimitWarning[]): Map<AgentEngine, NearL
 function notifyNearLimit(engine: AgentEngine, warnings: readonly NearLimitWarning[], enabled: boolean, named: AgentEngine | undefined): void {
   if (process.env.E2E_HEADLESS === '1' || BrowserWindow.getFocusedWindow()) return
   if (!enabled || !Notification.isSupported()) return
-  const { title, body } = nearLimitNotice(warnings, Date.now(), named && ENGINE_NAME[named])
+  const { title, body } = nearLimitNotice(mainT(), warnings, Date.now(), named && ENGINE_NAME[named])
   const notice = new Notification({ title, body })
   shown.set(engine, notice)
   notice.on('click', () => reopenMainWindow('near-limit notice click'))

@@ -7,6 +7,7 @@ import { ScheduleClock } from '../icons'
 import { isCmdOrCtrl, isComposing } from '../lib/keyboard'
 import { trace } from '../lib/trace'
 import { useReturnFocus } from './focus'
+import { onEscape } from '../lib/overlay/escape'
 import { useModalFocus } from '../lib/overlay/useModalFocus'
 import { ProjectPick, SessionPill, tabOf, useRunsInTabs, type RunsIn } from './RunsInPicker'
 import { FolderPill, ModelPill, ModePill, SessionFact, useRunsOn, type RunsOn } from './RunsOnRows'
@@ -241,11 +242,8 @@ function FormSheet({ form }: { form: ScheduleFormState }) {
   const leave = (): void => (m.dirty ? cancelRef.current!.focus() : close())
   const onKeyDown = (e: KeyboardEvent): void => {
     if (isComposing(e) || e.defaultPrevented || overlayAbove(e.nativeEvent)) return
-    if (e.key === 'Escape') {
-      e.preventDefault()
-      e.stopPropagation()
-      leave()
-    } else if (e.key === 'Enter' && isCmdOrCtrl(e)) {
+    if (e.key === 'Escape') onEscape(leave)(e)
+    else if (e.key === 'Enter' && isCmdOrCtrl(e)) {
       e.preventDefault()
       submit()
     }

@@ -68,7 +68,7 @@ export class GuestHosts {
     this.admitted.delete(pageId)
   }
 
-  private hear(host: WebContents): void {
+  public hear(host: WebContents): void {
     if (this.heard.has(host)) return
     this.heard.add(host)
     host.on('will-attach-webview', (e, prefs, params) => {

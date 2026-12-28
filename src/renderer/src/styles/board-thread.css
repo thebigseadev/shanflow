@@ -62,6 +62,21 @@
 .bdt-show:hover {
   color: var(--text);
 }
+.assist a.board-ref {
+  cursor: pointer;
+  text-decoration: underline dotted var(--text-3);
+  text-underline-offset: 3px;
+}
+.assist a.board-ref:hover {
+  text-decoration-style: solid;
+  text-decoration-color: var(--text-2);
+}
+.assist :is(.board-ref, .board-ref-bare) > code {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
 .bdt-review {
   display: flex;
   align-items: flex-start;

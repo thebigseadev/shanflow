@@ -48,7 +48,7 @@ export type GroupMember = ActionItem | ThinkingItem
 export type WakeItem = Extract<ThreadItem, { role: 'wake' }>
 
 export type Unit =
-  | { kind: 'item'; item: ThreadItem }
+  | { kind: 'item'; item: ThreadItem; grouped?: true }
   | { kind: 'group'; items: GroupMember[]; wake?: WakeItem; still?: true }
   | { kind: 'editRollup'; path: string; items: ActionItem[] }
   | { kind: 'wake'; item: WakeItem }
@@ -89,9 +89,9 @@ function isPendingMutation(it: ThreadItem): boolean {
 }
 
 export type StretchEnd = 'live' | 'open' | 'closed'
-export type Tucked = (it: ThinkingItem) => boolean
+export type ThinkingTest = (it: ThinkingItem) => boolean
 
-export function toUnits(items: ThreadItem[], end?: StretchEnd, tucked?: Tucked): Unit[] {
+export function toUnits(items: ThreadItem[], end?: StretchEnd, tucked?: ThinkingTest, opened?: ThinkingTest): Unit[] {
   const units: Unit[] = []
   let run: GroupMember[] = []
   let lead: ThinkingItem[] = []
@@ -104,16 +104,16 @@ export function toUnits(items: ThreadItem[], end?: StretchEnd, tucked?: Tucked):
     }
     return undefined
   }
-  const placeRun = (last: boolean): void => {
+  const placeRun = (last: boolean, cut: boolean): void => {
     const actions = run.filter(isAction)
-    if (wake && actions.length && last && end === 'live') return pushWoken(units, run, wake, tucked)
+    if (wake && actions.length && (last || cut) && end === 'live') return pushWoken(units, splitRun(run, last, tucked), wake)
     if (wake) units.push({ kind: 'wake', item: wake })
     if (actions.length <= 1) for (const m of run) units.push({ kind: 'item', item: m })
     else if (!end) pushRunUnits(units, run)
     else pushStretch(units, run, last && end !== 'closed', tucked)
   }
-  const flushRun = (last = false) => {
-    placeRun(last)
+  const flushRun = (last = false, cut = false) => {
+    placeRun(last, cut)
     wake = undefined
     run = []
   }
@@ -128,6 +128,7 @@ export function toUnits(items: ThreadItem[], end?: StretchEnd, tucked?: Tucked):
     lead = []
   }
   const placeThinking = (it: ThinkingItem) => {
+    if (opened?.(it)) flushRun(false, true)
     if (run.length || wake) run.push(it)
     else if (!it.streaming) lead.push(it)
     else {
@@ -172,29 +173,33 @@ export function toUnits(items: ThreadItem[], end?: StretchEnd, tucked?: Tucked):
 
 const isAction = (m: GroupMember): m is ActionItem => m.role === 'action'
 
-function pushStretch(units: Unit[], run: GroupMember[], open: boolean, tucked?: Tucked): void {
+interface SplitRun {
+  rest: GroupMember[]
+  under: GroupMember[]
+}
+
+function splitRun(run: GroupMember[], open: boolean, tucked?: ThinkingTest): SplitRun {
+  const leaves = (m: GroupMember): boolean => !isAction(m) && !!tucked?.(m)
+  let at = open ? run.length - 1 : run.length
+  while (at > 0 && leaves(run[at - 1]!)) at--
+  return { rest: run.slice(0, at).filter((m) => !leaves(m)), under: run.slice(at) }
+}
+
+function pushStretch(units: Unit[], run: GroupMember[], open: boolean, tucked?: ThinkingTest): void {
   const first = run.findIndex(isAction)
-  const last = run.findLastIndex(isAction)
+  const { rest, under } = splitRun(run.slice(first), open, tucked)
   for (const m of run.slice(0, first)) units.push({ kind: 'item', item: m })
-  if (!open) return pushRunUnits(units, run.slice(first), true, tucked)
-  const rest = [...run.slice(first, last), ...run.slice(last + 1)]
   if (rest.length === 1) units.push({ kind: 'item', item: rest[0]! })
-  else pushRunUnits(units, rest, true, tucked)
-  units.push({ kind: 'item', item: run[last]! })
+  else pushRunUnits(units, rest, true)
+  for (const m of under) units.push({ kind: 'item', item: m })
 }
 
-function pushWoken(units: Unit[], run: GroupMember[], wake: WakeItem, tucked?: Tucked): void {
-  const last = run.findLastIndex(isAction)
-  const rest = run.filter((_, i) => i !== last)
-  if (rest.some((m) => isAction(m) || !tucked?.(m))) units.push({ kind: 'group', items: rest, wake, still: true })
-  else {
-    units.push({ kind: 'wake', item: wake })
-    for (const m of run.slice(0, last)) units.push({ kind: 'item', item: m })
-  }
-  units.push({ kind: 'item', item: run[last]! })
+function pushWoken(units: Unit[], { rest, under }: SplitRun, wake: WakeItem): void {
+  units.push(rest.length ? { kind: 'group', items: rest, wake, still: true } : { kind: 'wake', item: wake })
+  for (const m of under) units.push({ kind: 'item', item: m })
 }
 
-function pushRunUnits(units: Unit[], run: GroupMember[], still = false, tucked?: Tucked): void {
+function pushRunUnits(units: Unit[], run: GroupMember[], still = false): void {
   const actions = run.filter(isAction)
   const segs = groupSegments(run)
   const actionSegs = segs.filter((s) => s.kind !== 'think')
@@ -204,9 +209,8 @@ function pushRunUnits(units: Unit[], run: GroupMember[], still = false, tucked?:
     return
   }
   for (const s of segs) {
-    if (s.kind === 'think' && tucked?.(s.item)) continue
     units.push(
-      s.kind === 'think' ? { kind: 'item', item: s.item } : { kind: 'editRollup', path: only.path, items: actions }
+      s.kind === 'think' ? { kind: 'item', item: s.item, grouped: true } : { kind: 'editRollup', path: only.path, items: actions }
     )
   }
 }

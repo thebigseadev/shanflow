@@ -191,7 +191,7 @@ export function wrapHotBlocks(tree: HastNode, state: SpawnState = newSpawnState(
     }
   }
   capSweeps(state, fresh)
-  pace(state, fresh - state.capFresh)
+  pace(state, fresh)
   for (const b of hot) wrapBlock(b, state)
 }
 

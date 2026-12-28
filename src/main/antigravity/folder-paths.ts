@@ -2,14 +2,16 @@
 import { globSync, realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
+import { onUnknownComputer } from '../platform/other-computer'
 
 export function localPath(path: string, platform: NodeJS.Platform = process.platform): string {
   let p = path
-  if (/^file:\/\//i.test(p)) {
+  if (/^file:[\\/]/i.test(p)) {
     try {
-      p = decodeURIComponent(new URL(p).pathname)
+      const { host, pathname } = new URL(p)
+      p = decodeURIComponent(host && platform === 'win32' ? `//${host}${pathname}` : pathname)
     } catch {
-      return path
+      return path.slice('file:'.length)
     }
   }
   return platform === 'win32' ? p.replace(/^[\\/](?=[A-Za-z]:)/, '') : p
@@ -27,9 +29,11 @@ export function certainPlace(path: string, cwd: string, home?: string): string |
   return followed === placed(path, cwd, home) ? followed : undefined
 }
 
+export const isAway = (path: string, folders: readonly string[]): boolean => onUnknownComputer(localPath(path), folders)
+
 export function shownPath(path: string, cwd: string): string {
   if (!isAbsolute(path) || !cwd) return path
-  if (!path.includes('..') || certainPlace(path, cwd)) return relative(cwd, path)
+  if (!path.includes('..') || (!isAway(path, [cwd]) && certainPlace(path, cwd))) return relative(cwd, path)
   return path.startsWith(cwd + sep) ? path.slice(cwd.length + 1) : path
 }
 

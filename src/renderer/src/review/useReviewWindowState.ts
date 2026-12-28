@@ -78,6 +78,7 @@ export function useReviewWindowState(): ReviewVM {
           prev && prev.sessionId === p.sessionId ? reconcileSummary(prev.summary, p.summary) : p.summary
       }))
       setCommitError(null)
+      if (p.file) setSelectedPath(p.file)
       if (p.summary.files.length > 0) setCommittedCount(null)
     })
     log('window.ready')
@@ -123,7 +124,7 @@ export function useReviewWindowState(): ReviewVM {
 
   useEffect(() => {
     setRevScope({ kind: 'working' })
-    setSelectedPath(null)
+    setSelectedPath(payload?.file ?? null)
     setDockOpen(false)
     setTmOn(false)
     setBranches(null)

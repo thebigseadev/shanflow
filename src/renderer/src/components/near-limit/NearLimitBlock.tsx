@@ -42,7 +42,7 @@ export function NearLimitBlock({ engine, windows, now, onOutcome, onLeave }: Blo
         <Button
           className="nl-keep"
           ref={keepRef}
-          data-tip={answered ? undefined : nearLimitKeepTip(windows)}
+          data-tip={answered ? undefined : nearLimitKeepTip(t, windows)}
           onClick={onLeave}
         >
           {answered ? t('common.done') : t('chrome.nl.keepGoing')}
@@ -63,8 +63,8 @@ function NearLimitWindows({ windows, now, engine }: { windows: NearLimitWarning[
   return (
     <div className="nl-wins">
       {windows.map((w) => {
-        const [before, pct, after] = nearLimitSheetFact(w, engine && ENGINE_NAME[engine])
-        const then = nearLimitSheetThen(w, now)
+        const [before, pct, after] = nearLimitSheetFact(t, w, engine && ENGINE_NAME[engine])
+        const then = nearLimitSheetThen(t, w, now)
         return (
           <p key={w.windowId} className="nl-win">
             <span className="nl-fact">

@@ -1,9 +1,11 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { basename, isAbsolute } from 'node:path'
+import { callValues } from '@shared/card-values'
 import type { ChangeType, PermissionMode } from '@shared/protocol'
 import type { ToolPermissionRequest } from '../ports'
+import { unknownShell } from '../command-shell'
 import { isSecretPath, needsConfirm, shellDanger } from '../tool-danger'
-import { absolute, certainPlace, isFolder, placed, real, shownPath, within } from './folder-paths'
+import { absolute, certainPlace, isAway, isFolder, placed, real, shownPath, within } from './folder-paths'
 import { arg, decidedDiff, isAppServer } from './step-cards'
 import type { ToolDecideParams, ToolDecideResult, ToolRef } from './step-types'
 
@@ -70,7 +72,7 @@ const POLICY: Record<ToolClass, Row> = {
   unknown: { ...GATED, auto: 'card' }
 }
 
-const isRisky = (command: string): boolean => needsConfirm(shellDanger(command))
+const isRisky = (command: string): boolean => needsConfirm(shellDanger(command, unknownShell()))
 
 export function commandAutoAllowed(mode: PermissionMode, command: string): boolean {
   return POLICY.command[mode] === 'allow' && !(mode === 'auto' && isRisky(command))
@@ -100,11 +102,12 @@ const placeOf = (tool: ToolRef): string => arg(tool, 'path') || arg(tool, 'dir')
 
 function readsSecret(tool: ToolRef, ctx: DecideCtx): boolean {
   const path = placeOf(tool)
-  return path !== '' && [absolute(path, ctx.cwd), placed(path, ctx.cwd)].some((p) => isSecretPath(p))
+  const place = isAway(path, ctx.roots) ? absolute : placed
+  return path !== '' && [absolute(path, ctx.cwd), place(path, ctx.cwd)].some((p) => isSecretPath(p))
 }
 
 function inRoots(tool: ToolRef, ctx: DecideCtx): boolean {
-  const paths = [placeOf(tool), destinationOf(tool)].filter(Boolean).map((p) => certainPlace(p, ctx.cwd))
+  const paths = [placeOf(tool), destinationOf(tool)].filter(Boolean).map((p) => (isAway(p, ctx.roots) ? undefined : certainPlace(p, ctx.cwd)))
   return paths.length > 0 && paths.every((p) => p !== undefined && ctx.roots.some((root) => within(real(root), p)))
 }
 
@@ -137,7 +140,7 @@ function cardRequest(p: ToolDecideParams, ctx: DecideCtx, cls: ToolClass): CardR
     case 'web': {
       const url = arg(p.tool, 'url')
       const host = hostOf(url)
-      return { ...base, toolName: 'WebFetch', input: { url, host }, approval: { approvalKind: 'network', summary: host, detail: clip(url) } }
+      return { ...base, toolName: 'WebFetch', input: { url, host }, approval: { approvalKind: 'network', summary: host, detail: url } }
     }
     default:
       return mcpRequest(p.tool, base)
@@ -146,19 +149,22 @@ function cardRequest(p: ToolDecideParams, ctx: DecideCtx, cls: ToolClass): CardR
 
 function commandRequest(t: ToolRef, base: CardBase, root: string): CardRequest {
   const command = arg(t, 'command')
-  const danger = shellDanger(command)
+  const shell = unknownShell()
+  const danger = shellDanger(command, shell)
   const cwd = typeof t.args.Cwd === 'string' && isAbsolute(t.args.Cwd) ? t.args.Cwd : ''
   const shownCwd = cwd && cwd !== root ? shownPath(cwd, root) || '.' : undefined
-  const approval = { approvalKind: 'command' as const, summary: clip(`$ ${command}`), detail: `$ ${command}`, ...(shownCwd ? { cwd: shownCwd } : {}), ...(t.args.BypassSandbox === true ? { outsideSandbox: true } : {}) }
+  const approval = { approvalKind: 'command' as const, summary: clip(`$ ${command}`), detail: `$ ${command}`, ...(shell ? { shell } : {}), ...(shownCwd ? { cwd: shownCwd } : {}), ...(t.args.BypassSandbox === true ? { outsideSandbox: true } : {}) }
   return { ...base, toolName: 'Bash', input: { command }, ...(danger ? { danger } : {}), ...(cwd ? { cwd } : {}), approval }
 }
 
 function readRequest(t: ToolRef, base: CardBase, ctx: DecideCtx): CardRequest {
   if (!placeOf(t)) return mcpRequest(t, base)
-  const path = certainPlace(placeOf(t), ctx.cwd) ?? placeOf(t)
+  const away = isAway(placeOf(t), ctx.roots)
+  const path = (away ? undefined : certainPlace(placeOf(t), ctx.cwd)) ?? placeOf(t)
+  const isDir = away ? !arg(t, 'path') : isFolder(path, !arg(t, 'path'))
   const approval = { approvalKind: 'permissions' as const, summary: `Read ${basename(path)}`, detail: path, access: { read: [path] } }
   const danger = readsSecret(t, ctx) ? { danger: 'reads-secrets' as const } : {}
-  return { ...base, toolName: isFolder(path, !arg(t, 'path')) ? 'Search' : 'Read', input: { file_path: path }, ...danger, approval }
+  return { ...base, toolName: isDir ? 'Search' : 'Read', input: { file_path: path }, ...danger, approval }
 }
 
 function workflowRequest(t: ToolRef, base: CardBase): CardRequest {
@@ -185,7 +191,7 @@ function editRequest(t: ToolRef, base: CardBase, root: string): CardRequest {
 function mcpRequest(t: ToolRef, base: CardBase): CardRequest {
   const server = t.serverName
   if (!server) return { ...base, toolName: t.name, input: t.args }
-  const params = Object.entries(t.args).map(([name, v]) => ({ name, value: clip(typeof v === 'string' ? v : JSON.stringify(v)) }))
+  const params = callValues(t.args)
   return {
     ...base,
     toolName: `mcp__${server}__${t.name}`,

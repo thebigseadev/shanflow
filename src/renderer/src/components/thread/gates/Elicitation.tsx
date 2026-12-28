@@ -10,6 +10,7 @@ import { DcHead, DcIcon, DecisionCard } from './DecisionCard'
 import { keyTip } from './approval-copy'
 import { FactDot } from '../../lib/FactDot'
 import { cardChoice, cardKeys } from './card-keys'
+import { Codes, HiddenNote } from './HiddenCodes'
 import { getT, useT } from '../../../i18n'
 import { richT } from '../../../i18n/rich'
 import { Button } from '../../controls'
@@ -143,7 +144,9 @@ export function Elicitation({ item }: { item: ElicitationItem }) {
       <DcHead kind="plug" after={<span className="aside">{t('thread.elicit.mcpServer')}</span>}>
         {headline(e.server, page)}
       </DcHead>
-      <div className="dc-quote el-msg">{e.message}</div>
+      <div className="dc-quote el-msg">
+        <Codes text={e.message} />
+      </div>
       {e.url && <PageAddress url={e.url} />}
       {fields.length > 0 && (
         <div className="dc-fields" ref={form}>
@@ -158,6 +161,7 @@ export function Elicitation({ item }: { item: ElicitationItem }) {
           ))}
         </div>
       )}
+      <HiddenNote of={e} />
       <UnattendedLine requestId={e.requestId} safe={t(page ? 'thread.elicit.signInSkipped' : 'thread.elicit.dismissed')} />
       <div className="dc-acts">
         <Button

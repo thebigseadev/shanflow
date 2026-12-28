@@ -8,6 +8,7 @@ const KEY_FILE = /^id_(?:rsa|dsa|ecdsa|ed25519)(?:_sk)?(?:\.(?!pub$).*)?$|\.(?:p
 const CREDENTIALS_FILE =
   /^(?:(?:credentials?|secrets?)(?:\.(?:json|ya?ml|toml|ini|csv|xml|txt))?|client_secret.*\.json|service[-_]?account.*\.json|_netrc|kubeconfig)$/
 const SECRET_FILE = [KEY_FILE, CREDENTIALS_FILE]
+const SECRET_DOT_FILE = /^\.(?:env(?!\.(?:example|sample|template)$)(?:\..*)?|netrc|npmrc|pypirc|pgpass|git-credentials)$/
 const SECRET_FOLDER = /^\.(?:git|ssh|aws|azure|gcloud|gnupg|kube|docker|secrets)$/
 const WINDOWS_SHORT_NAME = /^[^~]{1,6}~\d+(?:\.[^.]{0,3})?$/
 
@@ -17,6 +18,11 @@ export function scopeOf(file: FilePaths): string {
   const at = names.slice(0, -1).findLastIndex((name) => name.startsWith('.'))
   const folder = `${names.slice(0, at + 1).join('/')}/`
   return at >= 0 && !SECRET_FOLDER.test(names[at]!) && readable(file, folder) ? folder : file.asked
+}
+
+export function isSecretFile(path: string): boolean {
+  const names = namesOf(path)
+  return names.some((name) => SECRET_FOLDER.test(name)) || [...SECRET_FILE, SECRET_DOT_FILE].some((secret) => secret.test(names.at(-1)!))
 }
 
 export function readable({ asked, real }: FilePaths, scope: string): boolean {

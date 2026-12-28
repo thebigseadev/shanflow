@@ -8,13 +8,14 @@ const api = window.api
 export interface ThreadDisplaySlice {
   thinkingDisplay: ThinkingDisplay
   thinkingClaims: Record<string, boolean>
+  thinkingAlone: Record<string, boolean>
   workedSections: WorkedSections
   statusMark: StatusMark
   sessionEngineIcons: SessionEngineIcons
   revealOpenedSession: boolean
   showOutsideWorktrees: boolean
   setThinkingDisplay(v: ThinkingDisplay): void
-  setThinkingClaim(itemId: string, open: boolean): void
+  setThinkingClaim(itemId: string, open: boolean, alone: boolean): void
   setWorkedSections(v: WorkedSections): void
   setStatusMark(v: StatusMark): void
   setSessionEngineIcons(v: SessionEngineIcons): void
@@ -25,6 +26,7 @@ export interface ThreadDisplaySlice {
 export const createThreadDisplaySlice: Slice<ThreadDisplaySlice> = (set) => ({
   thinkingDisplay: 'hidden',
   thinkingClaims: {},
+  thinkingAlone: {},
   workedSections: 'collapsed',
   statusMark: 'animated',
   sessionEngineIcons: 'always',
@@ -34,8 +36,11 @@ export const createThreadDisplaySlice: Slice<ThreadDisplaySlice> = (set) => ({
     set({ thinkingDisplay })
     bestEffort(api.saveSettings({ thinkingDisplay }), 'saveSettings')
   },
-  setThinkingClaim: (itemId, open) => {
-    set((s) => ({ thinkingClaims: { ...s.thinkingClaims, [itemId]: open } }))
+  setThinkingClaim: (itemId, open, alone) => {
+    set((s) => ({
+      thinkingClaims: { ...s.thinkingClaims, [itemId]: open },
+      thinkingAlone: { ...s.thinkingAlone, [itemId]: open && alone }
+    }))
   },
   setWorkedSections: (workedSections) => {
     set({ workedSections })

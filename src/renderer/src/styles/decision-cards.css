@@ -70,6 +70,34 @@
 .dc-well .p {
   color: var(--text-2);
 }
+.dc-vals {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dc-vals .well-more {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+.dc-val {
+  padding-inline-start: 2ch;
+  text-indent: -2ch;
+}
+.dc-val .k {
+  color: var(--text-2);
+}
+.dc-val .in {
+  display: block;
+  text-indent: 0;
+}
+.dc-hid {
+  margin: 0 1px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--warn-soft);
+  color: color-mix(in srgb, var(--warn) 80%, var(--text));
+  white-space: nowrap;
+}
 .dc-well .well-more {
   display: block;
   margin-top: 4px;
@@ -149,16 +177,21 @@
   color: var(--text);
   font-weight: var(--fw-medium);
 }
-.dc-note.danger {
+.dc-note:is(.danger, .marked) {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+.dc-note.danger {
   color: var(--danger);
 }
-.dc-note.danger svg {
+.dc-note:is(.danger, .marked) svg {
   width: 12px;
   height: 12px;
   flex: none;
+}
+.dc-note.marked svg {
+  color: var(--warn);
 }
 .dc-quote {
   font-size: var(--fs-read);

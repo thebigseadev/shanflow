@@ -38,7 +38,7 @@ import { WakeRows } from './actions/WakeRow'
 import { WorkflowCard } from '../agents/WorkflowCard'
 import { runGate } from '../../tasks/gate'
 import { workflowLaunchError } from '../../tasks/workflow-anchor'
-import { type ActionItem, type StretchEnd, type Tucked, coalesceThinking, toUnits, topLevel } from './units'
+import { type ActionItem, type StretchEnd, type ThinkingTest, coalesceThinking, toUnits, topLevel } from './units'
 import { seamForAction } from './actions/seam'
 import { MarkdownText } from './MarkdownText'
 import { NoticeRow } from './NoticeRow'
@@ -48,6 +48,7 @@ import { CodeReviewUpdate } from './review/CodeReviewUpdate'
 import { isReviewUpdate } from './review/code-reviews'
 import { useT } from '../../i18n'
 import { BoardToolRow } from './board/BoardToolRow'
+import { BoardRefs } from './board/BoardRefs'
 import { MapToolRow } from './session-map/MapToolRow'
 
 type SilentItem = Extract<ThreadItem, { role: 'user' | 'note' | 'scope' | 'rewound' | 'wake' | 'nestRecord' | 'carried' }>
@@ -70,20 +71,25 @@ function CompactionLine({ item, forkBefore }: { item: Extract<ThreadItem, { role
 const AssistItem = memo(function AssistItem({
   item,
   streaming,
+  grouped,
   forkBefore
 }: {
   item: ThreadItem
+  grouped?: boolean | undefined
   streaming?: boolean | undefined
   forkBefore?: string | null | undefined
 }) {
   const covered = useCoveredBySwap(item.id)
+  const sessionId = useThreadSession()
   if (isSilent(item)) return null
   switch (item.role) {
     case 'assistant':
       return item.compact ? (
         <CompactionLine item={item} forkBefore={forkBefore} />
       ) : (
-        <MarkdownText text={item.text} streaming={streaming} hold={covered} revealKey={item.id} />
+        <BoardRefs sessionId={sessionId}>
+          <MarkdownText text={item.text} streaming={streaming} hold={covered} revealKey={item.id} />
+        </BoardRefs>
       )
     case 'notice':
       return <NoticeRow id={item.id} notice={item.notice} />
@@ -92,7 +98,7 @@ const AssistItem = memo(function AssistItem({
     case 'planRecord':
       return <PlanDecision item={item} />
     case 'thinking':
-      return <ThinkingRow item={item} />
+      return <ThinkingRow item={item} grouped={grouped} />
     case 'action':
       return actionRow(item)
     case 'sent':
@@ -141,17 +147,19 @@ export function renderItems(
     lineFork,
     lineForkBefore,
     end,
-    tucked
+    tucked,
+    opened
   }: {
     onDrillIn?: ((taskId: string) => void) | undefined
     streaming?: boolean | undefined
     end?: StretchEnd | undefined
-    tucked?: Tucked | undefined
+    tucked?: ThinkingTest | undefined
+    opened?: ThinkingTest | undefined
     lineFork?: string | undefined
     lineForkBefore?: string | null | undefined
   } = {}
 ) {
-  const units = toUnits(topLevel(coalesceThinking(items)), end, tucked)
+  const units = toUnits(topLevel(coalesceThinking(items)), end, tucked, opened)
 
   return units.map((u, j) => {
     if (u.kind === 'group')
@@ -169,7 +177,7 @@ export function renderItems(
         <ThreadTaskCard key={it.id} item={it} />
       )
     const fork = it.id === lineFork ? lineForkBefore : undefined
-    return <AssistItem key={it.id} item={it} streaming={streaming && j === units.length - 1} forkBefore={fork} />
+    return <AssistItem key={it.id} item={it} grouped={u.grouped} streaming={streaming && j === units.length - 1} forkBefore={fork} />
   })
 }
 

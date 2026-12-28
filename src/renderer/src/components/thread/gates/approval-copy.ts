@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { MessageKey } from '@shared/i18n'
+import { DANGER_TEXT } from '@shared/danger-text'
 import { ENGINE_NAME } from '@shared/engines'
+import { isShellTool } from '@shared/tool-kind'
 import { getT } from '../../../i18n'
 import { folderName } from '../../composer/folder-name'
 import { ownKeyTip } from '../../lib/keyHint'
@@ -29,28 +31,10 @@ export const keyTip = (n: number, tip: string) => ({ 'data-tip': tip, ...ownKeyT
 
 export const commandText = (detail: string): string => detail.replace(/^\$ /, '')
 
-const DANGERS: Record<DangerKind, MessageKey> = {
-  egress: 'thread.danger.egress',
-  'reads-secrets': 'thread.danger.readsSecrets',
-  'overwrites-disk': 'thread.danger.overwritesDisk',
-  'runs-downloaded-code': 'thread.danger.runsDownloadedCode',
-  'deletes-files': 'thread.danger.deletesFiles',
-  'discards-work': 'thread.danger.discardsWork',
-  'rewrites-history': 'thread.danger.rewritesHistory',
-  'publishes-package': 'thread.danger.publishesPackage',
-  'changes-server-data': 'thread.danger.changesServerData',
-  'stops-processes': 'thread.danger.stopsProcesses',
-  'changes-permissions': 'thread.danger.changesPermissions',
-  'runs-as-root': 'thread.danger.runsAsRoot',
-  'runs-remote-trigger': 'thread.danger.runsRemoteTrigger',
-  'changes-design-project': 'thread.danger.changesDesignProject',
-  'writes-outside-project': 'thread.danger.writesOutsideProject'
-}
-
 export const dangerToConfirm = (request: PermissionRequest): DangerKind | undefined =>
   request.danger === 'egress' ? undefined : request.danger
 
-export const dangerText = (danger: DangerKind): string => getT()(DANGERS[danger])
+export const dangerText = (danger: DangerKind): string => getT()(DANGER_TEXT[danger])
 
 export function grantsNetwork(request: PermissionRequest): boolean {
   const access = request.access ?? {}
@@ -123,9 +107,8 @@ function mcpName(toolName: string): string | undefined {
 export const toolLabel = (toolName: string): string => mcpName(toolName) ?? toolName
 
 function claudeAction(toolName: string): Action {
+  if (isShellTool(toolName)) return { key: 'thread.approval.title.runCommand' }
   switch (toolName) {
-    case 'Bash':
-      return { key: 'thread.approval.title.runCommand' }
     case 'Write':
       return { key: 'thread.approval.title.writeFile' }
     case 'Edit':

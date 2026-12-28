@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { certainPlace, real, shellGlob, within } from '../folder-paths'
+import { certainPlace, isAway, real, shellGlob, within } from '../folder-paths'
 import type { AcpPayload } from './acp-step'
 import type { AgyProfile } from './agy-profile'
 import { readOnlyCommand } from '../../commands/read-only-command'
@@ -21,7 +21,7 @@ export class ReadFence {
     if (kind === 'execute') {
       const raw = (call.rawInput ?? {}) as Record<string, unknown>
       const cwd = raw.Cwd ?? raw.cwd ?? raw.working_directory ?? '.'
-      const dir = typeof cwd === 'string' ? certainPlace(cwd, this.roots[0] ?? '', this.home) : undefined
+      const dir = typeof cwd === 'string' ? this.place(cwd) : undefined
       return this.holds(dir) && this.command(call, dir)
     }
     const paths = [this.pathOf(call), ...call.locations.map((l) => l.path)].filter(Boolean)
@@ -39,8 +39,12 @@ export class ReadFence {
     return typeof line === 'string' && readOnlyCommand(line, (p, glob) => glob ? !!shellGlob(p, cwd)?.every((at) => this.holds(at)) : this.inside(p, cwd))
   }
 
-  private inside(path: string, cwd = this.roots[0] ?? ''): boolean {
-    return this.holds(certainPlace(path, cwd, this.home))
+  private inside(path: string, cwd?: string): boolean {
+    return this.holds(this.place(path, cwd))
+  }
+
+  private place(path: string, cwd = this.roots[0] ?? ''): string | undefined {
+    return isAway(path, this.roots) ? undefined : certainPlace(path, cwd, this.home)
   }
 
   private holds(at: string | undefined): at is string {

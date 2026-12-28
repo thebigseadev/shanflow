@@ -858,6 +858,11 @@
   background-color: var(--term-bg) !important;
 }
 
+.term-link-tip {
+  position: absolute;
+  pointer-events: none;
+}
+
 .ladder-dock.has-aside,
 .ladder-float.has-aside {
   flex-direction: row;

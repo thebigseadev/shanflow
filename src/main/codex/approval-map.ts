@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { resolve } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
+import { FILES_WITH_CHANGES } from '@shared/card-values'
 import type { DangerKind, RequestedAccess } from '@shared/protocol'
 import { logger } from '../platform/logger'
 import type { EngineApproval, McpElicitationRequest, ToolPermissionRequest } from '../ports'
@@ -8,7 +9,7 @@ import { shellDanger } from '../tool-danger'
 import { accessOf, hasFileSystem, isRecord, mcpParams, networkOnly, onceOnly, relativeCwd } from './approval-facts'
 import { changedPaths, fileDiff } from './cards'
 import type { ItemIndex, McpCallRef } from './item-index'
-import { unwrapShell } from './shell-wrap'
+import { shellNamed, unwrapShell } from './shell-wrap'
 import type { ServerRequest } from './server/protocol/ServerRequest'
 import type { CommandExecutionRequestApprovalParams } from './server/protocol/v2/CommandExecutionRequestApprovalParams'
 import type { McpServerElicitationRequestParams } from './server/protocol/v2/McpServerElicitationRequestParams'
@@ -40,7 +41,6 @@ export type MappedApproval = Omit<ToolPermissionRequest, 'signal'>
 type Fields = Omit<MappedApproval, 'agentId'>
 
 const MAX_SUMMARY = 120
-const MAX_FILES = 20
 
 const clipLine = (text: string): string => (text.length > MAX_SUMMARY ? `${text.slice(0, MAX_SUMMARY - 1)}…` : text)
 
@@ -88,12 +88,13 @@ function commandFields(req: RequestOf<'item/commandExecution/requestApproval'>, 
   }
   if (p.networkApprovalContext) return networkFields(p, p.networkApprovalContext)
   const command = shownCommand(p)
+  const shell = shellNamed(p.command ?? '')
   const stdin = p.kind === 'writeStdin'
   const once = onceOnly(p)
   return {
     toolName: 'codex:command',
     input: { command },
-    ...opt('danger', shellDanger(command)),
+    ...opt('danger', shellDanger(command, shell)),
     ...opt('cwd', p.cwd ? resolve(ctx.cwd, p.cwd) : undefined),
     toolUseId: p.approvalId ?? p.itemId,
     approval: {
@@ -101,6 +102,7 @@ function commandFields(req: RequestOf<'item/commandExecution/requestApproval'>, 
       summary: clipLine(stdin ? `Input to $ ${command}` : `$ ${command}`),
       detail: `$ ${command}`,
       ...(stdin ? { stdin: true } : {}),
+      ...opt('shell', shell),
       ...opt('cwd', p.cwd ? relativeCwd(p.cwd, ctx.cwd) : undefined),
       ...opt('reason', p.reason),
       ...(once ? { canTurn: false, canSession: false } : {})
@@ -126,9 +128,12 @@ function networkFields(p: CommandExecutionRequestApprovalParams, net: NetworkApp
 function fileChangeFields(req: RequestOf<'item/fileChange/requestApproval'>, ctx: MapCtx): Fields {
   const p = req.params
   const changes = ctx.items.fileChanges(p.threadId, p.itemId) ?? []
-  const files = changes.slice(0, MAX_FILES).map((change) => fileDiff(change, ctx.cwd))
-  const paths = files.map((f) => f.path)
-  const more = changes.length - files.length
+  const files = changes.map((change, i) => {
+    const file = fileDiff(change, ctx.cwd)
+    return i < FILES_WITH_CHANGES ? file : { ...file, hunks: [] }
+  })
+  const paths = files.slice(0, FILES_WITH_CHANGES).map((f) => f.path)
+  const more = files.length - paths.length
   const deletes = changes.some((change) => change.kind.type === 'delete')
   const onlyDeletes = deletes && changes.every((change) => change.kind.type === 'delete')
   const count = changes.length

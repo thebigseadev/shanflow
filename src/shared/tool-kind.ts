@@ -9,13 +9,16 @@ export const START_WORKFLOW_TOOL = 'mcp__message-bus__start_workflow'
 export const engineAgentType = (engine: unknown): string | undefined =>
   ENGINE_IDS.includes(engine as AgentEngine) ? ENGINE_NAME[engine as AgentEngine] : undefined
 
+export const POWERSHELL_TOOL = 'PowerShell'
+export const SHELL_TOOLS: readonly string[] = ['Bash', POWERSHELL_TOOL]
+export const isShellTool = (tool: string): boolean => SHELL_TOOLS.includes(tool)
+
 const KIND_BY_TOOL: Record<string, ActionKind> = {
   Read: 'read',
   Edit: 'edit',
   MultiEdit: 'edit',
   NotebookEdit: 'edit',
   Write: 'write',
-  Bash: 'bash',
   BashOutput: 'bash',
   TaskOutput: 'bash',
   Grep: 'search',
@@ -79,7 +82,7 @@ export function isSessionStart(toolName: string | undefined): boolean {
 
 export function classify(toolName: string): ActionKind {
   if (isSessionSend(toolName)) return 'message'
-  if (toolName.startsWith(TERMINAL_TOOL_PREFIX)) return 'bash'
+  if (isShellTool(toolName) || toolName.startsWith(TERMINAL_TOOL_PREFIX)) return 'bash'
   return KIND_BY_TOOL[toolName] ?? 'other'
 }
 

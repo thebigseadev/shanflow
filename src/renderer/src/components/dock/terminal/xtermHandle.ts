@@ -8,7 +8,7 @@ import { platform } from '../../lib/chords'
 import { macTerminalKey, windowsTerminalKey } from './terminalKeys'
 import { appTakes } from './shellKeys'
 import { createTermSearch, type TermSearch } from './termSearch'
-import { linkHandler, urlLinkProvider } from './termLinks'
+import { forgetReplacedLinks, oscLinkHandler, urlLinkProvider } from './termLinks'
 import { cssVar, termMinContrast, termTheme } from './termTheme'
 
 const log = trace('terminal')
@@ -49,13 +49,14 @@ export function createXterm({ webgl = true, transparent = false }: { webgl?: boo
     lineHeight: 1.2,
     cursorBlink: true,
     allowProposedApi: true,
-    linkHandler,
     theme: termTheme(transparent),
     minimumContrastRatio: transparent ? 1 : termMinContrast()
   })
   const fit = new FitAddon()
   term.loadAddon(fit)
+  term.options.linkHandler = oscLinkHandler(term)
   term.registerLinkProvider(urlLinkProvider(term))
+  forgetReplacedLinks(term)
   const search = createTermSearch(term)
   const ownKey = platform() === 'mac' ? macTerminalKey : windowsTerminalKey
   term.attachCustomKeyEventHandler((e) => !appTakes(e) && ownKey(e, term))

@@ -12,10 +12,17 @@ interface Shown {
   name: string
   key: string | undefined
   more: string | undefined
+  pointerY: number | undefined
 }
 
 const anchorOf = (t: EventTarget | null): HTMLElement | null =>
   t instanceof Element ? t.closest<HTMLElement>('[data-tip]:not([data-tip=""])') : null
+
+function partPointedAt(el: HTMLElement, y: number | undefined): DOMRect {
+  const parts = [...el.getClientRects()]
+  if (parts.length < 2) return el.getBoundingClientRect()
+  return parts.find(({ top, bottom }) => y !== undefined && y >= top && y < bottom) ?? parts[0]!
+}
 
 const leftFor = (e: PointerEvent, el: HTMLElement): boolean => !el.contains(e.relatedTarget as Node | null)
 
@@ -30,12 +37,12 @@ export function HouseTooltip(): React.JSX.Element | null {
     let warmUntil = 0
     let anchor: HTMLElement | null = null
     const dropped = new MutationObserver(() => anchor?.dataset.tip || hide())
-    const show = (el: HTMLElement): void => {
+    const show = (el: HTMLElement, pointerY?: number): void => {
       if (!el.dataset.tip || (el.dataset.tipCut != null && el.scrollWidth <= el.clientWidth)) return
       open = true
       anchor = el
       dropped.observe(el, { attributes: true, attributeFilter: ['data-tip'] })
-      setShown({ el, name: el.dataset.tip, key: el.dataset.key, more: el.dataset.tipMore })
+      setShown({ el, name: el.dataset.tip, key: el.dataset.key, more: el.dataset.tipMore, pointerY })
     }
     const hide = (): void => {
       clearTimeout(timer)
@@ -50,7 +57,7 @@ export function HouseTooltip(): React.JSX.Element | null {
       if (typing || !el || !leftFor(e, el)) return
       clearTimeout(timer)
       const own = el.dataset.tipDelay
-      timer = setTimeout(() => show(el), own ? Number(own) : Date.now() < warmUntil ? 0 : OPEN_MS)
+      timer = setTimeout(() => show(el, e.clientY), own ? Number(own) : Date.now() < warmUntil ? 0 : OPEN_MS)
     }
     const out = (e: PointerEvent): void => {
       const el = anchorOf(e.target)
@@ -94,7 +101,7 @@ export function HouseTooltip(): React.JSX.Element | null {
     const tip = ref.current
     if (!shown || !tip) return
     const z = docZoom()
-    const r = shown.el.getBoundingClientRect()
+    const r = partPointedAt(shown.el, shown.pointerY)
     const [left, top, width, height] = [r.left / z, r.top / z, r.width / z, r.height / z]
     const [w, h] = [tip.offsetWidth, tip.offsetHeight]
     const below = top + height + 6 + h + 8 > window.innerHeight / z ? top - h - 6 : top + height + 6

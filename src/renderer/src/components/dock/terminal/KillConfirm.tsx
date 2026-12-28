@@ -3,6 +3,7 @@ import { useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { TerminalInfo } from '@shared/protocol'
 import { useStore } from '../../../store'
+import { onEscape } from '../../lib/overlay/escape'
 import { useDismiss } from '../../lib/overlay/useDismiss'
 import { useConfirmKeys } from '../../lib/overlay/useConfirmKeys'
 import { disposeHost } from './termHosts'
@@ -54,6 +55,7 @@ export function KillConfirm({
         aria-modal="true"
         aria-labelledby={`${id}-t`}
         aria-describedby={`${id}-b`}
+        onKeyDown={onEscape(onCancel)}
       >
         <div className="sheet-head">
           <b id={`${id}-t`}>{t('files.terminal.kill.title', { name })}</b>

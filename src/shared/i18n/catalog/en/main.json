@@ -139,8 +139,11 @@
   "alert.plain": "ShanFlow needs you",
   "alert.waiting": "Waiting on you · {desktop}",
   "alert.done": "Done · {desktop}",
+  "gitignore.isLink": "it’s a link to another file",
   "remote.loopRefused": "ShanFlow: Start /loop on your computer.",
   "remote.configRefused": "ShanFlow: Change settings on your computer.",
+  "remote.answerOnComputer": "Answer this on your computer.",
+  "remote.answerRefused": "ShanFlow: Answer this on your computer.",
   "remote.notSent": "ShanFlow: Not sent. Try again on your computer.",
   "remote.attachmentNotSent": "ShanFlow: Your text was sent, but the attachment wasn't. Add it on your computer."
 }

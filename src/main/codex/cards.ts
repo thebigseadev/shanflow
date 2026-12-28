@@ -14,7 +14,7 @@ import { imageViewCard, imageViewCompletion } from './image-view-cards'
 import { imageParts, textParts } from './mcp/mcp-content'
 import { computerCard, isTerminalCall, terminalCard } from './mcp/terminal-cards'
 import { persistedOutput } from './persisted-output'
-import { actionsOf, unwrapShell } from './shell-wrap'
+import { actionsOf, shellNamed, unwrapShell } from './shell-wrap'
 import { dropUnknown, isKnownItem } from './server/known-wire'
 import type { CommandAction } from './server/protocol/v2/CommandAction'
 import type { FileUpdateChange } from './server/protocol/v2/FileUpdateChange'
@@ -105,17 +105,18 @@ function innerCommand(item: CommandItem): string {
 function commandCard(item: CommandItem, cwd: string): ActionCard {
   const actions = actionsOf(item)
   const tool = commandTool(actions)
-  const shell = { command: innerCommand(item) }
+  const command = innerCommand(item)
+  const shell = shellNamed(item.command)
   return {
     id: item.id,
     kind: classify(tool),
     name: label(tool),
     tool,
-    subtitle: commandSubtitle(tool, actions, shell.command, cwd),
-    ...cardDetail('Bash', shell),
-    destructive: needsConfirm(shellDanger(shell.command)),
+    subtitle: commandSubtitle(tool, actions, command, cwd),
+    ...cardDetail('Bash', { command }),
+    destructive: needsConfirm(shellDanger(command, shell)),
     status: 'running',
-    ...(isShellEgress(shell.command) ? { egress: true } : {})
+    ...(isShellEgress(command, shell) ? { egress: true } : {})
   }
 }
 

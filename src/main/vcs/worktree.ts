@@ -1,12 +1,13 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { randomUUID } from 'crypto'
-import { existsSync, readFileSync, realpathSync } from 'fs'
+import { constants, existsSync, readFileSync, realpathSync } from 'fs'
 import { copyFile, mkdir, readdir, readFile, rm } from 'fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'path'
 import type { WorktreeFacts } from '@shared/protocol'
-import { sameEntry } from '../platform/checkout-roots'
+import { placeIn, sameEntry } from '../platform/checkout-roots'
 import { logger } from '../platform/logger'
-import { writerPath } from '../allowed-root'
+import { isWithinPath } from '../platform/path-key'
+import { canonicalPath, writerPath } from '../allowed-root'
 import { appendExcludeLine } from './git-exclude'
 import { git, gitOrSentence, gitSentence } from './worktree-git'
 import { releaseAppLock } from './worktree-list'
@@ -60,10 +61,10 @@ async function excludeFromCheckout(projectPath: string, dir: string): Promise<vo
 
 async function recordOf(projectPath: string, wtPath: string): Promise<string | undefined> {
   const pathIn = async (file: string): Promise<string> => (await readFile(file, 'utf8').catch(() => '')).replace(/^gitdir: /, '').trim()
-  const record = resolve(wtPath, await pathIn(join(wtPath, '.git')))
+  const record = placeIn(wtPath, await pathIn(join(wtPath, '.git')))
   const common = (await git(projectPath, ['rev-parse', '--git-common-dir'])).trim()
   const ours = sameEntry(dirname(record), resolve(projectPath, common, 'worktrees'))
-  return ours && sameEntry(dirname(resolve(record, await pathIn(join(record, 'gitdir')))), wtPath) ? record : undefined
+  return ours && sameEntry(dirname(placeIn(record, await pathIn(join(record, 'gitdir')))), wtPath) ? record : undefined
 }
 
 async function removeFolder(wtPath: string, record: string): Promise<void> {
@@ -194,6 +195,7 @@ export async function seedWorktree(projectPath: string, wtPath: string): Promise
   const ignored = (await git(projectPath, ['ls-files', '-z', '--others', '--ignored', '--exclude-standard']))
     .split('\0')
     .filter(Boolean)
+  const real = canonicalPath(wtPath)
   let copied = 0
   const waiting = ignored.values()
   const copyNext = async (): Promise<void> => {
@@ -201,8 +203,9 @@ export async function seedWorktree(projectPath: string, wtPath: string): Promise
       if (!matchesInclude(patterns, rel)) continue
       const dst = join(wtPath, rel)
       try {
+        if (!isWithinPath(canonicalPath(dirname(dst)), real)) throw new Error('its folder leads out of the worktree')
         await mkdir(dirname(dst), { recursive: true })
-        await copyFile(join(projectPath, rel), dst)
+        await copyFile(join(projectPath, rel), dst, constants.COPYFILE_EXCL)
         copied++
       } catch (e) {
         wlog.warn(`seed copy failed for ${rel}: ${e instanceof Error ? e.message : e}`)

@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path'
 import { resolveSettings, type Settings } from '@anthropic-ai/claude-agent-sdk'
 import { atomicWriteSync, loadJsonFileSync } from '../platform/atomic-write'
 import { checkoutRoots, realpathOr } from '../platform/checkout-roots'
+import { onOtherComputer } from '../platform/other-computer'
 import { isLocalSettingsTracked } from './local-settings-tracked'
 import { skillCommandsIn } from './project-skill-commands'
 
@@ -79,7 +80,7 @@ function linkedWorktrees(root: string): string[] {
   try {
     return readdirSync(records).flatMap((name) => {
       const link = textOf(join(records, name, 'gitdir'))?.trim()
-      return link ? [dirname(resolve(records, name, link))] : []
+      return link && !onOtherComputer(link, records) ? [dirname(resolve(records, name, link))] : []
     })
   } catch {
     return []

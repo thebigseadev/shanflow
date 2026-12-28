@@ -1,7 +1,11 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { PermissionRequest, RemoteSyncLink, Session, SessionStatus } from '@shared/protocol'
 import { sessionRoot } from '@shared/protocol'
+import { DANGER_TEXT } from '@shared/danger-text'
+import { answerOnComputer } from '../../computer-only'
+import { mainT } from '../../i18n/main-translator'
 import type { BridgeAttachParams, BridgePermissionMirror, Ports, RemoteBridgePort } from '../../ports'
+import { needsConfirm } from '../../tool-danger'
 
 const BRIDGE_STATE: Record<SessionStatus, 'running' | 'idle' | 'requires_action'> = {
   running: 'running',
@@ -21,9 +25,21 @@ export function gateMirror(request: PermissionRequest): BridgePermissionMirror {
     requestId: request.id,
     toolName: request.toolName,
     displayToolName: request.toolName,
-    actionDescription: request.summary,
+    actionDescription: describe(request),
     input: inputOf(request)
   }
+}
+
+function describe(request: PermissionRequest): string {
+  const { danger, movesMoney, outsideSandbox, summary } = request
+  const words = mainT()
+  const notes = [
+    ...(danger ? [`${needsConfirm(danger) ? '⚠️ ' : ''}${words.t(DANGER_TEXT[danger])}`] : []),
+    ...(movesMoney ? [`⚠️ ${words.t('thread.approval.movesMoney')}`] : []),
+    ...(outsideSandbox ? [words.t('thread.approval.outsideSandboxNote')] : []),
+    ...(answerOnComputer(request) ? [words.t('main.remote.answerOnComputer')] : [])
+  ]
+  return notes.length ? `${notes.join(' ')}\n${summary}` : summary
 }
 
 function inputOf(request: PermissionRequest): Record<string, unknown> {

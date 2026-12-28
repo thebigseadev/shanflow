@@ -8,6 +8,8 @@ import { openLinkInApp } from '../browser/openLink'
 import { Band } from '../thread/turn/Band'
 import { DcHead, DecisionCard } from '../thread/gates/DecisionCard'
 import { SiteWell } from '../thread/gates/approval-bodies'
+import { Codes, HiddenNote } from '../thread/gates/HiddenCodes'
+import { siteParts } from '../thread/gates/site-copy'
 import { AllowSplit } from '../thread/gates/AllowSplit'
 import { fmtDuration } from '../lib/format'
 import { ENTER, ESC, ownKeyTip } from '../lib/keyHint'
@@ -69,7 +71,10 @@ export function AsideWebCard({ sessionId, lookup }: { sessionId: string; lookup:
     return (
       <DecisionCard className="aside-card">
         <DcHead kind="search">{t('thread.aside.searchTitle')}</DcHead>
-        <div className="dc-well">{lookup.target}</div>
+        <div className="dc-well">
+          <Codes text={lookup.target} />
+        </div>
+        <HiddenNote of={lookup.target} />
         <div className="dc-acts">
           <Button
             variant="primary"
@@ -101,6 +106,7 @@ export function AsideWebCard({ sessionId, lookup }: { sessionId: string; lookup:
     <DecisionCard className="aside-card">
       <DcHead kind="shield">{t('thread.approval.title.useWebsite', { engine })}</DcHead>
       <SiteWell url={lookup.target} />
+      <HiddenNote of={siteParts(lookup.target)} />
       <div className="dc-acts">
         <AllowSplit primary={primary} items={items} primaryAttrs={ownKeyTip(ENTER)} />
         <Button data-tip={t('common.deny')} {...ownKeyTip(ESC)} onClick={pick('deny')}>

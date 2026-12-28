@@ -2,7 +2,7 @@
 import { webContents } from 'electron'
 import type { BrowserPort, ToolWindowHooks } from '../../ports'
 import type { ElectronToolWindowOptions } from '../../windows/electron-tool-window-host'
-import type { BrowserEmbedder } from './guest-host'
+import type { BrowserEmbedder } from './browser-embedder'
 
 export function browserToolHooks(browser: BrowserPort, host: BrowserEmbedder): ToolWindowHooks {
   return {
@@ -21,8 +21,9 @@ export function browserToolHooks(browser: BrowserPort, host: BrowserEmbedder): T
   }
 }
 
-export function browserWindowOptions(browser: BrowserPort): ElectronToolWindowOptions {
+export function browserWindowOptions(browser: BrowserPort, host: BrowserEmbedder): ElectronToolWindowOptions {
   return {
+    wire: (wc) => host.guardWindow(wc),
     webPreferences: { webviewTag: true, backgroundThrottling: false },
     blockedKey: (input) => browser.window.blocked({ code: input.code, key: input.key, shift: input.shift, alt: input.alt })
   }

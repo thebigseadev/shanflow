@@ -2,6 +2,7 @@
 import { useStore } from '../../store'
 import type { Aside, AsideEntry } from '../../store/types'
 import { MarkdownText } from '../thread'
+import { BoardRefs } from '../thread/board/BoardRefs'
 import { IconCopyButton } from '../thread/prose/CopyButton'
 import { InlineImage } from '../thread/prose/InlineImage'
 import { MagnifyGlyph } from './asideGlyphs'
@@ -25,7 +26,7 @@ function AnswerText({ text, digest, streaming, revealKey }: { text: string; dige
   )
 }
 
-function Answer({ id, entry, digest }: { id: string; entry: AsideEntry; digest: boolean }) {
+function Answer({ sessionId, id, entry, digest }: { sessionId: string; id: string; entry: AsideEntry; digest: boolean }) {
   const live = !!entry.askId
   const busy = entry.lookups.some((l) => l.state === 'asking' || l.state === 'reading')
   const text = live ? (busy ? '' : partialAnswer(entry.partial)) : entry.answer
@@ -33,7 +34,9 @@ function Answer({ id, entry, digest }: { id: string; entry: AsideEntry; digest: 
   return (
     <div className="assist aside-a" aria-busy={live || undefined}>
       <div className="content">
-        <AnswerText text={text} digest={digest} streaming={live} revealKey={id} />
+        <BoardRefs sessionId={sessionId}>
+          <AnswerText text={text} digest={digest} streaming={live} revealKey={id} />
+        </BoardRefs>
       </div>
     </div>
   )
@@ -125,7 +128,7 @@ export function AsideExchange({ sessionId, aside, index }: { sessionId: string; 
       )}
       <AsideTrail lookups={entry.lookups} />
       {entry.askId && <InFlight sessionId={sessionId} entry={entry} />}
-      <Answer id={`${aside.id}:${index}`} entry={entry} digest={digest} />
+      <Answer sessionId={sessionId} id={`${aside.id}:${index}`} entry={entry} digest={digest} />
       {entry.askId ? (
         <AsideStatus entry={entry} />
       ) : (

@@ -195,6 +195,7 @@ export interface ReviewChanges {
   vcs: VcsState
   turnRunning: boolean
   worktree?: SessionWorktree | undefined
+  file?: string | undefined
 }
 
 export interface ChangesApi {
@@ -228,7 +229,7 @@ export interface VcsApi {
 }
 
 export interface ReviewApi {
-  openReviewWindow(sessionId: string): Promise<void>
+  openReviewWindow(sessionId: string, file?: string): Promise<void>
   reviewWindowReady(): Promise<void>
   readReviewFile(sessionId: string, relPath: string): Promise<FileContent>
   saveReviewViewPrefs(prefs: {
