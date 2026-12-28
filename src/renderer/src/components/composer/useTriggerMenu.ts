@@ -103,8 +103,7 @@ export function useTriggerMenu(
   useEffect(() => {
     if (newProjectId) {
       if (!useStore.getState().boards[newProjectId]) void useStore.getState().loadBoard(newProjectId)
-      if (engine !== 'claude') paletteRef.current = []
-      else window.api.listProjectPalette(newProjectId, engine).then((p) => (paletteRef.current = p)).catch(keepPriorListOnFailure)
+      paletteRef.current = []
       return
     }
     if (!activeId) return

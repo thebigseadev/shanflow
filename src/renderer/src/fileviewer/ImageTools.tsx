@@ -3,8 +3,8 @@ import type { RefObject } from 'react'
 import type { FileContent } from '@shared/protocol'
 import { CopiedImage, CopyImage, Download, ZoomActual, ZoomFit } from '../components/icons'
 import { trace } from '../components/lib/trace'
+import { leafName } from '../components/lib/uniqueSuffix'
 import { useCopyImage } from './ImageView'
-import { baseName } from './FileBody'
 import { diagramPng, downloadUrl } from './download'
 import type { ImageZoom } from './useImageZoom'
 import { useT } from '../i18n'
@@ -20,7 +20,7 @@ export function ImageTools({ content, zoom }: { content: FileContent; zoom: Imag
       <button className="qv-ico" data-tip={copied ? t('common.copied') : t('files.image.copy')} aria-label={copied ? t('common.copied') : t('files.image.copy')} onClick={copy}>
         {copied ? <CopiedImage /> : <CopyImage />}
       </button>
-      <DownloadButton onClick={() => content.dataUrl && downloadUrl(content.dataUrl, baseName(content.path))} />
+      <DownloadButton onClick={() => content.dataUrl && downloadUrl(content.dataUrl, leafName(content.path))} />
       {!(zoom.atFit && zoom.fitsAtFull) && (
         <button
           className="qv-ico"
@@ -53,7 +53,7 @@ export function DiagramDownload({ bodyRef, path }: { bodyRef: RefObject<HTMLElem
     const svg = bodyRef.current?.querySelector<SVGSVGElement>('.mmd-scale > svg')
     if (!svg) return
     log('diagram-download', { path })
-    downloadUrl(await diagramPng(svg), baseName(path).replace(/\.[^.]*$/, '') + '.png')
+    downloadUrl(await diagramPng(svg), leafName(path).replace(/\.[^.]*$/, '') + '.png')
   }
   return <DownloadButton onClick={() => void save()} />
 }

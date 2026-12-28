@@ -54,7 +54,17 @@ const accessTitle = (request: PermissionRequest): MessageKey =>
 
 export const fileCount = (request: PermissionRequest): number => request.fileCount ?? request.files?.length ?? 0
 
+export const deletedCount = (request: PermissionRequest): number => request.files?.filter((f) => f.changeType === 'D').length ?? 0
+
+export const deletesOnlySome = (request: PermissionRequest): boolean =>
+  deletedCount(request) > 0 && deletedCount(request) < fileCount(request)
+
 type Action = { key: MessageKey; params?: Record<string, string | number> }
+
+function filesTitle(request: PermissionRequest): MessageKey {
+  if (deletesOnlySome(request)) return 'thread.approval.title.editOrDeleteFiles'
+  return deletedCount(request) ? 'thread.approval.title.deleteFiles' : 'thread.approval.title.editFiles'
+}
 
 function fileAction(request: PermissionRequest): Action {
   const n = fileCount(request)
@@ -62,7 +72,7 @@ function fileAction(request: PermissionRequest): Action {
   if (n === 1 && type === 'D') return { key: 'thread.approval.title.deleteFile' }
   if (n === 1 && type === 'R') return { key: 'thread.approval.title.moveFile' }
   if (n === 1) return { key: 'thread.approval.title.editFile' }
-  return n ? { key: 'thread.approval.title.editFiles', params: { count: n } } : { key: 'thread.approval.title.editTheseFiles' }
+  return n ? { key: filesTitle(request), params: { count: n } } : { key: 'thread.approval.title.editTheseFiles' }
 }
 
 export function approvalTitle(request: PermissionRequest, engine: string): string {

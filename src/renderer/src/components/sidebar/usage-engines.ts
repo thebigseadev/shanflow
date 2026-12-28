@@ -29,21 +29,21 @@ const shown = (s: State, engine: ExternalEngine): boolean => {
 export function useUsageEngines(planOpen: boolean): UsageEngines {
   const plan = usePlanUsage(planOpen)
   const codexShown = useStore((s) => shown(s, 'codex'))
-  const { limits, now } = useEngineLimits('codex', codexShown && planOpen)
+  const { limits: codexLimits } = useEngineLimits('codex', codexShown && planOpen)
   const agyShown = useStore((s) => shown(s, 'antigravity'))
-  const agy = useEngineLimits('antigravity', agyShown && planOpen)
+  const { limits: agyLimits } = useEngineLimits('antigravity', agyShown && planOpen)
   const selected = useStore(pillEngine)
-  const claudeNow = useNow(plan !== undefined)
+  const now = useNow(!!(plan ?? codexLimits ?? agyLimits))
   const claude: UsageEngine = {
     engine: 'claude',
-    rows: plan ? planRows(plan, claudeNow) : [],
-    age: readingAge(plan?.readAt, claudeNow)
+    rows: plan ? planRows(plan, now) : [],
+    age: readingAge(plan?.readAt, now)
   }
   const codex: UsageEngine = codexShown
-    ? { engine: 'codex', rows: limitRows(limits, now), note: reachedNote(limits, now) }
+    ? { engine: 'codex', rows: limitRows(codexLimits, now), note: reachedNote(codexLimits, now) }
     : { engine: 'codex', rows: [] }
   const antigravity: UsageEngine = agyShown
-    ? { engine: 'antigravity', rows: limitRows(agy.limits, agy.now), note: reachedNote(agy.limits, agy.now) }
+    ? { engine: 'antigravity', rows: limitRows(agyLimits, now), note: reachedNote(agyLimits, now) }
     : { engine: 'antigravity', rows: [] }
   const engines = [claude, codex, antigravity].filter((e) => e.rows.length > 0)
   return { engines, selected, multi: engines.length > 1 }

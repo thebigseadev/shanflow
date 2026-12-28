@@ -3,30 +3,43 @@ import type { BoardItem, BoardNamed, BoardOutput, BoardOutputFound, GitCommit } 
 import { boardItemOutputs } from '@shared/board/board-outputs'
 import type { ChangesService } from '../ports/changes-service'
 
+interface FoundPath {
+  readonly path: string
+  readonly kind: 'file' | 'dir'
+}
+
 export interface BoardOutputPlaces {
   readonly projectFolder: string
   sessionFolder(sessionId: string): string | undefined
-  findPath(path: string, folder: string): { path: string; kind: 'file' | 'dir' } | null
+  findPath(path: string, folder: string): FoundPath | null
+  isInside(path: string, folder: string): boolean
   readonly git: Pick<ChangesService, 'listBranches' | 'commitsNamed'>
 }
 
 type Found = Omit<BoardOutputFound, 'n'> | undefined
 
-function foundPath(places: BoardOutputPlaces, by: string | undefined, path: string | undefined, kinds: readonly ('file' | 'dir')[]): Found {
+type Accepts = (found: FoundPath, folder: string) => boolean
+
+function foundPath(places: BoardOutputPlaces, by: string | undefined, path: string | undefined, accepts: Accepts): Found {
   if (!path) return undefined
   const session = by === undefined ? undefined : places.sessionFolder(by)
   for (const folder of session ? [places.projectFolder, session] : [places.projectFolder]) {
     const found = places.findPath(path, folder)
-    if (found && kinds.includes(found.kind)) return { path: found.path }
+    if (found && accepts(found, folder)) return { path: found.path }
   }
   return undefined
 }
+
+const foundFile = (places: BoardOutputPlaces, by: string | undefined, path: string | undefined): Found =>
+  foundPath(places, by, path, (found, folder) => found.kind === 'file' && places.isInside(found.path, folder))
+
+const foundBuild = (places: BoardOutputPlaces, by: string | undefined, path: string | undefined): Found => foundPath(places, by, path, () => true)
 
 export async function findBoardNames(words: string[], places: BoardOutputPlaces): Promise<BoardNamed[]> {
   const commits = await places.git.commitsNamed(places.projectFolder, words)
   return words.flatMap((word) => {
     const commit = commits.get(word)
-    const found = commit ? { commit } : foundPath(places, undefined, word, ['file'])
+    const found = commit ? { commit } : foundFile(places, undefined, word)
     return found ? [{ word, ...found }] : []
   })
 }
@@ -43,11 +56,11 @@ export async function findBoardOutputs(item: BoardItem, places: BoardOutputPlace
   const found = (output: BoardOutput): Found => {
     switch (output.kind) {
       case 'file':
-        return foundPath(places, output.by, output.path, ['file'])
+        return foundFile(places, output.by, output.path)
       case 'build':
-        return foundPath(places, output.by, output.path, ['file', 'dir'])
+        return foundBuild(places, output.by, output.path)
       case 'tests':
-        return foundPath(places, output.by, output.source, ['file'])
+        return foundFile(places, output.by, output.source)
       case 'commit':
         return commits.has(output.sha) ? { commit: commits.get(output.sha) } : undefined
       case 'branch':

@@ -4,6 +4,8 @@ import type { McpServerView } from '@shared/protocol'
 import type { PluginsTarget } from '../../store/slices/plugins'
 import { PluginSource } from '../plugins/PluginSource'
 import { FactDot } from '../lib/FactDot'
+import { isOwn, pluginOf, rowPlugin } from '../mcp/McpServerState'
+import { managedBy } from '../mcp/mcp-list-copy'
 import type { McpHealth, SessionMcp, SessionServer } from './useSessionMcp'
 import { CapCard, CapFoot, CapRow, CapSearch, FIRST_TURN_NOTE, matches, useCapCard, type CapDetail } from './CapList'
 import { getT, useT } from '../../i18n'
@@ -74,22 +76,21 @@ function notApproved(s: McpServerView): NotApproved | undefined {
   return s.state === 'pending-approval' ? NOT_APPROVED.pending : s.state === 'rejected' ? NOT_APPROVED.rejected : undefined
 }
 
-export const shortName = (s: SessionServer): string => (s.plugin ? s.name.slice(`plugin:${s.plugin}:`.length) : s.name)
-
 export function detailOf(s: SessionServer, mcp: SessionMcp, onPlugin: (target: PluginsTarget) => void): CapDetail {
   const health = mcp.health(s)
   const reason = health === 'fail' ? mcp.reason(s) : undefined
+  const plugin = rowPlugin(s)
   const t = getT()
   const live = !health ? t('composer.mcp.off') : reason ? t('composer.mcp.failedReason', { reason }) : HEALTH_LINE[health]
   return {
-    name: shortName(s),
+    name: pluginOf(s).name,
     kind: 'MCP server',
     desc: s.description ?? toolsGloss(mcp.tools(s)),
     status: {
       line: notApproved(s)?.line ?? (s.disabledBy === 'project' ? t('composer.mcp.offInProject') : live),
       fail: health === 'fail' || health === 'auth'
     },
-    src: s.plugin ? <PluginSource engine="claude" focus={s.plugin} onOpen={onPlugin} /> : s.source === 'user' ? '~/.claude.json' : '.mcp.json'
+    src: plugin ? <PluginSource engine="claude" focus={plugin} onOpen={onPlugin} /> : managedBy(s, 'claude', 'claude.ai')
   }
 }
 
@@ -111,7 +112,7 @@ function ServerRow({ s, mcp, onPeek }: { s: SessionServer; mcp: SessionMcp; onPe
   const t = useT()
   if (s.disabledBy === 'project')
     return (
-      <CapRow on={false} disabled name={s.name} prov={t('composer.mcp.offInProjectTag')} onPeek={onPeek}>
+      <CapRow on={false} disabled name={pluginOf(s).name} prov={t('composer.mcp.offInProjectTag')} onPeek={onPeek}>
         <Health health={undefined} />
       </CapRow>
     )
@@ -119,12 +120,12 @@ function ServerRow({ s, mcp, onPeek }: { s: SessionServer; mcp: SessionMcp; onPe
   return (
     <CapRow
       on={on}
-      name={shortName(s)}
-      prov={s.plugin ? t('composer.cap.prov.plugin') : s.source === 'project' ? t('composer.cap.prov.project') : undefined}
+      name={pluginOf(s).name}
+      prov={s.source === 'plugin' ? t('composer.cap.prov.plugin') : s.source === 'project' ? t('composer.cap.prov.project') : undefined}
       onToggle={() => mcp.toggle(s.name)}
       onPeek={onPeek}
     >
-      {on && !s.plugin && !mcp.atStart && (
+      {on && isOwn(s) && !mcp.atStart && (
         <button
           type="button"
           className="cap-test"

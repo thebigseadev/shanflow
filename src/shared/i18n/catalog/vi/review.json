@@ -98,6 +98,7 @@
   "history.noMatch": "Không có commit nào khớp.",
   "history.parent": "Commit cha",
   "history.noFiles": "Commit này không có thay đổi tệp nào để hiển thị.",
+  "history.noSession": "Bắt đầu một phiên trong dự án chứa tệp đó để xem commit.",
   "file.outside": "ngoài dự án",
   "file.new": "mới",
   "file.deleted": "đã xóa",

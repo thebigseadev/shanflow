@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { open, readFile, stat } from 'fs/promises'
-import { resolve, sep } from 'path'
+import { resolve } from 'path'
 import { langFromExt, imageMime } from '@shared/file-lang'
 import type { FileContent } from '@shared/protocol'
+import { isWithin } from '../platform/is-within'
 
 const MAX_BYTES = 5 * 1024 * 1024
 const SNIFF_BYTES = 8192
@@ -10,7 +11,7 @@ const SNIFF_BYTES = 8192
 export function resolveWithin(root: string, relPath: string): string | null {
   const r = resolve(root)
   const abs = resolve(r, relPath)
-  return abs === r || abs.startsWith(r + sep) ? abs : null
+  return isWithin(r, abs) ? abs : null
 }
 
 export async function readFileForViewer(path: string, line?: number): Promise<FileContent> {

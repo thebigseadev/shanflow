@@ -3,6 +3,7 @@ import type { FileContent, InlineDoc } from '@shared/protocol'
 import { langFromExt } from '@shared/file-lang'
 import { formatBytes } from './bytes'
 import { Facts } from '../components/lib/FactDot'
+import { leafName } from '../components/lib/uniqueSuffix'
 import { isHtmlPath, isSvgPath, isCsvPath, isMermaidPath } from '../components/lib/viewerPath'
 import type { LineRange } from './fileFind'
 import { CodeView } from './CodeView'
@@ -58,7 +59,7 @@ function unreadableNotice(content: FileContent): React.JSX.Element | null {
     return (
       <Notice
         title={t('files.notice.missing.title')}
-        sub={t('files.notice.missing.sub', { name: baseName(content.path) })}
+        sub={t('files.notice.missing.sub', { name: leafName(content.path) })}
         icon="missing"
       />
     )
@@ -147,7 +148,7 @@ function renderedFace(kind: RenderedKind | null, content: FileContent, path: str
 }
 
 function noPreviewTitle(path: string): string {
-  const base = baseName(path)
+  const base = leafName(path)
   const dot = base.lastIndexOf('.')
   return dot > 0 ? getT()('files.notice.binary.ext', { ext: base.slice(dot) }) : getT()('files.notice.binary.unknown')
 }
@@ -191,9 +192,4 @@ export function Notice({
       )}
     </div>
   )
-}
-
-export function baseName(path: string): string {
-  const parts = path.split('/').filter(Boolean)
-  return parts[parts.length - 1] ?? path
 }

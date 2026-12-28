@@ -10,7 +10,7 @@ const MCP_NAME = /^mcp__(.+?)__(.+)$/
 const AGY_MCP_TITLE = /^(?:Run\s+)?mcp_([^_\s]+)_(\w+)$/
 const IDENTIFIER = /^[\w.-]+$/
 const RUN_NAME = /^Run\s+(\w+)$/
-export const PATH_KEYS = ['file_path', 'filePath', 'absolute_path', 'AbsolutePath', 'TargetFile', 'path', 'file', 'Path'] as const
+const PATH_KEYS = ['file_path', 'filePath', 'absolute_path', 'AbsolutePath', 'TargetFile', 'path', 'file', 'Path'] as const
 const DIR_KEYS = ['directory_path', 'directory', 'dir', 'path', 'DirectoryPath', 'SearchPath', 'SearchDirectory'] as const
 const COMMAND_KEYS = ['CommandLine', 'command_line', 'commandLine', 'command', 'cmd'] as const
 const FOLDER_KEYS = ['Cwd', 'cwd', 'working_directory'] as const
@@ -54,9 +54,18 @@ export function kindOf(p: Pick<AcpPayload, 'kind' | 'name'>, overrides: AgyProfi
   return (p.name === undefined ? undefined : overrides[p.name]) ?? p.kind
 }
 
-export function diffOf(content: readonly ToolContent[]): Extract<ToolContent, { type: 'diff' }> | undefined {
-  return content.find((c): c is Extract<ToolContent, { type: 'diff' }> => c.type === 'diff')
+export type ToolDiff = Extract<ToolContent, { type: 'diff' }>
+
+export const diffsOf = (content: readonly ToolContent[]): ToolDiff[] => content.filter((c) => c.type === 'diff')
+
+export const diffOf = (content: readonly ToolContent[]): ToolDiff | undefined => diffsOf(content)[0]
+
+export function namedPaths(p: AcpPayload): unknown[] {
+  const input: Json = isRecord(p.rawInput) ? p.rawInput : {}
+  return [...p.locations.map((l) => l.path), ...PATH_KEYS.map((key) => input[key]).filter((path) => path != null), ...diffsOf(p.content).map((d) => d.path)]
 }
+
+export const folderNamed = (rawInput: unknown): string | undefined => (isRecord(rawInput) ? firstString(rawInput, FOLDER_KEYS) : undefined)
 
 type Build = (p: AcpPayload, input: Json, path: string) => ToolRef
 

@@ -95,7 +95,7 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
     })
     this.supervisor.onExit((exit) => this.serverExited(exit))
     const { supervisor, registry, ledger, reaper, loaded, router } = this
-    const remote = { held: () => this.phone.held() }
+    const remote = { held: () => this.phone.held() || this.feeds.signIn.waiting() }
     this.upkeep = new EngineUpkeep({ supervisor, registry, ledger, reaper, loaded, router, remote, watched: { keeps: (id) => this.phone.keeps(id) } }, deps.launch?.idle)
     this.feeds = new EngineFeeds({
       ensure: () => this.feedServer(),

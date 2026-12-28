@@ -23,6 +23,7 @@ export interface BrowserToolSpec<S extends ZodRawShape = ZodRawShape> {
 export interface BrowserToolDeps {
   engineOf(sessionId: string): AgentEngine
   modeOf(sessionId: string): PermissionMode | undefined
+  looksFreely(sessionId: string): boolean
   askSite(sessionId: string, ask: SiteAsk, signal: AbortSignal): Promise<SiteAnswer>
   askScript(sessionId: string, ask: ScriptAsk, signal: AbortSignal): Promise<ScriptAnswer>
   askUpload(sessionId: string, ask: UploadAsk, signal: AbortSignal): Promise<UploadAnswer>

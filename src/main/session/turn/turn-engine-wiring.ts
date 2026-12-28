@@ -65,7 +65,8 @@ export function buildTurnEngineState(ports: Ports, config: TurnConfigResolver, e
     isRunning: (id) => registry.isRunning(id),
     clearTurnCtx: (id) => registry.deleteCtx(id),
     notifyWarmth: () => events.publish('warmthChanged'),
-    folderGone: (id) => folderGone(ports, requireSession(ports, id))
+    folderGone: (id) => folderGone(ports, requireSession(ports, id)),
+    planRead: (usage) => events.publish('agentEvent', { type: 'plan.usage', usage })
   })
   const appWork = new AppWork((id) => {
     if (!status.isMidTurn(id)) events.publish('backgroundAgentsEnded', id)

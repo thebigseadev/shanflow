@@ -433,54 +433,16 @@
   padding: var(--sp-3);
   background: var(--panel);
 }
-.aside-foot .composer-inner {
-  position: relative;
-  padding: var(--sp-2) var(--sp-3);
-  border: 1px solid var(--border);
-  border-radius: var(--r-3);
-  background: var(--card-2);
-}
-.aside-foot .composer-inner:focus-within {
-  border-color: var(--border-strong);
-}
-.aside-foot textarea {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  border: 0;
-  background: transparent;
-  resize: none;
-  font: inherit;
-  font-size: var(--fs-read);
-  line-height: var(--lh-ui);
-  color: var(--text);
-  min-height: 22px;
-  outline: none;
-  field-sizing: content;
+.aside-foot .ctext {
   max-height: 140px;
-  overflow-y: auto;
-  padding-right: 96px;
-}
-.aside-foot textarea:focus-visible {
-  box-shadow: none;
-}
-.aside-foot textarea::placeholder {
-  color: var(--text-3);
-}
-.aside-foot .bar {
-  position: absolute;
-  right: var(--sp-2);
-  bottom: var(--sp-2);
-  display: flex;
-  align-items: center;
-  gap: 4px;
 }
 .aside-foot .attachments {
-  padding: 4px 0 8px;
+  padding-inline: 16px;
 }
 .aside-foot .simple {
   flex: none;
   height: 24px;
+  margin-left: -1px;
   padding: 0 8px;
   border: 0;
   border-radius: var(--r-pill);
@@ -504,48 +466,25 @@
   background: var(--surface-selected);
   color: var(--text);
 }
-.aside-foot .send-btn {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--r-2);
-  border: 0;
-  background: var(--accent);
-  color: var(--accent-contrast);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
+.aside-foot .cbar {
+  container: none;
 }
-.aside-foot .send-btn:hover:not(:disabled) {
-  background: var(--accent-hover);
+.aside-foot .dict-seat {
+  position: static;
 }
-.aside-foot .send-btn:disabled {
-  opacity: 0.45;
-  cursor: default;
+.aside-foot .dict-card {
+  right: -1px;
+  bottom: calc(100% + 9px);
+  width: min(340px, calc(100% + 2px));
 }
-.aside-foot .send-btn svg {
-  width: 15px;
-  height: 15px;
-  stroke: currentColor;
-  fill: none;
-}
-.aside-foot .send-btn.stop,
-.aside-foot .send-btn.stop:hover {
-  background: var(--surface-selected);
-  color: var(--text);
-}
-.aside-foot .send-btn .sq {
-  display: block;
-  width: 9px;
-  height: 9px;
-  border-radius: 2px;
-  background: currentColor;
+.aside-foot .dict-trace {
+  margin-left: 7px;
 }
 .aside-foot .attach {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  margin-bottom: 8px;
+  margin: 14px 16px 0;
   padding: 2px 0 2px 9px;
   border-left: 2px solid var(--border-strong);
 }

@@ -1,13 +1,15 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { isAbsolute } from 'node:path'
 import type { PermissionMode } from '@shared/protocol'
 import type { AppToolReply, StartTurnParams } from '../../ports'
-import { decide, type DecideCtx } from '../approvals'
+import { classOf, decide, type DecideCtx, type ToolClass } from '../approvals'
+import { localPath } from '../folder-paths'
 import type { ToolDecideParams, ToolRef } from '../step-types'
 import type { AcpPayload } from './acp-step'
 import type { AgyProfile } from './agy-profile'
 import type { ReadFence } from './read-fence'
 import { reviewVerdict } from './review-verdict'
-import { diffOf, toolNameOf, toolRefOf } from './tool-map'
+import { diffsOf, folderNamed, namedPaths, toolNameOf, toolRefOf, type ToolDiff } from './tool-map'
 import type {
   PermissionOption,
   PermissionOptionKind,
@@ -45,13 +47,29 @@ export function payloadOf(known: AcpPayload | undefined, call: { toolCallId: str
 
 export function decideTool(p: AcpPayload, toolNames: AgyProfile['toolNames']): ToolRef {
   const tool = toolRefOf(p, toolNames)
-  if (tool.serverName) return tool
-  const destination = p.locations[1]?.path
-  if (tool.name === 'move_file' && destination) return { ...tool, args: { ...tool.args, destination } }
-  const diff = diffOf(p.content)
-  if (tool.name !== 'edit_file' || !diff) return tool
-  const args = diff.oldText == null ? { ...tool.args, CodeContent: diff.newText } : { ...tool.args, TargetContent: diff.oldText, ReplacementContent: diff.newText }
-  return { ...tool, name: diff.oldText == null ? 'create_file' : 'edit_file', args }
+  if (!NAMES_FILES.has(classOf(tool))) return tool
+  const place = placer(folderNamed(p.rawInput))
+  const [first, ...more] = tool.name === 'edit_file' ? diffsOf(p.content).map((d) => diffRef(d, place)) : []
+  const destination = tool.name === 'move_file' ? p.locations[1]?.path : undefined
+  const path = tool.args.file_path
+  const main = first ?? { ...tool, args: { ...tool.args, ...(typeof path === 'string' ? { file_path: place(path) } : {}), ...(destination ? { destination: place(destination) } : {}) } }
+  const listed = new Set([main, ...more].flatMap((t) => [t.args.file_path, t.args.destination]))
+  const rest = new Set(namedPaths(p).flat().filter(Boolean).map((named) => place(String(named))))
+  const name = tool.name === 'move_file' ? 'edit_file' : tool.name
+  const also = [...more, ...[...rest].filter((named) => !listed.has(named)).map((file_path) => ({ name, args: { file_path } }))]
+  return also.length ? { ...main, also } : main
+}
+
+const NAMES_FILES: ReadonlySet<ToolClass> = new Set(['read', 'edit'])
+
+const placer = (folder: string | undefined) => (path: string): string =>
+  !folder || isAbsolute(localPath(path)) || /^~(?=[\\/]|$)/.test(path) ? path : `${folder}/${path}`
+
+function diffRef({ path, oldText, newText }: ToolDiff, place: (path: string) => string): ToolRef {
+  const file_path = place(path)
+  return oldText == null
+    ? { name: 'create_file', args: { file_path, CodeContent: newText } }
+    : { name: 'edit_file', args: { file_path, TargetContent: oldText, ReplacementContent: newText } }
 }
 
 export interface PermissionHost {
@@ -62,6 +80,7 @@ export interface PermissionHost {
   readonly toolNames: AgyProfile['toolNames']
   readonly signal: AbortSignal
   readonly review?: ReadFence | undefined
+  readonly looksFreely?: boolean | undefined
   mode(): PermissionMode
   requestPermission: StartTurnParams['requestPermission']
   commandApproved(toolCallId: string): void
@@ -84,7 +103,7 @@ export class AcpPermissions {
       await early
       return stop.aborted ? CANCELLED : outcomeFor(req.options, 'allow')
     }
-    const verdict = (this.host.review && reviewVerdict(this.host.review, payload, p.tool)) ?? await this.verdict(p, this.ctxOf(p), stop)
+    const verdict = (this.host.review && reviewVerdict(this.host.review, payload, p.tool, this.host.looksFreely)) ?? await this.verdict(p, this.ctxOf(p), stop)
     if (stop.aborted || verdict === 'cancelled') return CANCELLED
     const outcome = outcomeFor(req.options, verdict)
     if (verdict === 'deny') this.host.denied(req.toolCall)

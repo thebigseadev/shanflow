@@ -17,6 +17,7 @@ import { viewerWindowClosed, viewerWindowOpened } from './viewer-windows'
 import { TOOL_WINDOW_MIN } from './tool-window-size'
 
 let fileViewerWindow: BrowserWindow | null = null
+let shownPage: WebContents | null = null
 let viewerReady = false
 let pendingOpen: FileOpenRequest | null = null
 
@@ -42,12 +43,7 @@ function createFileViewerWindow(): void {
   forwardAppChords(fileViewerWindow, 'viewer')
   quitOnCtrlQ(fileViewerWindow.webContents)
   fileViewerWindow.once('ready-to-show', surfaceFileViewer)
-  fileViewerWindow.webContents.on('found-in-page', (_e, result) => {
-    fileViewerWindow?.webContents.send(CHANNELS.findResult, {
-      matches: result.matches,
-      activeMatchOrdinal: result.activeMatchOrdinal
-    })
-  })
+  reportFinds(fileViewerWindow.webContents)
   viewerWindowOpened('files', fileViewerWindow.webContents.id)
   fileViewerWindow.on('closed', () => {
     viewerWindowClosed('files')
@@ -69,7 +65,20 @@ function hardenWebviewAttach(wc: WebContents): void {
   wc.on('will-attach-webview', (event, webPreferences, params) => {
     if (!admitDemo(webPreferences, params)) event.preventDefault()
   })
-  wc.on('did-attach-webview', (_e, guest) => containDemo(guest))
+  wc.on('did-attach-webview', (_e, guest) => {
+    containDemo(guest)
+    reportFinds(guest)
+    shownPage = guest
+    guest.once('destroyed', () => {
+      if (shownPage === guest) shownPage = null
+    })
+  })
+}
+
+function reportFinds(wc: WebContents): void {
+  wc.on('found-in-page', (_e, { matches, activeMatchOrdinal }) =>
+    fileViewerWindow?.webContents.send(CHANNELS.findResult, { matches, activeMatchOrdinal })
+  )
 }
 
 function surfaceFileViewer(): void {
@@ -103,11 +112,11 @@ export function markViewerReady(): void {
 }
 
 export function findInViewer(text: string, options?: FindInPageOptions): void {
-  if (text) fileViewerWindow?.webContents.findInPage(text, options)
+  if (text) (shownPage ?? fileViewerWindow?.webContents)?.findInPage(text, options)
 }
 
 export function stopFindInViewer(): void {
-  fileViewerWindow?.webContents.stopFindInPage('clearSelection')
+  for (const wc of [shownPage, fileViewerWindow?.webContents]) wc?.stopFindInPage('clearSelection')
 }
 
 export function watchViewerFile(path: string, sender: WebContents): void {

@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { trace } from '../components/lib/trace'
 import { Check } from '../components/icons'
 import { RailMenu, type MenuPos } from '../components/sidebar/RailMenu'
-import { FileBody, baseName, paneOwnsZoom } from './FileBody'
+import { leafName } from '../components/lib/uniqueSuffix'
+import { FileBody, paneOwnsZoom } from './FileBody'
 import { FileFindBar } from '../components/FileFindBar'
 import { isActualSize, useContentZoom } from './useContentZoom'
 import { ZoomBadge } from './ZoomBadge'
@@ -21,10 +22,9 @@ const log = trace('fileviewer')
 
 export function Breadcrumb({ path }: { path: string }): React.JSX.Element {
   const mark = gitMarkOf(useGitFiles()(path))
-  const name = path.split('/').filter(Boolean).pop()
   return (
     <div className="glance-path" data-tip={gitPathTip(path, mark)}>
-      <b className={gitClass(mark)}>{name || baseName(path)}</b>
+      <b className={gitClass(mark)}>{leafName(path)}</b>
       <GitWord mark={mark} />
     </div>
   )

@@ -62,7 +62,7 @@ export function paletteProject(s: AppState): AppState['projects'][number] | unde
 export type GitOf = (absPath: string) => FileChange | undefined
 
 export function fileRow(s: AppState, path: string, projectPath: string | undefined, gitOf?: GitOf): Row {
-  const cut = path.lastIndexOf('/')
+  const cut = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
   const abs = resolveViewerPath(projectPath, path)
   const mark = gitMarkOf(gitOf?.(abs))
   return {

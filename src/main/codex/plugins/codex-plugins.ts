@@ -21,6 +21,26 @@ export async function pluginsOn(rpc: RpcConnection, cwd: string): Promise<number
   return marketplaces.reduce((n, m) => n + m.plugins.filter((p) => p.enabled).length, 0)
 }
 
+const NAMES_TIMEOUT_MS = 5_000
+
+export async function pluginMcpOff(rpc: RpcConnection, cwd: string): Promise<Record<string, boolean>> {
+  const timeout = { timeoutMs: NAMES_TIMEOUT_MS }
+  try {
+    const { marketplaces } = await rpc.request('plugin/installed', { cwds: [cwd] }, timeout)
+    const on = marketplaces.flatMap((m) => m.plugins.filter((p) => p.enabled).map((p) => ({ id: p.id, source: sourceOf(m, p) })))
+    const keys = await Promise.all(
+      on.map(async ({ id, source }) => {
+        const { mcpServers } = (await rpc.request('plugin/read', source, timeout)).plugin
+        if (mcpServers.some((name) => `${id}${name}`.includes('.'))) throw new Error('no config key reaches a name with a dot')
+        return mcpServers.map((name) => `plugins.${id}.mcp_servers.${name}.enabled`)
+      })
+    )
+    return Object.fromEntries(keys.flat().map((key) => [key, false]))
+  } catch {
+    return { 'features.plugins': false }
+  }
+}
+
 interface Located {
   entry: PluginMarketplaceEntry
   summary: PluginSummary

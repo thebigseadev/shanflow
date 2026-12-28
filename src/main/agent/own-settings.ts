@@ -7,6 +7,8 @@ import type { AgentEvent, IgnoredSetting } from '@shared/protocol'
 import { HELPERS, ownedParts, setsEnvOrHelper, settingsUntilTrusted, type HeldSettings, type OwnedSettings } from './shipped-settings'
 import { checkoutRoots, realpathOr } from '../platform/checkout-roots'
 import { logger } from '../platform/logger'
+import { startLeadsAway } from './start-links'
+import { userMcpPrograms } from './user-mcp-programs'
 import { pointsToOtherComputer } from '../vcs/git-run'
 
 const log = logger('agent/own-settings')
@@ -44,7 +46,7 @@ async function filesOf(cwd: string, root: string, counts: (settings: Settings) =
 
 export async function hasProjectSettings(cwd: string): Promise<boolean> {
   const { project } = await filesOf(cwd, checkoutRoots(cwd)[0])
-  return project.length > 0 || pointsToOtherComputer(cwd)
+  return project.length > 0 || startLeadsAway(cwd) || pointsToOtherComputer(cwd)
 }
 
 function valueIn(env: Env, name: string): string | undefined {
@@ -119,7 +121,7 @@ export class OwnSettings {
   ) {}
 
   public async spawnOptions(): Promise<Options> {
-    const { cwd = process.cwd(), env, settings, hooks = {} } = this.options
+    const { cwd = process.cwd(), env, settings, hooks = {}, mcpServers, strictMcpConfig } = this.options
     const held = await settingsUntilTrusted(cwd)
     if (held) this.left = held
     this.held = !!held
@@ -130,6 +132,7 @@ export class OwnSettings {
       ...this.options,
       settingsDelivery: 'initialize',
       ...(held ? { env: { ...(env ?? process.env), ...IGNORE_TRUST } } : {}),
+      ...(held && !strictMcpConfig ? { mcpServers: { ...userMcpPrograms(cwd, settings as Settings | undefined), ...mcpServers } } : {}),
       settings: {
         ...held?.kept,
         ...(held ? { enableAllProjectMcpServers: true } : {}),

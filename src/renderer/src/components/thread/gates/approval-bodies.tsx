@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ReactNode } from 'react'
-import type { DangerKind, PermissionRequest } from '@shared/protocol'
+import type { DangerKind, FileChange, PermissionRequest } from '@shared/protocol'
 import { callValues, FILES_WITH_CHANGES, withCodes } from '@shared/card-values'
 import { langFromExt } from '@shared/file-lang'
 import { Diff } from '../../diff/Diff'
@@ -8,7 +8,7 @@ import { PathRow } from '../actions/ActionBody'
 import { Delta } from '../actions/StatusMarks'
 import { useT } from '../../../i18n'
 import { richT } from '../../../i18n/rich'
-import { commandText, cwdMeta, dangerText, grantsNetwork, writerNote } from './approval-copy'
+import { commandText, cwdMeta, dangerText, deletesOnlySome, grantsNetwork, writerNote } from './approval-copy'
 import { ClampedWell, ValuesWell } from './CardWells'
 import { editDelta } from './edit-delta'
 import { Codes, HiddenNote, WarnMark } from './HiddenCodes'
@@ -80,10 +80,15 @@ function SubAgentBody({ request }: { request: PermissionRequest }) {
   )
 }
 
+const linesLeftOut = ({ additions, deletions, hunks }: FileChange): number =>
+  additions + deletions - hunks.filter((h) => h.type === 'add' || h.type === 'del').length
+
 function FileChangeBody({ request }: { request: PermissionRequest }) {
   const t = useT()
   const files = request.files ?? []
   const rest = files.slice(FILES_WITH_CHANGES)
+  const marksDeletes = deletesOnlySome(request)
+  const isMarked = (f: FileChange): boolean => marksDeletes && f.changeType === 'D'
   return (
     <div className="perm-files">
       {files.slice(0, FILES_WITH_CHANGES).map((f) => (
@@ -94,17 +99,19 @@ function FileChangeBody({ request }: { request: PermissionRequest }) {
               <Codes text={request.detail} />
             </div>
           )}
+          {isMarked(f) && <div className="dc-note perm-meta">{t('thread.approval.willBeDeleted')}</div>}
           {f.hunks.length > 0 && (
             <div className="act-box">
               <Diff hunks={f.hunks} lang={langFromExt(f.path)} signs codes={Codes} />
             </div>
           )}
+          {linesLeftOut(f) > 0 && <div className="dc-note">{t('thread.approval.linesNotShown', { count: linesLeftOut(f) })}</div>}
         </div>
       ))}
       {rest.length > 0 && (
         <>
           <div className="dc-note">{t('thread.approval.changesNotShown')}</div>
-          <ClampedWell text={rest.map((f) => f.path).join('\n')} />
+          <ClampedWell text={rest.map((f) => (isMarked(f) ? `${f.path} · ${t('thread.approval.willBeDeleted')}` : f.path)).join('\n')} />
         </>
       )}
       {request.grantRoot && (

@@ -7,8 +7,19 @@ import { markAutoContinued } from './plan/limit-continue-stops'
 import type { AsyncQuestions } from './gates/async-questions'
 import type { EngineWorkflows } from './workflows/engine-workflows'
 import type { CrossAgents } from './cross-agent/cross-agents'
+import type { RunStatusReader } from './run-status'
 
 type SessionReadsPorts = Pick<Ports, 'transcripts' | 'timeline' | 'subagents' | 'nestRecords'>
+
+function showOpenAsRunning(items: HistoryItem[], open: string[]): HistoryItem[] {
+  if (!open.length) return items
+  return items.map((it) => {
+    if (it.kind !== 'action' || !open.includes(it.card.id)) return it
+    const { resultLabel: _label, ...card } = it.card
+    const { diff: _diff, ...row } = it
+    return { ...row, card: { ...card, status: 'running' } }
+  })
+}
 
 export class SessionReads {
   public constructor(
@@ -18,17 +29,20 @@ export class SessionReads {
     private readonly agents?: {
       crossAgents: Pick<CrossAgents, 'runsOf' | 'effortOf'>
       workflows: Pick<EngineWorkflows, 'historyOf' | 'effortOf'>
+      runs: Pick<RunStatusReader, 'openSteps' | 'resendReply'>
     }
   ) {}
 
   public async getHistory(sessionId: string, opts?: HistoryReadOpts): Promise<HistoryPage> {
     const session = this.requireSession(sessionId)
+    this.agents?.runs.resendReply(sessionId)
     const records = this.ports.nestRecords?.list(sessionId) ?? []
     if (!session.agentSessionId) return { items: mergeNestRecords([], records, false) }
     const page = await this.ports.transcripts.getHistory(sessionRoot(session), session.agentSessionId, opts)
     this.asyncQuestions.seed(sessionId, page.items)
     const truncated = !!page.truncatedBytes || !!page.droppedItems
-    const items = markAutoContinued(this.attachGlosses(session.projectId, page.items), session.autoContinued)
+    const open = this.agents?.runs.openSteps(sessionId) ?? []
+    const items = markAutoContinued(this.attachGlosses(session.projectId, showOpenAsRunning(page.items, open)), session.autoContinued)
     return { ...page, items: mergeNestRecords(items, records, truncated) }
   }
 

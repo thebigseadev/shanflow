@@ -4,13 +4,12 @@ import type { McpRoster, McpServerState, McpServerView } from '@shared/protocol'
 import {
   BROWSE_CHATGPT_APPS,
   CONNECTORS,
-  PROJECT_FILE,
   PROJECT_FILE_BLOCKED,
   SIGN_IN,
   STATE_TEXT,
-  USER_FILE,
   connectorsActHere,
   everywhereReach,
+  managedBy,
   neverReported
 } from '../mcp/mcp-list-copy'
 import { signsInHere } from '../mcp/McpServerState'
@@ -40,14 +39,6 @@ function lockOf(row: McpServerView, roster: McpRoster): { tag?: string; why?: st
   return {}
 }
 
-function srcOf(row: McpServerView, roster: McpRoster): string {
-  const kind = roster.capabilities.connectorKind
-  if (row.source === 'connector' && kind) return CONNECTORS[kind].owner
-  if (row.source === 'project') return PROJECT_FILE[roster.engine]
-  if (row.source === 'managed') return getT()('composer.mcp.src.org')
-  return row.source === 'plugin' ? getT()('composer.mcp.src.plugin') : USER_FILE[roster.engine]
-}
-
 function statusOf(row: McpServerView, roster: McpRoster, mcp: RosterMcp): CapDetail['status'] {
   const state = mcp.stateOf(row)
   if (!mcp.isOn(row)) return { line: getT()('composer.mcp.off'), fail: false }
@@ -64,7 +55,7 @@ export function rosterDetailOf(row: McpServerView, roster: McpRoster, mcp: Roste
     kind: app ? 'ChatGPT app' : 'MCP server',
     desc: app || mcp.atStart ? undefined : toolsGloss(row.tools.map((t) => t.name)),
     status: statusOf(row, roster, mcp),
-    src: srcOf(row, roster)
+    src: managedBy(row, roster.engine, roster.capabilities.connectorKind)
   }
 }
 

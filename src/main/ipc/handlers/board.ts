@@ -3,6 +3,7 @@ import { shell } from 'electron'
 import { sessionRoot, type BoardAnswerImage, type BoardCommand, type BoardNamed, type BoardOutputFound, type BoardTarget } from '@shared/protocol'
 import { BOARD_USER } from '@shared/board/board-defaults'
 import { boardItemByNumber } from '@shared/board/board-read'
+import { underAllowedRoot } from '../../allowed-root'
 import { findBoardNames, findBoardOutputs, type BoardOutputPlaces } from '../../board/board-output-check'
 import { findPath } from '../../file-viewer/resolve-paths'
 import { openBoardInWindow } from '../../windows/board-window'
@@ -18,6 +19,7 @@ function boardPlaces(ctx: HandlerContext, projectId: string): BoardOutputPlaces 
         return session && sessionRoot(session)
       },
       findPath,
+      isInside: (path, folder) => underAllowedRoot(path, [folder]),
       git: ctx.changes
     }
   )

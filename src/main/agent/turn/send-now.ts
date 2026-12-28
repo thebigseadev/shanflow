@@ -28,6 +28,10 @@ export class SendNow {
     if (this.pressed && task?.subtype === 'task_started' && task.tool_use_id && this.open.has(task.tool_use_id)) this.move(task.tool_use_id)
   }
 
+  public openSteps(): string[] {
+    return [...this.open.keys()]
+  }
+
   public atStep(): boolean {
     const [first, ...behind] = this.open.values()
     if (first === undefined) return false

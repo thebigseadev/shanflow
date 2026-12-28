@@ -58,6 +58,7 @@ export interface AuthCheckDeps {
   idle(): boolean
   binarySetting(): string | undefined
   loginStamp(): string | undefined
+  signingIn(): boolean
 }
 
 export type AccountRead =

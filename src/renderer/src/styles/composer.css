@@ -802,7 +802,8 @@
   display: block;
 }
 .cap-row b {
-  flex: none;
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--text-2);
   font-weight: inherit;
   font-size: var(--fs-ui);

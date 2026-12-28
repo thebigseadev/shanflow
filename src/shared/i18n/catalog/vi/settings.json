@@ -591,6 +591,7 @@
   "signIn.claude.installing": "Đang cài Claude Code…",
   "signIn.finishBelow": "Hoàn tất đăng nhập bên dưới.",
   "signIn.hideSteps": "Ẩn các bước",
+  "signIn.noPowerShell": "Không mở được PowerShell trên máy này. Hãy làm theo các bước bên dưới trong Command Prompt.",
   "signIn.manualSteps": "Làm thủ công",
   "signIn.claude.stepInstall": "Cài Claude Code",
   "signIn.claude.stepRun": "Chạy trong terminal",

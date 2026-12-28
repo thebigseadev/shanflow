@@ -72,6 +72,10 @@ export class CodexAccountSignIn implements EngineFeed {
     }
   }
 
+  public waiting(): boolean {
+    return this.pending !== undefined
+  }
+
   public ended(): Promise<CodexSignInOutcome> {
     return this.last
   }

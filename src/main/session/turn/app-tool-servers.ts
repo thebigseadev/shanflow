@@ -80,6 +80,7 @@ export function appToolServers(
     browserToolServer(ports.browser, {
       engineOf,
       modeOf,
+      looksFreely: (id) => !!session(id)?.looksFreely,
       askSite: siteCard(seams.gates, session),
       askScript: scriptCard(seams.gates, session),
       askUpload: uploadCard(seams.gates, session)

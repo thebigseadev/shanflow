@@ -4,6 +4,7 @@ import type { AgentSummary, McpServerStatus, PlanUsage, SlashCommand, TaskOutput
 import { engineSlashCommands, mapAgentInfo } from '../messages'
 import { APP_MCP_SERVERS } from '../../app-mcp-names'
 import { mcpAuthenticate, mcpClearAuth } from '../mcp-auth'
+import { namingProgram } from '../mcp-program-name'
 import type { ApiActivity, PlanUsageMemory } from '../plan-usage'
 import type { McpAuthCleared, McpAuthStart, RewindProbe } from '../types'
 import { logger } from '../../platform/logger'
@@ -29,7 +30,7 @@ export class LiveHandleControls {
 
   public async mcpServerStatus(): Promise<McpServerStatus[]> {
     const raw = (await this.handle()?.mcpServerStatus()) ?? []
-    return raw.filter((s) => !APP_MCP_SERVERS.has(s.name))
+    return raw.filter((s) => !APP_MCP_SERVERS.has(s.name)).map(namingProgram)
   }
 
   public async reconnectMcpServer(name: string): Promise<void> {

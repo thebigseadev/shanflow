@@ -89,6 +89,10 @@ export class CodexRun implements AgentRun {
     return this.parts.steer.recoverOnStop()
   }
 
+  public resendReply(): void {
+    for (const e of this.parts.normalizer.replySoFar()) this.emit(e)
+  }
+
   public agentReported(report: AgentReport): void { this.agents.landed(report) }
 
   public stopBackgroundTask(taskId: string): Promise<void> { return this.parts.subAgents.stop(taskId) }

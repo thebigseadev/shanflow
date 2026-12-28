@@ -10,6 +10,8 @@ export interface RunStatusReader {
   liveRun(sessionId: string): AgentRun | undefined
   parkedRun(sessionId: string): AgentRun | undefined
   warmHandle(sessionId: string): AgentRun | undefined
+  openSteps(sessionId: string): string[]
+  resendReply(sessionId: string): void
   turnTargetHint(sessionId: string): string | undefined
   runningIds(): string[]
   parkedSessionIds(): string[]
@@ -46,6 +48,15 @@ export class RunStatus implements RunStatusReader {
 
   public warmHandle(sessionId: string): AgentRun | undefined {
     return this.registry.liveRun(sessionId) ?? this.warmPark.parkedRun(sessionId)
+  }
+
+  public openSteps(sessionId: string): string[] {
+    if (!this.isMidTurn(sessionId) || this.isStopped(sessionId)) return []
+    return this.warmHandle(sessionId)?.openSteps?.() ?? []
+  }
+
+  public resendReply(sessionId: string): void {
+    if (this.isMidTurn(sessionId) && !this.isStopped(sessionId)) this.warmHandle(sessionId)?.resendReply?.()
   }
 
   public backgroundCount(sessionId: string): number {

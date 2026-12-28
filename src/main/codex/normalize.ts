@@ -89,6 +89,12 @@ export class LiveNormalizer {
     return answer && text ? { itemId: partialKey(answer.codexTurnId, answer.itemId), text } : undefined
   }
 
+  public replySoFar(): AgentEvent[] {
+    const itemId = this.streaming?.itemId ?? ''
+    const text = this.streamed.get(itemId)
+    return text ? [{ type: 'assistant.partial', sessionId: this.ctx.sessionId, turnId: this.ctx.turnId, text, itemId }] : []
+  }
+
   private route(n: ServerNotification): AgentEvent[] {
     switch (n.method) {
       case 'item/agentMessage/delta':

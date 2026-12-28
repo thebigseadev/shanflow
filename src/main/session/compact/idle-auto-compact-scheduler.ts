@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { ColdWriteReason, OptionOverrides, Session } from '@shared/protocol'
+import type { ModelId, Session } from '@shared/protocol'
 import { coldWriteFloor } from '@shared/protocol'
 import { capsOf, sessionEngine } from '@shared/engines'
 import type { Ports } from '../../ports'
@@ -10,30 +10,15 @@ import {
   PARK_TTL_MS,
   WARM_MARGIN_MS
 } from '../warm/warm-park-timing'
-import { PlanLimitGate, type PlanLimitStatus } from './plan-limit-gate'
+import type { AutoCompactHost, GateHandOff, WarmState } from './idle-auto-compact-types'
+import { PlanLimitGate, type PlanLimitPorts, type PlanLimitStatus } from './plan-limit-gate'
 import { logger } from '../../platform/logger'
 
 const wlog = logger('idle-auto-compact')
 
-export interface AutoCompactHost {
-  isRunning(sessionId: string): boolean
-  runTurn(sessionId: string, prompt: string, perCall: OptionOverrides): void
-}
-
-export interface WarmState {
-  isParked(sessionId: string): boolean
-  warmAt(sessionId: string): number | undefined
-  compactionBurnReason(sessionId: string): ColdWriteReason | undefined
-}
-
-export interface GateHandOff {
-  hold(): boolean
-  held(): boolean
-}
-
 type ArmBranch = 'fill' | 'ttl'
 
-type IdleAutoCompactSchedulerPorts = Pick<Ports, 'sessionStore'>
+type IdleAutoCompactSchedulerPorts = Pick<Ports, 'sessionStore'> & PlanLimitPorts
 
 interface AutoCompactRecord {
   timer?: ReturnType<typeof setTimeout> | undefined
@@ -47,14 +32,16 @@ interface AutoCompactRecord {
 
 export class IdleAutoCompactScheduler {
   private readonly records = new Map<string, AutoCompactRecord>()
-  private readonly plan = new PlanLimitGate()
+  private readonly plan: PlanLimitGate
 
   public constructor(
     private readonly ports: IdleAutoCompactSchedulerPorts,
     private readonly config: TurnConfigResolver,
     private readonly host: AutoCompactHost,
     private readonly state: WarmState
-  ) {}
+  ) {
+    this.plan = new PlanLimitGate(ports)
+  }
 
   private record(sessionId: string): AutoCompactRecord {
     const rec = this.records.get(sessionId) ?? {}
@@ -199,8 +186,12 @@ export class IdleAutoCompactScheduler {
 
   private underFloor(session: Session): string | undefined {
     const tokens = session.lastContextTokens ?? 0
-    const floor = coldWriteFloor(this.config.effectiveOptions(session).model)
+    const floor = coldWriteFloor(this.modelOf(session))
     return tokens < floor ? `under ${floor / 1000}k floor (${tokens})` : undefined
+  }
+
+  private modelOf(session: Session): ModelId {
+    return this.config.effectiveOptions(session).model
   }
 
   private isImminent(session: Session): boolean {
@@ -217,7 +208,15 @@ export class IdleAutoCompactScheduler {
       this.arm(sessionId)
       return
     }
-    this.trigger(sessionId, session, branch)
+    const reading = this.state.readPlan(sessionId)
+    if (reading) void reading.then(() => this.fire(sessionId, branch))
+    else this.trigger(sessionId, session, branch)
+  }
+
+  private fire(sessionId: string, branch: ArmBranch): void {
+    const session = this.gate(sessionId)
+    if (typeof session === 'string') this.skip(sessionId, session)
+    else this.trigger(sessionId, session, branch)
   }
 
   private gate(sessionId: string): Session | string {
@@ -252,7 +251,7 @@ export class IdleAutoCompactScheduler {
     const small = this.underFloor(session)
     if (small) return skip(small)
     if (!this.host.isRunning(sessionId)) return skip('run not live')
-    const held = this.plan.hold(sessionId, expiresAt, () => this.onGateDue(sessionId, handOff, expiresAt))
+    const held = this.plan.hold(sessionId, this.modelOf(session), expiresAt, () => this.onGateDue(sessionId, handOff, expiresAt))
     if (held) {
       if (held !== 'skip') this.record(sessionId).gateTimer = held
       return
@@ -264,7 +263,7 @@ export class IdleAutoCompactScheduler {
 
   private trigger(sessionId: string, session: Session, branch: ArmBranch): boolean {
     const expiresAt = (this.state.warmAt(sessionId) ?? 0) + PARK_TTL_MS
-    const held = this.plan.hold(sessionId, expiresAt, () => this.onDue(sessionId, branch))
+    const held = this.plan.hold(sessionId, this.modelOf(session), expiresAt, () => this.onDue(sessionId, branch))
     if (held) {
       if (held !== 'skip') this.record(sessionId).timer = held
       return false

@@ -50,6 +50,7 @@ function permissionsOf(host: ListenerHost, { session, pipeline }: Live): AcpPerm
     roots,
     toolNames,
     review: params.review && new ReadFence(roots, toolNames, host.home),
+    looksFreely: params.looksFreely,
     signal: host.signal,
     mode: () => host.mode(),
     requestPermission: (r) => params.requestPermission({ ...r, anchor: anchorOf(host), ...(session.shared ? { foreign: true } : {}) }),

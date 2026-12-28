@@ -40,7 +40,7 @@ export function FindBar({ onClose }: { onClose: () => void }): React.JSX.Element
     setQuery(text)
     loggedCount.current = ''
     if (text) {
-      window.api.findInPage(text, { findNext: false })
+      window.api.findInPage(text, { findNext: true })
     } else {
       setResult(null)
       window.api.stopFindInPage()
@@ -50,7 +50,7 @@ export function FindBar({ onClose }: { onClose: () => void }): React.JSX.Element
   function step(forward: boolean): void {
     if (query) {
       log('find-step', { forward })
-      window.api.findInPage(query, { forward, findNext: true })
+      window.api.findInPage(query, { forward, findNext: false })
     }
   }
 

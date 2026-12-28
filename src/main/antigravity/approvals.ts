@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { basename, isAbsolute } from 'node:path'
 import { callValues } from '@shared/card-values'
-import type { ChangeType, PermissionMode } from '@shared/protocol'
+import type { ChangeType, FileChange, PermissionMode } from '@shared/protocol'
 import type { ToolPermissionRequest } from '../ports'
 import { unknownShell } from '../command-shell'
 import { isSecretPath, needsConfirm, shellDanger } from '../tool-danger'
@@ -95,19 +95,24 @@ function verdictOf(tool: ToolRef, cls: ToolClass, ctx: DecideCtx): Verdict {
   if (verdict !== 'allow' || ctx.mode === 'bypass') return verdict
   if (cls === 'command') return commandAutoAllowed(ctx.mode, arg(tool, 'command')) ? 'allow' : 'card'
   if (cls === 'read') return readsSecret(tool, ctx) || (ctx.mode !== 'auto' && !inRoots(tool, ctx)) ? 'card' : 'allow'
-  return cls === 'edit' && !inRoots(tool, ctx) ? 'card' : verdict
+  return cls === 'edit' && (!inRoots(tool, ctx) || (ctx.mode === 'auto' && isDelete(tool))) ? 'card' : verdict
 }
+
+const isDelete = (tool: ToolRef): boolean => tool.name === 'delete_file'
 
 const placeOf = (tool: ToolRef): string => arg(tool, 'path') || arg(tool, 'dir')
 
+const placesOf = (tool: ToolRef): string[] => [placeOf(tool), destinationOf(tool), ...(tool.also ?? []).map(placeOf)].filter(Boolean)
+
 function readsSecret(tool: ToolRef, ctx: DecideCtx): boolean {
-  const path = placeOf(tool)
-  const place = isAway(path, ctx.roots) ? absolute : placed
-  return path !== '' && [absolute(path, ctx.cwd), place(path, ctx.cwd)].some((p) => isSecretPath(p))
+  return placesOf(tool).some((path) => {
+    const place = isAway(path, ctx.roots) ? absolute : placed
+    return [absolute(path, ctx.cwd), place(path, ctx.cwd)].some((p) => isSecretPath(p))
+  })
 }
 
 function inRoots(tool: ToolRef, ctx: DecideCtx): boolean {
-  const paths = [placeOf(tool), destinationOf(tool)].filter(Boolean).map((p) => (isAway(p, ctx.roots) ? undefined : certainPlace(p, ctx.cwd)))
+  const paths = placesOf(tool).map((p) => (isAway(p, ctx.roots) ? undefined : certainPlace(p, ctx.cwd)))
   return paths.length > 0 && paths.every((p) => p !== undefined && ctx.roots.some((root) => within(real(root), p)))
 }
 
@@ -160,9 +165,11 @@ function commandRequest(t: ToolRef, base: CardBase, root: string): CardRequest {
 function readRequest(t: ToolRef, base: CardBase, ctx: DecideCtx): CardRequest {
   if (!placeOf(t)) return mcpRequest(t, base)
   const away = isAway(placeOf(t), ctx.roots)
-  const path = (away ? undefined : certainPlace(placeOf(t), ctx.cwd)) ?? placeOf(t)
+  const read = [...new Set(placesOf(t).map((p) => (isAway(p, ctx.roots) ? undefined : certainPlace(p, ctx.cwd)) ?? p))]
+  const path = read[0]!
   const isDir = away ? !arg(t, 'path') : isFolder(path, !arg(t, 'path'))
-  const approval = { approvalKind: 'permissions' as const, summary: `Read ${basename(path)}`, detail: path, access: { read: [path] } }
+  const summary = read.length > 1 ? `Read ${read.length} files` : `Read ${basename(path)}`
+  const approval = { approvalKind: 'permissions' as const, summary, detail: read.join('\n'), access: { read } }
   const danger = readsSecret(t, ctx) ? { danger: 'reads-secrets' as const } : {}
   return { ...base, toolName: isDir ? 'Search' : 'Read', input: { file_path: path }, ...danger, approval }
 }
@@ -178,14 +185,35 @@ const FILE_OPS: Record<string, { verb: string; changeType?: ChangeType }> = {
   move_file: { verb: 'Move', changeType: 'R' }
 }
 
+function changedFiles(t: ToolRef, root: string): FileChange[] {
+  const files = new Map<string, FileChange>()
+  const keyOf = (path: string): string => shownPath(path.includes('..') ? path : absolute(path, root), root)
+  const moved = destinationOf(t)
+  for (const one of [t, ...(t.also ?? [])]) {
+    const key = keyOf(arg(one, 'path'))
+    if (one !== t && moved && key === keyOf(moved)) continue
+    const diff = decidedDiff(one, root)
+    const changeType = FILE_OPS[one.name]?.changeType ?? diff.changeType
+    const seen = files.get(key)
+    files.set(key, seen ? withMore(seen, diff) : { ...diff, changeType })
+  }
+  return [...files.values()]
+}
+
+function withMore(file: FileChange, more: FileChange): FileChange {
+  const truncated = file.truncated || more.truncated
+  return { ...file, hunks: [...file.hunks, ...more.hunks], additions: file.additions + more.additions, deletions: file.deletions + more.deletions, ...(truncated ? { truncated } : {}) }
+}
+
 function editRequest(t: ToolRef, base: CardBase, root: string): CardRequest {
-  const op = FILE_OPS[t.name] ?? { verb: 'Edit' }
-  const diff = decidedDiff(t, root)
-  const file = op.changeType ? { ...diff, changeType: op.changeType } : diff
+  const files = changedFiles(t, root)
+  const [first, ...rest] = files.map((f) => f.path)
   const dest = destinationOf(t)
-  const detail = dest ? `${file.path} → ${dest}` : file.path
-  const approval = { approvalKind: 'fileChange' as const, summary: `${op.verb} ${file.fileName}`, detail, files: [file] }
-  return { ...base, toolName: 'agy:fileChange', input: { file_path: arg(t, 'path'), paths: dest ? [file.path, shownPath(dest, root)] : [file.path] }, approval }
+  const verb = FILE_OPS[t.name]?.verb ?? 'Edit'
+  const summary = rest.length ? `${verb === 'Delete' ? verb : 'Edit'} ${files.length} files` : `${verb} ${files[0]!.fileName}`
+  const detail = [dest ? `${first} → ${dest}` : first, ...rest].join(', ')
+  const approval = { approvalKind: 'fileChange' as const, summary, detail, files, ...(isDelete(t) ? { canSession: false } : {}) }
+  return { ...base, toolName: 'agy:fileChange', input: { file_path: arg(t, 'path'), paths: [first, ...rest, ...(dest ? [shownPath(dest, root)] : [])] }, ...(isDelete(t) ? { danger: 'deletes-files' as const } : {}), approval }
 }
 
 function mcpRequest(t: ToolRef, base: CardBase): CardRequest {

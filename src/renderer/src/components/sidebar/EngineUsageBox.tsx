@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { AgentEngine } from '@shared/protocol'
 import { ENGINE_NAME } from '@shared/codex'
 import { ChevronUp, Clock, Close, ENGINE_MARK } from '../icons'
 import { trace } from '../lib/trace'
+import { hoverFuse } from '../plan/peekHover'
 import { byGroup, lineMeters, rowTitle, type LimitRow } from './limit-rows'
 import { useUsageEngines, type UsageEngine } from './usage-engines'
 import { EngineLimit, LimitLine, OwnLimit, ReachedNote } from './usage-meters'
@@ -63,11 +64,18 @@ export function EngineUsageBox(): React.JSX.Element | null {
   if (!shown) return null
   const caption = multi ? t('chrome.usage.engineUsage', { engine: ENGINE_NAME[shown.engine] }) : t('chrome.usage.planUsage')
 
+  const line = lineMeters(shown.rows)
+  const folded = hotNames(engines, multi, line)[0]
+  const row = <LimitLine meters={line} note={shown.note} engine={shown.engine} named={multi} age={shown.age} />
+
   if (view === 'hidden') {
-    return <UsagePull caption={caption} why={shown.note?.join(' · ') ?? hotNames(engines, multi)[0]} onShow={() => show('line')} />
+    return (
+      <UsagePull caption={caption} why={shown.note?.join(' · ') ?? hotNames(engines, multi)[0]} folded={folded} onShow={show}>
+        {row}
+      </UsagePull>
+    )
   }
 
-  const line = lineMeters(shown.rows)
   const onAreaClick = (e: React.MouseEvent): void => {
     const target = e.target as Element
     if (target.closest('.limits-x') || !target.closest('.limits-head, .limits-line')) return
@@ -79,7 +87,7 @@ export function EngineUsageBox(): React.JSX.Element | null {
         engine={multi ? shown.engine : undefined}
         caption={caption}
         full={view === 'full'}
-        folded={view === 'line' ? hotNames(engines, multi, line)[0] : undefined}
+        folded={view === 'line' ? folded : undefined}
         onHide={() => show('hidden')}
       />
       {view === 'full' ? (
@@ -89,7 +97,7 @@ export function EngineUsageBox(): React.JSX.Element | null {
           onOpen={(to) => setSwap({ from: selected, to })}
         />
       ) : (
-        <LimitLine meters={line} note={shown.note} engine={shown.engine} named={multi} age={shown.age} />
+        row
       )}
     </section>
   )
@@ -127,18 +135,55 @@ function UsageHead({ engine, caption, full, folded, onHide }: HeadProps): React.
   )
 }
 
+const PEEK_OPEN_MS = 200
+
 interface PullProps {
   caption: string
   why: string | undefined
-  onShow: () => void
+  folded: string | undefined
+  onShow: (view: View) => void
+  children: React.ReactNode
 }
 
-function UsagePull({ caption, why, onShow }: PullProps): React.JSX.Element {
+function UsagePull({ caption, why, folded, onShow, children }: PullProps): React.JSX.Element {
   const t = useT()
-  const title = why ? t('chrome.usage.showWhy', { why }) : t('chrome.usage.show')
+  const pull = useRef<HTMLButtonElement>(null)
+  const [raised, setRaised] = useState(false)
+  const fuse = useMemo(() => hoverFuse(setRaised, PEEK_OPEN_MS), [])
+  useEffect(() => fuse.cancel, [fuse])
+  const focused = (): boolean => pull.current!.matches(':focus-visible')
+  const showAll = folded && t('chrome.usage.showAllWhy', { why: folded })
   return (
-    <section className="limits" data-state="hidden" aria-label={caption}>
-      <button className={`limits-pull${why ? ' warn' : ''}`} data-tip={title} aria-label={title} onClick={onShow}>
+    <section
+      className="limits"
+      data-state="hidden"
+      data-peek={raised || undefined}
+      aria-label={caption}
+      onMouseEnter={fuse.enter}
+      onMouseLeave={() => focused() || fuse.leave()}
+    >
+      <div className="limits-peek">
+        <div
+          className="limits-up"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => onShow((e.target as Element).closest('.limits-exp') ? 'full' : 'line')}
+        >
+          {children}
+          {showAll && (
+            <button className="limits-btn limits-exp warn" tabIndex={-1} data-tip={showAll} aria-label={showAll}>
+              <ChevronUp />
+            </button>
+          )}
+        </div>
+      </div>
+      <button
+        ref={pull}
+        className={`limits-pull${why ? ' warn' : ''}`}
+        aria-label={why ? t('chrome.usage.showWhy', { why }) : t('chrome.usage.show')}
+        onClick={() => onShow('line')}
+        onFocus={() => focused() && setRaised(true)}
+        onBlur={() => setRaised(false)}
+      >
         <Clock />
         <ChevronUp />
       </button>

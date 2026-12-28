@@ -2,12 +2,11 @@
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { ActionCard, FileChange } from '@shared/protocol'
-import { lineDiff } from '@shared/line-diff'
 import { readImageData } from '../../allowed-root'
 import { resultLabel, summarize } from '../../tool-format'
 import type { ToolRef } from '../step-types'
 import { AGY_PLAN_HANDBACK_TOOL, AGY_PLAN_HANDOFF_TOOL } from '@shared/tool-kind'
-import { arg, fileChangeOf, handOffText, isAppServer, toolCard, type ToolOutcome } from '../step-cards'
+import { arg, handOffText, isAppServer, textChangeOf, toolCard, type ToolOutcome } from '../step-cards'
 import { AGY_FINISH_TOOL } from '../workflows'
 import type { StepView, ViewCtx } from '../steps'
 import type { AcpPayload, AcpStep, AcpStepUpdate } from './acp-step'
@@ -121,10 +120,7 @@ function commandOutcome(acp: AcpPayload): ToolOutcome {
 
 function diffChange(acp: AcpPayload, cwd: string): FileChange | undefined {
   const diff = diffOf(acp.content)
-  if (!diff) return undefined
-  const create = diff.oldText == null
-  const { hunks, additions, deletions, truncated } = lineDiff(diff.oldText ?? '', create ? diff.newText.replace(/\n$/, '') : diff.newText)
-  return fileChangeOf(diff.path, cwd, create ? 'A' : 'M', { hunks, additions, deletions, ...(truncated ? { truncated } : {}) })
+  return diff && textChangeOf(diff.path, cwd, diff.oldText ?? null, diff.newText)
 }
 
 const imageOf = (acp: AcpPayload): string | undefined => imageLinks(acp)[0]?.path

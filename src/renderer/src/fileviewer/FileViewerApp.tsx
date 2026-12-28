@@ -6,13 +6,13 @@ import { ViewActionBar, useViewActions } from '../components/lib/ViewActions'
 import { copyText } from '../components/lib/clipboard'
 import {
   FileBody,
-  baseName,
   inlineContent,
   paneOwnsZoom,
   renderedKind
 } from './FileBody'
 import { formatBytes } from './bytes'
 import { FactDot } from '../components/lib/FactDot'
+import { leafName } from '../components/lib/uniqueSuffix'
 import { ViewerFindBar, useViewerFind } from './ViewerFind'
 import { useContentZoom } from './useContentZoom'
 import { ZoomBadge } from './ZoomBadge'
@@ -241,7 +241,7 @@ export function FileViewerApp(): React.JSX.Element {
                   onClick={() => selectTab(tab.id)}
                 >
                   {tab.compare != null ? <CompareGlyph className="ficon" /> : <TabIcon kind={tab.content?.kind} />}
-                  <span className="fv-tabname">{baseName(tab.path)}</span>
+                  <span className="fv-tabname">{leafName(tab.path)}</span>
                   {tab.compare != null && (
                     <span className="fv-tab-vs">
                       {richFormat((m) => t('files.compare.vs', m), { branch: <code>{tab.compare}</code> })}

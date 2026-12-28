@@ -5,6 +5,7 @@ import { readFileSync, statSync } from 'fs'
 import { dirname, extname, relative, sep } from 'path'
 import { CHANNELS, type DemoMount } from '@shared/protocol'
 import { canonicalPath } from '../allowed-root'
+import { isWithin } from '../platform/is-within'
 import { resolveWithin } from './file-viewer'
 
 export const DEMO_SCHEME = 'demo'
@@ -72,7 +73,7 @@ export async function mountDemo(fileAbsPath: string, roots: string[]): Promise<O
   demoSession()
   await offline
   const file = canonicalPath(fileAbsPath)
-  const root = roots.map(canonicalPath).find((r) => file === r || file.startsWith(r + sep)) ?? dirname(file)
+  const root = roots.map(canonicalPath).find((r) => isWithin(r, file)) ?? dirname(file)
   const host = createHash('sha256').update(root).digest('hex').slice(0, 16)
   mounted.set(host, root)
   const rel = relative(root, file) || 'index.html'
@@ -101,7 +102,7 @@ function serve(url: URL): Response {
   const notFound = (): Response => new Response('not found', { status: 404, headers: { 'content-security-policy': policy } })
   const root = mounted.get(url.host)
   const abs = root && resolveWithin(root, decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html')
-  if (!abs || !underRoot(abs, root)) return notFound()
+  if (!abs || !isWithin(root, canonicalPath(abs))) return notFound()
   try {
     if (tooBig(abs)) return new Response('too large', { status: 413 })
     return new Response(readFileSync(abs), {
@@ -113,8 +114,3 @@ function serve(url: URL): Response {
 }
 
 const tooBig = (file: string): boolean => (statSync(file, { throwIfNoEntry: false })?.size ?? 0) > MAX_BYTES
-
-function underRoot(abs: string, root: string): boolean {
-  const c = canonicalPath(abs)
-  return c === root || c.startsWith(root + sep)
-}

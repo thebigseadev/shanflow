@@ -59,6 +59,7 @@ function GoogleBody({ auth, signIn }: { auth: EngineAuth; signIn: AgySignIn }) {
     return reason ? <EngineCopy text={reason} /> : null
   }
   const missing = auth.state === 'missing'
+  const noPowerShell = signIn.noPowerShell && missing
   return (
     <>
       <p>{t('settings.signIn.agy.lead')}</p>
@@ -66,12 +67,13 @@ function GoogleBody({ auth, signIn }: { auth: EngineAuth; signIn: AgySignIn }) {
       <button type="button" className="si-link si-more" aria-expanded={signIn.manual} onClick={signIn.toggleManual}>
         {signIn.manual ? t('settings.signIn.hideSteps') : t('settings.signIn.manualSteps')}
       </button>
+      {signIn.manual && noPowerShell && <p className="si-fail">{t('settings.signIn.noPowerShell')}</p>}
       {signIn.manual && (
         <ol className="si-steps">
           {missing && (
             <li className="si-step-cmd">
               <span>{t('settings.signIn.agy.stepInstall')}</span>
-              <Cmd text={installCmd()} />
+              <Cmd text={noPowerShell ? AGY_INSTALL_CMD.commandPrompt : installCmd()} />
             </li>
           )}
           <li className="si-step-cmd">

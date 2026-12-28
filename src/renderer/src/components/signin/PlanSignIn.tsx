@@ -11,6 +11,7 @@ import { CloseButton } from './SheetFrame'
 import type { PlanTerminal } from './usePlanTerminal'
 
 const INSTALL_GUIDE = 'https://code.claude.com/docs/en/setup'
+const CMD_INSTALL = 'curl -fsSL https://claude.ai/install.cmd -o install.cmd && install.cmd && del install.cmd'
 const installCmd = (): string => (isMacPlatform() ? 'curl -fsSL https://claude.ai/install.sh | bash' : 'irm https://claude.ai/install.ps1 | iex')
 
 const SheetTermViewport = lazy(() => import('../dock/terminal/TermViewport').then((m) => ({ default: m.SheetTermViewport })))
@@ -31,7 +32,7 @@ export function PlanBody({ plan }: { plan: PlanTerminal }) {
   const installed = useStore((s) => s.claudeCodeInstalled)
   const link = useTerminalLink(step.at === 'signing-in' ? step.terminalId : null)
   const t = useT()
-  if (step.at === 'before') return plan.manual && <ManualSteps />
+  if (step.at === 'before') return plan.manual && <ManualSteps startFailed={plan.noPowerShell} />
   const ended = step.at === 'ended' || step.at === 'install-failed'
   const installing = step.at === 'installing' || (step.at === 'starting' && !installed)
   return (
@@ -58,25 +59,29 @@ export function PlanBody({ plan }: { plan: PlanTerminal }) {
   )
 }
 
-function ManualSteps() {
+function ManualSteps({ startFailed }: { startFailed: boolean }) {
   const installed = useStore((s) => s.claudeCodeInstalled)
+  const noPowerShell = startFailed && !installed
   const t = useT()
   return (
-    <ol className="si-steps">
-      {!installed && (
-        <li className="si-step-cmd">
-          <span>{t('settings.signIn.claude.stepInstall')}</span>
-          <Cmd text={installCmd()} />
+    <>
+      {noPowerShell && <p className="si-fail">{t('settings.signIn.noPowerShell')}</p>}
+      <ol className="si-steps">
+        {!installed && (
+          <li className="si-step-cmd">
+            <span>{t('settings.signIn.claude.stepInstall')}</span>
+            <Cmd text={noPowerShell ? CMD_INSTALL : installCmd()} />
+          </li>
+        )}
+        <li>
+          <span>{t('settings.signIn.claude.stepRun')}</span>
+          <Cmd text="claude" />
         </li>
-      )}
-      <li>
-        <span>{t('settings.signIn.claude.stepRun')}</span>
-        <Cmd text="claude" />
-      </li>
-      <li>
-        <span>{t('settings.signIn.claude.stepSignIn')}</span>
-      </li>
-    </ol>
+        <li>
+          <span>{t('settings.signIn.claude.stepSignIn')}</span>
+        </li>
+      </ol>
+    </>
   )
 }
 

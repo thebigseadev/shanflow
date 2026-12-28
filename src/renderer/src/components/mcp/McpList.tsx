@@ -6,12 +6,11 @@ import { useStore } from '../../store'
 import { ExtEmpty, ExtGroup, FromPlugins } from '../settings/ext/ExtParts'
 import { McpItem, type McpItemMode } from './McpItem'
 import { USER_FILE } from './mcp-list-copy'
-import { isOn, rowPlugin, runsText } from './McpServerState'
+import { isOn, isOwn, rowPlugin, runsText } from './McpServerState'
 import type { McpRosterState } from './useMcpRoster'
 
 export type McpScope = 'app' | 'project'
 
-const OWN: ReadonlySet<McpSource> = new Set(['user', 'local', 'project'])
 
 export function mcpSources(engine: McpRoster['engine'], scope: McpScope): McpSource[] {
   if (engine !== 'claude') return ['user', 'project', 'managed', 'plugin']
@@ -24,7 +23,7 @@ export const mcpRows = (read: McpRoster, scope: McpScope): McpServerView[] =>
 function modeOf(row: McpServerView, read: McpRoster, scope: McpScope): McpItemMode {
   if (read.engine === 'antigravity') return { health: false, switches: false, own: true, pluginLine: false }
   if (read.engine !== 'claude') return { health: false, switches: true, own: row.editable, pluginLine: false }
-  const own = OWN.has(row.source)
+  const own = isOwn(row)
   return { health: true, switches: own && scope === 'project', own, pluginLine: scope === 'project' }
 }
 

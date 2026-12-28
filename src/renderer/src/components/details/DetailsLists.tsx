@@ -5,7 +5,8 @@ import { useStore } from '../../store'
 import { repeatsOf, taskOfRun } from '../../store/schedule-selectors'
 import { ScheduleClock } from '../icons'
 import { CapCard } from '../composer/CapList'
-import { HEALTH_LINE, McpPanel, detailOf, shortName } from '../composer/McpPanel'
+import { HEALTH_LINE, McpPanel, detailOf } from '../composer/McpPanel'
+import { pluginOf } from '../mcp/McpServerState'
 import type { McpHealth, SessionMcp } from '../composer/useSessionMcp'
 import { STATE_TEXT } from '../mcp/mcp-list-copy'
 import type { RowSignIns } from '../mcp/useRowSignIns'
@@ -54,7 +55,7 @@ export function claudeRows(mcp: SessionMcp, signIns: RowSignIns): McpRow[] {
     const h = mcp.health(s)
     if (!h) return []
     const why = h === 'fail' ? mcp.reason(s) : undefined
-    const row = { name: s.name, label: shortName(s), health: h, tip: why ? t('chrome.details.failedWhy', { why }) : HEALTH_LINE[h] }
+    const row = { name: s.name, label: pluginOf(s).name, health: h, tip: why ? t('chrome.details.failedWhy', { why }) : HEALTH_LINE[h] }
     return [withSignIn(row, s, signIns, 'claude.ai')]
   })
 }

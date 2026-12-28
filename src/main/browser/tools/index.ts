@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { z } from 'zod'
-import type { PermissionMode } from '@shared/protocol'
 import type {
   AppToolDef,
   AppToolRefusals,
@@ -86,7 +85,7 @@ async function callTool(port: BrowserPort, deps: BrowserToolDeps, call: ToolCall
     reply = { text: failure.message, error: failure.errorClass }
   }
   const text = shownText([reply.text, ...port.agent.notes(call.origin)].filter(Boolean).join('\n'))
-  return { ...reply, text: withFooter(text, tabContext(port.agent.pages(call.origin, deps.modeOf(call.origin) === 'bypass'))) }
+  return { ...reply, text: withFooter(text, tabContext(port.agent.pages(call.origin, deps.modeOf(call.origin) === 'bypass' || deps.looksFreely(call.origin)))) }
 }
 
 async function runTool(port: BrowserPort, deps: BrowserToolDeps, call: ToolCall): Promise<ToolOutput> {
@@ -98,23 +97,21 @@ async function runTool(port: BrowserPort, deps: BrowserToolDeps, call: ToolCall)
   if (!parsed.success) throw browserError.badInput(z.prettifyError(parsed.error))
   const mode = deps.modeOf(call.origin)
   if (mode === 'plan' && !spec.planSafe(parsed.data)) throw browserError.planMode()
-  return await spec.run(contextOf(deps, call, turn, mode), parsed.data, port.agent)
+  const bypass = mode === 'bypass' || (deps.looksFreely(call.origin) && spec.planSafe(parsed.data))
+  return await spec.run({ ...contextOf(deps, call, turn), bypass, opensSites: opensSites(mode) }, parsed.data, port.agent)
 }
 
 function contextOf(
   deps: BrowserToolDeps,
   call: ToolCall,
-  turn: BrowserTurn,
-  mode: PermissionMode | undefined
-): BrowserToolContext {
+  turn: BrowserTurn
+): Omit<BrowserToolContext, 'bypass' | 'opensSites'> {
   const signal = AbortSignal.any([call.signal, turn.signal])
   return {
     sessionId: call.origin,
     turnId: turn.id,
     engine: deps.engineOf(call.origin),
     signal,
-    bypass: mode === 'bypass',
-    opensSites: opensSites(mode),
     askSite: (site, op) => deps.askSite(call.origin, { ...site, tool: call.tool }, AbortSignal.any([signal, op])),
     askScript: (script, op) => deps.askScript(call.origin, script, AbortSignal.any([signal, op])),
     askUpload: async (upload, op) =>

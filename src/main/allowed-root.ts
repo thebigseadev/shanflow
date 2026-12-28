@@ -1,10 +1,11 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { existsSync, lstatSync, readFileSync, realpathSync } from 'fs'
-import { resolve, sep, join, dirname, basename, isAbsolute } from 'path'
+import { resolve, join, dirname, basename, isAbsolute } from 'path'
 import { homedir } from 'os'
 import { imageMime } from '@shared/file-lang'
 import { isSharePath } from '@shared/share-path'
 import { isGuardedFile } from './guarded-files'
+import { isWithin } from './platform/is-within'
 import type { ProjectStore } from './ports'
 
 export function viewerRoots(store: ProjectStore): string[] {
@@ -24,10 +25,7 @@ export function canonicalPath(p: string): string {
 export function underAllowedRoot(p: string, roots: string[]): boolean {
   if (isSharePath(p)) return false
   const rp = canonicalPath(p)
-  return roots.some((root) => {
-    const rr = canonicalPath(root)
-    return rp === rr || rp.startsWith(rr + sep)
-  })
+  return roots.some((root) => isWithin(canonicalPath(root), rp))
 }
 
 const GIT_METADATA = /(?:^|[\\/])(?:\.git|git~1)[. ]*(?:[\\/:]|$)/i

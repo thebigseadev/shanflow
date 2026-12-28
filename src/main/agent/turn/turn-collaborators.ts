@@ -197,7 +197,7 @@ function buildOptions(seed: CollaboratorSeed, settings: LiveSettings, router: Me
     sdkModel: params.model,
     canUseTool: sendNow.closingCards(createCanUseTool(params, () => settings.permissionMode(), (id) => folders.take(id))),
     commandFolders: folders.hook,
-    reviewGuard: params.review && reviewGuard(params.sessionId, seed.emit),
+    reviewGuard: params.review && reviewGuard(params, seed.emit),
     messageBus: createMessageBus(params.appTools, params.sessionId),
     browser: createBrowserServer(params.appTools, params.sessionId),
     terminal: createTerminalServer(params.appTools, params.sessionId),

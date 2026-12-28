@@ -17,7 +17,7 @@ import type { ServerNotification } from './server/protocol/ServerNotification'
 const PLAN_WEEK_ID = `codex:${CODEX_LIMIT_ID}:10080`
 export const codexPlanWeek = (limits: EngineLimits): EngineLimitWindow | undefined => limits.windows.find((w) => w.id === PLAN_WEEK_ID)
 
-export type EngineFeedDeps = Omit<AuthCheckDeps, 'readAccount'> & {
+export type EngineFeedDeps = Omit<AuthCheckDeps, 'readAccount' | 'signingIn'> & {
   limitHistory?: LimitHistoryStore | undefined
   download?: DownloadOffer | undefined
 }
@@ -33,7 +33,10 @@ export class EngineFeeds implements EngineFeed {
 
   public constructor(deps: EngineFeedDeps) {
     const access: ServerAccess = { current: () => deps.current(), ensure: () => deps.ensure() }
-    const auth = new CodexAuthCheck({ ...deps, readAccount: (handle) => this.account.read(handle.rpc, handle.generation) }, new CodexAvailability(Date.now, deps.download))
+    const auth = new CodexAuthCheck(
+      { ...deps, readAccount: (handle) => this.account.read(handle.rpc, handle.generation), signingIn: () => this.signIn.waiting() },
+      new CodexAvailability(Date.now, deps.download)
+    )
     this.auth = auth
     this.account = new AccountGate(auth)
     this.limits = new CodexRateLimits(access, Date.now, deps.limitHistory && new WeeklyLimitHistory('codex', deps.limitHistory, codexPlanWeek))

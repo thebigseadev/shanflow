@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { McpCapabilities, McpServerFull, McpServerView } from '@shared/protocol'
+import type { McpCapabilities, McpServerFull, McpServerView, McpSource } from '@shared/protocol'
 import { connectorsActHere } from './mcp-list-copy'
 import type { RowLocal } from './useMcpRoster'
 
@@ -13,6 +13,10 @@ export const undecidedRow = (row: McpServerView): boolean => row.state === 'pend
 
 export const signsInHere = (row: McpServerView, kind: McpCapabilities['connectorKind']): boolean =>
   row.signIn === 'oauth' || (row.signIn === 'connector' && connectorsActHere(kind))
+
+const OWN: ReadonlySet<McpSource> = new Set(['user', 'local', 'project'])
+
+export const isOwn = (row: McpServerView): boolean => OWN.has(row.source)
 
 export const isRemote = (row: McpServerView): boolean => !!row.runs && 'url' in row.runs
 

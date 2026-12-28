@@ -137,15 +137,18 @@ export class CodexAuthCheck implements AuthMonitor, AccountObserver {
   }
 
   private loginChanged(): boolean {
-    const stamp = this.deps.loginStamp()
-    if (!this.deps.current() || stamp === this.launchedLogin) return false
+    if (!this.deps.current() || !this.loginMadeElsewhere()) return false
     log.info('codex login file changed since the server started: shutting it down at idle')
     return true
   }
 
   private signedInElsewhere(): boolean {
     const { state } = this.snapshot()
-    return (state === 'signed-out' || state === 'rejected') && this.deps.loginStamp() !== this.launchedLogin
+    return (state === 'signed-out' || state === 'rejected') && this.loginMadeElsewhere()
+  }
+
+  private loginMadeElsewhere(): boolean {
+    return !this.deps.signingIn() && this.deps.loginStamp() !== this.launchedLogin
   }
 
   private async respawnForNewLogin(): Promise<EngineAuth> {
