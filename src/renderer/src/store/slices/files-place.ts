@@ -2,6 +2,8 @@
 import type { InAppPlacement } from '@shared/protocol'
 import type { FilesFile, State } from '../types'
 import { isDockShownView, panelOpen, reviewDockShown } from '../dock-visibility'
+import { filesProjectOf, filesRoot } from '../files-root'
+import { keepOpen } from '../keep-open'
 import { registerToolSlot } from '../tool-slot'
 import { trace } from '../../components/lib/trace'
 import { resolveAndNote, viewerProject } from './glance'
@@ -28,7 +30,7 @@ export interface FilesPlaceSlice {
   browseFolder(rel: string): void
   closeFilesFile(): void
   showFiles(placement?: InAppPlacement): void
-  placeFiles(placement: InAppPlacement): void
+  placeFiles(placement: InAppPlacement, file?: FilesFile | null): void
   hideFiles(): void
   openFilesWindow(): void
   toggleFiles(): void
@@ -53,7 +55,14 @@ function takeSlot(set: StoreSet, get: StoreGet, at: InAppPlacement): void {
   })
 }
 
-export const createFilesPlaceSlice: Slice<FilesPlaceSlice> = (set, get) => ({
+const openFolder = (s: State): string | null | undefined => s.activeId && filesRoot(s, filesProjectOf(s))
+
+export const createFilesPlaceSlice: Slice<FilesPlaceSlice> = (set, get, store) => {
+  keepOpen(store, openFolder, { filesFile: null, filesDir: null }, ({ filesFile, filesDir }) => ({ filesFile, filesDir }))
+  return filesPlace(set, get)
+}
+
+const filesPlace = (set: StoreSet, get: StoreGet): FilesPlaceSlice => ({
   filesAt: null,
   filesFile: null,
   filesDir: null,
@@ -89,8 +98,9 @@ export const createFilesPlaceSlice: Slice<FilesPlaceSlice> = (set, get) => ({
     takeSlot(set, get, at)
   },
 
-  placeFiles: (placement) => {
+  placeFiles: (placement, file) => {
     log('placeFiles', { from: filesShownAt(get()), to: placement })
+    if (file !== undefined) set({ filesFile: file })
     get().showFiles(placement)
   },
 

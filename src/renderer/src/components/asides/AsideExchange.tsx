@@ -104,6 +104,27 @@ function Settled({ sessionId, aside, entry, last }: { sessionId: string; aside: 
   return <AnswerFoot sessionId={sessionId} asideId={aside.id} entry={entry} />
 }
 
+function Question({ entry }: { entry: AsideEntry }) {
+  const label = useT()('thread.user.copyPrompt')
+  return (
+    <div className="aside-ask">
+      <div className="aside-q">
+        {entry.quote && (
+          <span className="quote">
+            <span className="q-text">{entry.quote}</span>
+          </span>
+        )}
+        {entry.question}
+      </div>
+      <div className="prompt-acts">
+        <span className="ta-group">
+          <IconCopyButton className="ta-btn" label={label} tip={label} getText={() => entry.question || entry.quote!} />
+        </span>
+      </div>
+    </div>
+  )
+}
+
 export function AsideExchange({ sessionId, aside, index }: { sessionId: string; aside: Aside; index: number }) {
   const entry = aside.exchanges[index]!
   const digest = aside.scope.kind === 'explain'
@@ -116,16 +137,7 @@ export function AsideExchange({ sessionId, aside, index }: { sessionId: string; 
           ))}
         </div>
       )}
-      {!(digest && index === 0) && (entry.question || entry.quote) && (
-        <div className="aside-q">
-          {entry.quote && (
-            <span className="quote">
-              <span className="q-text">{entry.quote}</span>
-            </span>
-          )}
-          {entry.question}
-        </div>
-      )}
+      {!(digest && index === 0) && (entry.question || entry.quote) && <Question entry={entry} />}
       <AsideTrail lookups={entry.lookups} />
       {entry.askId && <InFlight sessionId={sessionId} entry={entry} />}
       <Answer sessionId={sessionId} id={`${aside.id}:${index}`} entry={entry} digest={digest} />

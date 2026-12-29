@@ -14,7 +14,7 @@ import { quoted } from '../components/lib/user-wire'
 export const EXPLAIN_SIMPLY_PROMPT = 'What does this say, in plain terms?'
 const OPENING_CAP = 800
 
-export const CLOSED_ASIDES: AsideState = { open: false, list: [], loaded: false, page: { at: 'list' }, draft: '', draftImages: [], deletedTokens: 0 }
+export const CLOSED_ASIDES: AsideState = { at: null, list: [], loaded: false, page: { at: 'list' }, draft: '', draftImages: [], deletedTokens: 0 }
 
 export const userTurns = (items: ThreadItem[] | undefined): number =>
   items?.filter((it) => it.role === 'user' && !it.steeredIn).length ?? 0

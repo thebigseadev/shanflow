@@ -5,7 +5,7 @@ import type { State } from './types'
 import { claudeKeySaved, claudeLoggedIn, claudeSignedOut } from './sign-in-state'
 
 type ReadyState = Pick<State, 'claudeSignedIn' | 'authError' | 'account' | 'engineAuth' | 'providers'>
-export type TileState = Pick<State, 'claudeSignedIn' | 'authError' | 'claudeCodeInstalled' | 'engineAuth' | 'supportedModels' | 'providers'>
+export type TileState = Pick<State, 'claudeSignedIn' | 'authError' | 'engineAuth' | 'supportedModels' | 'providers'>
 
 const claudeReady = (s: ReadyState): boolean => claudeKeySaved(s) || claudeLoggedIn(s)
 
@@ -26,7 +26,7 @@ export function lastKnownAuth(s: Pick<State, 'engineAuth' | 'engineWasReady'>): 
 export type EngineNeed = 'add' | 'sign-in'
 
 export function engineNeed(s: TileState, engine: AgentEngine): EngineNeed | null {
-  if (engine === 'claude') return claudeSignedOut(s) && !claudeKeySaved(s) ? (s.claudeCodeInstalled ? 'sign-in' : 'add') : null
+  if (engine === 'claude') return claudeSignedOut(s) && !claudeKeySaved(s) ? 'sign-in' : null
   const auth = s.engineAuth[engine]
   if (auth?.state === 'missing') return 'add'
   return auth?.state === 'signed-out' || (auth?.state === 'rejected' && auth.account !== 'apiKey') ? 'sign-in' : null

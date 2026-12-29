@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { existsSync, mkdirSync, watch, type FSWatcher } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { open, realpath } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
+import { watchFolder } from '../platform/folder-watch'
 import { logger } from '../platform/logger'
 
 const log = logger('codex-rollouts')
@@ -62,25 +63,18 @@ export function watchRollouts(
       cwds.set(threadId, head.subAgent ? null : head.cwd)
       if (!head.subAgent) onThread(threadId, head.cwd)
     })
-  let watcher: FSWatcher
-  try {
-    mkdirSync(root, { recursive: true })
-    watcher = watch(root, { recursive: true }, (_evt, name) => {
-      const threadId = name ? rolloutThreadId(name.toString()) : undefined
-      if (!threadId) return
-      const known = cwds.get(threadId)
-      if (known === null) return
-      if (known !== undefined) return onThread(threadId, known)
-      if (reading.has(threadId)) return
-      reading.add(threadId)
-      read(threadId, join(root, name!.toString()), 0)
-    })
-  } catch (e) {
-    log.warn(`rollout watch failed: ${e instanceof Error ? e.message : e}`)
-    return () => {}
-  }
+  const stop = watchFolder(root, { log, label: 'rollout', create: true, recursive: true }, (name) => {
+    const threadId = rolloutThreadId(name)
+    if (!threadId) return
+    const known = cwds.get(threadId)
+    if (known === null) return
+    if (known !== undefined) return onThread(threadId, known)
+    if (reading.has(threadId)) return
+    reading.add(threadId)
+    read(threadId, join(root, name), 0)
+  })
   return () => {
     closed = true
-    watcher.close()
+    stop()
   }
 }

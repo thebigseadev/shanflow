@@ -166,7 +166,14 @@
   display: flex;
   align-items: center;
   gap: 9px;
+  min-height: 22px;
   color: var(--text);
+}
+.si-wraps {
+  flex-wrap: wrap;
+}
+.si-wraps > [role='status'] {
+  max-width: calc(100% - 21px);
 }
 .si-spin {
   width: 12px;
@@ -182,6 +189,13 @@
   .si-spin {
     animation: none;
   }
+}
+.si-links {
+  margin-left: auto;
+  font-size: var(--fs-label);
+}
+.si-dot {
+  margin: 0 6px;
 }
 .si-paste {
   display: flex;

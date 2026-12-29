@@ -13,7 +13,6 @@ import type {
   McpTransport
 } from '@shared/protocol'
 import { mcpToolPrefix } from '@shared/mcp'
-import { mainT } from '../i18n/main-translator'
 import type { McpApproval } from '../ports'
 import { approvedByOf, projectApproval } from './project-approval'
 
@@ -121,11 +120,6 @@ const ABSENT_STATE: Record<McpProjectApproval['state'], McpServerState> = {
   rejected: 'rejected'
 }
 
-const HELD_UNTIL_TRUSTED = /didn't start: this folder isn't trusted here/
-
-const errorOf = ({ error }: McpServerStatus, source: McpSource): string | undefined =>
-  source === 'plugin' && error && HELD_UNTIL_TRUSTED.test(error) ? mainT().t('main.mcp.pluginWaitsForTrust') : error
-
 function fromLive(s: McpServerStatus, sessionOff: ReadonlySet<string>, approval: McpApproval | undefined): McpServerView {
   const raw = engineSource(s)
   const source = SOURCE[raw] ?? 'user'
@@ -133,7 +127,6 @@ function fromLive(s: McpServerStatus, sessionOff: ReadonlySet<string>, approval:
   const offBySession = sessionOff.has(s.name) && s.status !== 'disabled'
   const managed = source === 'managed'
   const runs = runsOf(s.config, transport)
-  const error = errorOf(s, source)
   const approvedBy = source === 'project' ? approvedByOf(s.name, approval) : undefined
   return {
     name: s.name,
@@ -143,7 +136,7 @@ function fromLive(s: McpServerStatus, sessionOff: ReadonlySet<string>, approval:
     engineSource: raw,
     transport,
     state: offBySession ? 'disabled' : STATE[s.status],
-    ...(error ? { error } : {}),
+    ...(s.error ? { error: s.error } : {}),
     signIn: signInOf(transport),
     editable: source === 'user' || source === 'local' || source === 'project',
     toggleable: !managed,

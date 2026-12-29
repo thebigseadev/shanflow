@@ -342,3 +342,19 @@ body.pop-dragging * {
 .over-dock.ladder-dock.full {
   right: var(--dock-rail-w);
 }
+
+.tw-of {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+  font-size: var(--fs-label);
+  font-weight: var(--fw-regular);
+  color: var(--text-2);
+}
+.tw-of:is(.nm + *, .chg-title + *) {
+  white-space: nowrap;
+}
+.tw-of:is(.tw-title > .nm + *, .chg-title + *) {
+  margin-left: calc(-1 * var(--sp-1));
+}

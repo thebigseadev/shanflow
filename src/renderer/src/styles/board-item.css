@@ -157,7 +157,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 6;
   max-height: calc(6lh + 55px);
-  overflow: hidden;
+  overflow: clip;
 }
 .bdi-rd.clamped:has(> :is(.code-block, .md-table):first-child) {
   display: block;
@@ -349,6 +349,9 @@
   height: 15px;
   color: var(--text-2);
 }
+.bdi-gone {
+  padding-right: 21px;
+}
 button.bdi-o {
   font-weight: var(--fw-medium);
   cursor: pointer;
@@ -398,7 +401,7 @@ button.bdi-o:not([aria-expanded]):hover .bdi-what {
   padding-left: 23px;
   font-weight: var(--fw-regular);
 }
-.bdi-in > .bdi-what {
+.bdi-in .bdi-what {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

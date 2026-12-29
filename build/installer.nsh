@@ -99,6 +99,30 @@
   ${EndIf}
 !macroend
 
+; #441: an update installed as ShanFlow was closed leaves it closed. If the user opens it again meanwhile, this installer
+; ends it, or the old version's uninstaller does, which tells nobody. So go by the app's log: ShanFlow writes to it as it
+; starts, and the one that quit wrote its last line before it started this installer. A later line means it was opened
+; again, and the new version opens in its place. $1 is how long after the installer's own start, in 100 ns; the first
+; half second is left to the app that quit.
+!macro customInstall
+  ${If} ${isUpdated}
+  ${AndIf} ${Silent}
+  ${AndIfNot} ${isForceRun}
+    ClearErrors
+    FileOpen $0 "$APPDATA\ShanFlow\logs\main.log" r
+    ${IfNot} ${Errors}
+      System::Call 'kernel32::GetFileTime(p r0, p 0, p 0, *l .r1)'
+      FileClose $0
+      System::Call 'kernel32::GetProcessTimes(p -1, *l .r2, *l .r3, *l .r4, *l .r5)'
+      System::Int64Op $1 - $2
+      Pop $1
+      ${If} $1 L> 5000000
+        ${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" "--updated"
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
+!macroend
+
 ; FR-108: on a real uninstall, ask why on shanflow.dev. An update or a reinstall runs this uninstaller with /S and
 ; --updated, and a silent uninstall passes /S: neither opens the page. It runs in the uninstall section, because the
 ; one-click uninstaller ends that section with Quit and no un.onUninstSuccess ever runs. It checks the /S switch, not

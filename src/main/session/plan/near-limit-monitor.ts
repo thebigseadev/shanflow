@@ -2,9 +2,7 @@
 import type { AgentEngine, AgentEvent, NearLimitWarning } from '@shared/protocol'
 import type { NearLimitLedger, NearLimitWarned } from '../../ports/near-limit-ledger'
 import { limitWarning, type HeadroomPolicy, type LimitReadingBatch, type PlanWall } from './limit-reading'
-import { sameCycle, unwarnedWall, walledEntries } from './near-limit-walls'
-
-const WEEK_MS = 7 * 24 * 3_600_000
+import { isStanding, sameCycle, unwarnedWall, walledEntries } from './near-limit-walls'
 
 export class NearLimitMonitor {
   public constructor(
@@ -73,9 +71,7 @@ export class NearLimitMonitor {
 
   private prune(now: number): readonly NearLimitWarned[] {
     const all = this.ledger.list()
-    const live = all.filter((e) =>
-      e.warning.resetsAt ? Date.parse(e.warning.resetsAt) > now : now - e.at < WEEK_MS
-    )
+    const live = all.filter((e) => isStanding(e, now))
     if (live.length !== all.length) this.ledger.save(live)
     return live
   }

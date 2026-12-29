@@ -7,7 +7,7 @@ import { findTask, planFor } from '../tasks/task-fold'
 
 type TermDockState = Pick<
   State,
-  'panelFacet' | 'dockCollapsed' | 'sideHidden' | 'reviewDocked' | 'placements' | 'activeId' | 'view'
+  'panelFacet' | 'dockCollapsed' | 'sideHidden' | 'reviewDocked' | 'reviewFloat' | 'activeId' | 'view'
 >
 
 export function termDockShown(s: TermDockState): boolean {
@@ -30,7 +30,7 @@ type BrowserDockState = Pick<
   | 'activeId'
   | 'view'
   | 'reviewDocked'
-  | 'placements'
+  | 'reviewFloat'
 >
 
 export function browserOnScreen(s: BrowserDockState): boolean {
@@ -67,10 +67,9 @@ export function filesFullShown(s: Pick<State, 'filesAt' | 'activeId' | 'view'>):
 }
 
 export function reviewDockShown(
-  s: Pick<State, 'reviewDocked' | 'placements' | 'activeId' | 'view'>
+  s: Pick<State, 'reviewDocked' | 'reviewFloat' | 'activeId' | 'view'>
 ): boolean {
-  if (!s.reviewDocked || !s.activeId || !isDockShownView(s.view)) return false
-  return s.placements.changes === 'dock'
+  return s.reviewDocked && !s.reviewFloat && !!s.activeId && isDockShownView(s.view)
 }
 
 type RailState = Pick<
@@ -82,7 +81,6 @@ type RailState = Pick<
   | 'reviewFull'
   | 'reviewFloat'
   | 'reviewDocked'
-  | 'placements'
   | 'filesAt'
   | 'activeId'
   | 'browserFull'
@@ -94,9 +92,7 @@ type RailState = Pick<
   | 'boardAt'
   | 'sessionMapAt'
   | 'asides'
-  | 'asidePlacement'
-  | 'messagesOut'
-  | 'messagesPlacement'
+  | 'messagesAt'
 >
 
 const FULLS: readonly (readonly [PanelFacet, (s: RailState) => boolean])[] = [
@@ -133,8 +129,8 @@ const FLOATS: readonly (readonly [PanelFacet, (s: RailState) => boolean])[] = [
   ['tasks', (s) => s.tasksAt === 'float'],
   ['board', (s) => s.boardAt === 'float'],
   ['sessionMap', (s) => s.sessionMapAt === 'float'],
-  ['asides', (s) => s.asidePlacement === 'float' && !!s.activeId && !!s.asides[s.activeId]?.open],
-  ['messages', (s) => s.messagesPlacement === 'float' && s.messagesOut && !!s.activeId]
+  ['asides', (s) => !!s.activeId && s.asides[s.activeId]?.at === 'float'],
+  ['messages', (s) => s.messagesAt === 'float' && !!s.activeId]
 ]
 
 export function floatedFacet(s: RailState): PanelFacet | null {
@@ -214,7 +210,7 @@ export function workflowDrillId(
   return id && isWorkflowDrill(s, id) ? id : undefined
 }
 
-type TasksScreenState = Pick<State, 'tasksAt' | 'panelFacet' | 'dockCollapsed' | 'sideHidden' | 'activeId' | 'view' | 'reviewDocked' | 'placements'>
+type TasksScreenState = Pick<State, 'tasksAt' | 'panelFacet' | 'dockCollapsed' | 'sideHidden' | 'activeId' | 'view' | 'reviewDocked' | 'reviewFloat'>
 
 export function tasksDocked(s: Omit<TasksScreenState, 'tasksAt'>): boolean {
   return s.panelFacet === 'tasks' && panelOpen(s) && !reviewDockShown(s)
@@ -224,7 +220,7 @@ export function tasksOnScreen(s: TasksScreenState): boolean {
   return s.tasksAt !== null || tasksDocked(s)
 }
 
-type BoardScreenState = Pick<State, 'boardAt' | 'panelFacet' | 'dockCollapsed' | 'sideHidden' | 'activeId' | 'view' | 'reviewDocked' | 'placements'>
+type BoardScreenState = Pick<State, 'boardAt' | 'panelFacet' | 'dockCollapsed' | 'sideHidden' | 'activeId' | 'view' | 'reviewDocked' | 'reviewFloat'>
 
 export function boardDocked(s: Omit<BoardScreenState, 'boardAt'>): boolean {
   return s.panelFacet === 'board' && panelOpen(s) && !reviewDockShown(s)
@@ -248,10 +244,10 @@ export function messagesDocked(s: Omit<BoardScreenState, 'boardAt'>): boolean {
   return s.panelFacet === 'messages' && panelOpen(s) && !reviewDockShown(s)
 }
 
-export function messagesShown(s: Pick<State, 'messagesOut' | 'activeId' | 'view' | 'sideHidden'>): boolean {
-  return s.messagesOut && !!s.activeId && isDockShownView(s.view) && !s.sideHidden
+export function messagesShown(s: Pick<State, 'messagesAt' | 'activeId' | 'view' | 'sideHidden'>): boolean {
+  return !!s.messagesAt && !!s.activeId && isDockShownView(s.view) && !s.sideHidden
 }
 
-export function messagesOnScreen(s: DockedPanelState & Pick<State, 'messagesOut'>): boolean {
+export function messagesOnScreen(s: DockedPanelState & Pick<State, 'messagesAt'>): boolean {
   return messagesShown(s) || (messagesDocked(s) && isDockShownView(s.view))
 }

@@ -3,6 +3,7 @@ import { execFile } from 'child_process'
 import { existsSync, realpathSync } from 'fs'
 import { dirname, join } from 'path'
 import { promisify } from 'util'
+import { GitElsewhereError } from '../platform/checkout-roots'
 import { leadsAway } from '../platform/other-computer'
 import { programPath } from '../platform/program-path'
 import { assertGit } from './git-available'
@@ -64,6 +65,10 @@ const asks = (env: NodeJS.ProcessEnv): AskGit => async (cwd, args, input = '') =
 
 export async function pointsToOtherComputer(cwd: string): Promise<boolean> {
   return process.platform === 'win32' && checkPlaces(cwd, true, asks(process.env)).then(() => false, () => true)
+}
+
+export async function gitElsewhere(cwd: string): Promise<boolean> {
+  return process.platform === 'win32' && checkPlaces(cwd, true, asks(process.env)).then(() => false, (e: unknown) => e instanceof GitElsewhereError)
 }
 
 interface FilterSetting {

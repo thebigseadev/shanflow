@@ -29,7 +29,7 @@ import { ProjectAdmin } from './project-admin'
 import { VcsFacade } from './vcs-facade'
 import { PlanUsageReader } from './plan/plan-usage-reader'
 import { SessionReads } from './session-reads'
-import { SessionLifecycle } from './session-lifecycle'
+import { SessionLifecycle, type SessionLifecycleHost } from './session-lifecycle'
 import { buildLineage, type Lineage } from './lineage/lineage-wiring'
 import { ComposerReads } from './composer-reads'
 import { AppSkillReads } from './app-skill-reads'
@@ -65,12 +65,11 @@ export interface SessionCollaborators extends FeatureCoordinators {
 
 type TappedCollaborators = Omit<SessionCollaborators, 'limitContinue'>
 
-export interface SessionCollaboratorDeps {
+export interface SessionCollaboratorDeps extends Pick<SessionLifecycleHost, 'sweepSessionState' | 'onArchived'> {
   emit: (event: AgentEvent) => void
   ports: Ports
   onReviewSignal?: ((sessionId: string, phase: 'start' | 'recompute') => void) | undefined
   onTimelinePush?: ((projectId: string, body: TimelinePushBody) => void) | undefined
-  sweepSessionState: (sessionId: string) => void
   scheduleCore: ScheduleCoreRef
   toolCores: ProjectToolCores
 }
@@ -110,6 +109,7 @@ export function buildSessionCollaborators(
   const lifecycle = new SessionLifecycle(ports, {
     emit,
     sweepSessionState,
+    onArchived: deps.onArchived,
     engine: core.engine,
     worktrees: features.worktrees,
     rewindFilesCoordinator: features.rewindFilesCoordinator,

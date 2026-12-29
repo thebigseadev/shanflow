@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useLayoutEffect, useState, type RefObject } from 'react'
 import { layoutRect } from '../../../fontScale'
+import { panelStill } from './panelStill'
 
 export type ExpandStage = 'arm' | 'on' | 'out'
 
@@ -11,6 +12,7 @@ export function useExpandStage(active: boolean, slideOut = true): ExpandStage | 
   const [stage, setStage] = useState<ExpandStage | null>(null)
 
   useLayoutEffect(() => {
+    if (panelStill()) return void setStage(active ? 'on' : null)
     if (active) {
       setStage('arm')
       let raf2 = 0
@@ -35,7 +37,7 @@ export function useFullSlide(stage: ExpandStage | null, frame: RefObject<HTMLEle
   const phase = stage == null ? null : stage === 'out' ? 'out' : 'in'
   useLayoutEffect(() => {
     const el = frame.current
-    if (!phase || !el?.parentElement || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!phase || !el?.parentElement || panelStill() || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const box = layoutRect(el)
     const col = el.querySelector('.lt-split:not(.alone) > .lt-col')
     const travel = Math.min(layoutRect(el.parentElement).left - box.left, box.width - (col ? layoutRect(col).width : 0))

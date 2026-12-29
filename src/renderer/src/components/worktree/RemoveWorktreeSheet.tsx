@@ -30,6 +30,11 @@ export function wtFacts(f: WorktreeFacts): Fact[] {
   return facts
 }
 
+function reposLine(repos: readonly string[]): React.ReactNode {
+  const others = repos.length - 1
+  return richT(getT(), others ? 'chrome.wt.otherRepos' : 'chrome.wt.otherRepo', { folder: <code>{repos[0]}</code> }, { count: others })
+}
+
 function sessionFacts({ sessions, elsewhere, running }: WorktreeSessions, outside = false): Fact[] {
   if (!sessions) return []
   const t = getT()
@@ -66,6 +71,7 @@ export function RemoveWorktreeSheet({
   const flashHint = useStore((s) => s.flashHint)
   const going = useStore(useShallow((s) => worktreeSessions(s, worktree)))
   const work = wtFacts(facts)
+  const repos = facts.otherRepos ?? []
   const leaving = sessionFacts(going, worktree.outside)
   const t = useT()
   return (
@@ -80,15 +86,16 @@ export function RemoveWorktreeSheet({
         </span>
       }
       body={
-        work.length + leaving.length > 0 ? (
+        work.length + repos.length + leaving.length > 0 ? (
           <>
             {work.length > 0 && <div>{factsLine(work)}</div>}
+            {repos.length > 0 && <div>{reposLine(repos)}</div>}
             {leaving.length > 0 && <div>{factsLine(leaving)}</div>}
           </>
         ) : undefined
       }
       danger={{
-        label: t('common.remove'),
+        label: t(worktree.outside ? 'common.remove' : 'chrome.wt.remove'),
         title: t(
           worktree.outside ? 'chrome.wt.keepsAll' : worktree.createdBranch ? 'chrome.wt.deletesAll' : 'chrome.wt.keepsBranch'
         ),

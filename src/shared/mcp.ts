@@ -28,11 +28,6 @@ export function deniedMcpTools(configured: string[], sessionDisabled: string[]):
   return configured.filter((name) => !active.has(name)).map((name) => `${mcpToolPrefix(name)}*`)
 }
 
-export function mcpCliCommand(verb: 'login' | 'logout', name: string): string {
-  const arg = /^[\w.@:/-]+$/.test(name) ? name : `"${name.replace(/(["\\$`])/g, '\\$1')}"`
-  return `claude mcp ${verb} ${arg}`
-}
-
 export type McpDot ='off' | 'connected' | 'failed' | 'needs-auth' | 'connecting' | 'neutral'
 
 export function mcpDotState(

@@ -12,12 +12,12 @@ import type {
   UserNest
 } from '@shared/protocol'
 import { startFailedNote } from '@shared/nesting'
-import { bareCommand } from '@shared/slash-commands'
 import type { AgentRun, Ports, SteerControl } from '../../ports'
 import { liveSteering } from '../turn/live-steering'
 import type { SteerPush } from '../turn/turn-dispatch'
 import type { RecoveredSteer } from '../turn/turn-events'
 import type { OwnQueued, QueuedMessage, UnifiedQueue } from './message-queue'
+import { ownInjected } from './queue-view'
 import type { UnavailableCheck } from './engine-unavailable'
 import { boardReviewImages } from './board-review-delivery'
 import { SteerOrigins } from './steer-origins'
@@ -154,17 +154,7 @@ export class MessageDelivery {
 
   public deliverOwn(sessionId: string, own: OwnQueued, now = false): void {
     const willSteer = !!liveSteering(this.host, sessionId)
-    const command = bareCommand(own.text)
-    this.emit({
-      type: 'queue.injected',
-      sessionId,
-      clientMsgId: own.clientMsgId,
-      text: own.text,
-      ...(willSteer ? { steer: true } : {}),
-      ...(command ? { command } : {}),
-      ...(own.answer ? { answer: own.answer } : {}),
-      ...(own.restored ? { attachments: { images: own.images, files: own.files, pageNotes: own.pageNotes } } : {})
-    })
+    this.emit(ownInjected(sessionId, own, willSteer))
     if (willSteer) this.origins.record(sessionId, own.clientMsgId, { kind: 'own', item: own })
     const params = {
       attachments: { images: own.images, files: own.files, pageNotes: own.pageNotes },
@@ -259,14 +249,15 @@ export class MessageDelivery {
     const origin = this.origins.take(sessionId, steer.clientMsgId)
     if (origin?.kind === 'inbound') return this.queue.restoreInbound(sessionId, origin.msg)
     if (origin?.kind === 'own') return this.queue.restoreOwn(sessionId, origin.item)
-    const { clientMsgId, text, images, files, pageNotes, mention } = origin?.steer ?? steer
+    const { clientMsgId, text, images, files, pageNotes, mention, fromPhone } = origin?.steer ?? steer
     this.queue.enqueueOwn(sessionId, {
       clientMsgId,
       text,
       ...(images?.length ? { images } : {}),
       ...(files?.length ? { files } : {}),
       ...(pageNotes ? { pageNotes } : {}),
-      ...(mention ? { mention } : {})
+      ...(mention ? { mention } : {}),
+      ...(fromPhone ? { fromPhone } : {})
     })
   }
 

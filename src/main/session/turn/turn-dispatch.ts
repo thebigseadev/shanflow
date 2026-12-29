@@ -14,6 +14,7 @@ import { buildAttachedFilesMarker } from '@shared/attachments'
 import { formatPageNotes } from '@shared/page-notes'
 import { redactUrl } from '@shared/redact-url'
 import { bareCommand } from '@shared/slash-commands'
+import { imageCount } from '../messaging/queue-view'
 import { expandSendCommand } from '../messaging/send-command'
 import type { Ports, SteerControl, SteerWithdraw } from '../../ports'
 import type { TurnConfigResolver } from './turn-config'
@@ -49,6 +50,7 @@ export interface SendExtras {
   clientMsgId?: string | undefined
   delivery?: 'steer' | 'fresh' | 'auto' | 'queue' | undefined
   origin?: 'remote' | undefined
+  fromPhone?: true | undefined
   auto?: true | undefined
   keepHeldCards?: true | undefined
   now?: boolean | undefined
@@ -104,7 +106,7 @@ export class TurnDispatcher {
   ): Promise<SendReceipt> {
     const receipt = await this.route(sessionId, prompt, overrides, extras)
     if (extras.clientMsgId && receipt.kind !== 'command')
-      this.seams.emit({ type: 'prompt.sent', sessionId, clientMsgId: extras.clientMsgId, text: prompt, receipt: receipt.kind })
+      this.seams.emit({ type: 'prompt.sent', sessionId, clientMsgId: extras.clientMsgId, text: prompt, receipt: receipt.kind, ...sentImages(extras, receipt.kind) })
     return receipt
   }
 
@@ -142,7 +144,7 @@ export class TurnDispatcher {
     return running || this.starting.has(sessionId) || this.seams.messaging.isQueuePaused(sessionId)
   }
 
-  private queue(sessionId: string, text: string, { attachments, mention, clientMsgId }: SendExtras): SendReceipt {
+  private queue(sessionId: string, text: string, { attachments, mention, clientMsgId, fromPhone }: SendExtras): SendReceipt {
     dlog.info(`[${sessionId.slice(0, 8)}] sendPrompt → queued`)
     this.ports.usage?.count('turn.queued', engineDims(this.ports.sessionStore.getSession(sessionId)))
     this.registry.endCarriedHold(sessionId)
@@ -150,7 +152,8 @@ export class TurnDispatcher {
       clientMsgId: clientMsgId ?? randomUUID(),
       text,
       ...attachments,
-      mention
+      mention,
+      fromPhone
     })
     return QUEUED
   }
@@ -276,3 +279,6 @@ function withNoteImages(extras: SendExtras): PromptImage[] | undefined {
   const all = [...(extras.attachments?.images ?? []), ...(extras.attachments?.pageNotes?.images ?? [])]
   return all.length ? all : extras.attachments?.images
 }
+
+const sentImages = ({ attachments, fromPhone }: SendExtras, receipt: SendReceipt['kind']): { imageCount?: number; images?: PromptImage[] | undefined } =>
+  fromPhone && receipt !== 'queued' ? { ...imageCount(attachments), images: attachments?.images } : imageCount(attachments)

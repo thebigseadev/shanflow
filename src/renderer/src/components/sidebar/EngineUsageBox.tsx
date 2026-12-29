@@ -12,12 +12,11 @@ import { useT, getT } from '../../i18n'
 
 const log = trace('app')
 
-type View = 'line' | 'full' | 'hidden'
+type View = 'line' | 'full'
 const VIEW_KEY = 'planUsageView'
-const loadView = (): View => {
-  const v = localStorage.getItem(VIEW_KEY)
-  return v === 'full' || v === 'hidden' ? v : 'line'
-}
+const PICK_KEY = 'planUsagePick'
+const loadHidden = (): boolean => localStorage.getItem(VIEW_KEY) === 'hidden'
+const loadView = (): View => (localStorage.getItem(loadHidden() ? PICK_KEY : VIEW_KEY) === 'line' ? 'line' : 'full')
 
 interface Swap {
   from: AgentEngine
@@ -40,12 +39,17 @@ const hotNames = (engines: UsageEngine[], multi: boolean, onLine: LimitRow[] = [
 export function EngineUsageBox(): React.JSX.Element | null {
   const [view, setView] = useState<View>(loadView)
   const [swap, setSwap] = useState<Swap | null>(null)
-  const { engines, selected, multi } = useUsageEngines(view === 'full')
+  const [hidden, setHidden] = useState(loadHidden)
+  const [opened, setOpened] = useState(false)
+  const { engines, selected, multi } = useUsageEngines(opened)
   const t = useT()
-  const show = (next: View): void => {
-    log('plan-usage', { view: next })
-    localStorage.setItem(VIEW_KEY, next)
+  const show = (next: View, hide = false): void => {
+    log('plan-usage', { view: hide ? 'hidden' : next })
+    localStorage.setItem(VIEW_KEY, hide ? 'hidden' : next)
+    localStorage.setItem(PICK_KEY, next)
     setView(next)
+    setHidden(hide)
+    setOpened(next === 'full' && !hide)
     setSwap(null)
   }
   useEffect(() => {
@@ -68,37 +72,40 @@ export function EngineUsageBox(): React.JSX.Element | null {
   const folded = hotNames(engines, multi, line)[0]
   const row = <LimitLine meters={line} note={shown.note} engine={shown.engine} named={multi} age={shown.age} />
 
-  if (view === 'hidden') {
-    return (
-      <UsagePull caption={caption} why={shown.note?.join(' · ') ?? hotNames(engines, multi)[0]} folded={folded} onShow={show}>
-        {row}
-      </UsagePull>
-    )
-  }
-
   const onAreaClick = (e: React.MouseEvent): void => {
     const target = e.target as Element
     if (target.closest('.limits-x') || !target.closest('.limits-head, .limits-line')) return
     show(view === 'full' ? 'line' : 'full')
   }
-  return (
-    <section className="limits" data-state={view} data-multi={multi || undefined} aria-label={caption} onClick={onAreaClick}>
+  const contents = (
+    <>
       <UsageHead
         engine={multi ? shown.engine : undefined}
         caption={caption}
         full={view === 'full'}
         folded={view === 'line' ? folded : undefined}
-        onHide={() => show('hidden')}
+        raised={hidden}
+        onHide={() => show(view, true)}
       />
       {view === 'full' ? (
         <UsageFull
           shown={shown}
           others={multi ? engines.filter((e) => e !== shown) : []}
+          raised={hidden}
           onOpen={(to) => setSwap({ from: selected, to })}
         />
       ) : (
         row
       )}
+    </>
+  )
+  return hidden ? (
+    <UsagePull caption={caption} why={shown.note?.join(' · ') ?? hotNames(engines, multi)[0]} view={view} multi={multi} onShow={show}>
+      {contents}
+    </UsagePull>
+  ) : (
+    <section className="limits" data-state={view} data-multi={multi || undefined} aria-label={caption} onClick={onAreaClick}>
+      {contents}
     </section>
   )
 }
@@ -108,10 +115,11 @@ interface HeadProps {
   caption: string
   full: boolean
   folded: string | undefined
+  raised: boolean
   onHide: () => void
 }
 
-function UsageHead({ engine, caption, full, folded, onHide }: HeadProps): React.JSX.Element {
+function UsageHead({ engine, caption, full, folded, raised, onHide }: HeadProps): React.JSX.Element {
   const Mark = engine && ENGINE_MARK[engine]
   const t = useT()
   const expTitle = full ? t('common.showLess') : folded ? t('chrome.usage.showAllWhy', { why: folded }) : t('chrome.usage.showAll')
@@ -123,12 +131,20 @@ function UsageHead({ engine, caption, full, folded, onHide }: HeadProps): React.
         className={`limits-btn limits-exp${folded ? ' warn' : ''}`}
         aria-expanded={full}
         aria-controls="limitsMore"
+        tabIndex={raised ? -1 : undefined}
         data-tip={expTitle}
+        data-tip-above={full || undefined}
         aria-label={expTitle}
       >
         <ChevronUp />
       </button>
-      <button className="limits-btn limits-x" data-tip={t('chrome.usage.hide')} aria-label={t('chrome.usage.hide')} onClick={onHide}>
+      <button
+        className="limits-btn limits-x"
+        data-tip={t('chrome.usage.hide')}
+        data-tip-above={full || undefined}
+        aria-label={t('chrome.usage.hide')}
+        onClick={onHide}
+      >
         <Close aria-hidden="true" />
       </button>
     </div>
@@ -140,19 +156,19 @@ const PEEK_OPEN_MS = 200
 interface PullProps {
   caption: string
   why: string | undefined
-  folded: string | undefined
+  view: View
+  multi: boolean
   onShow: (view: View) => void
   children: React.ReactNode
 }
 
-function UsagePull({ caption, why, folded, onShow, children }: PullProps): React.JSX.Element {
+function UsagePull({ caption, why, view, multi, onShow, children }: PullProps): React.JSX.Element {
   const t = useT()
   const pull = useRef<HTMLButtonElement>(null)
   const [raised, setRaised] = useState(false)
   const fuse = useMemo(() => hoverFuse(setRaised, PEEK_OPEN_MS), [])
   useEffect(() => fuse.cancel, [fuse])
   const focused = (): boolean => pull.current!.matches(':focus-visible')
-  const showAll = folded && t('chrome.usage.showAllWhy', { why: folded })
   return (
     <section
       className="limits"
@@ -164,23 +180,20 @@ function UsagePull({ caption, why, folded, onShow, children }: PullProps): React
     >
       <div className="limits-peek">
         <div
-          className="limits-up"
+          className="limits limits-up"
+          data-state={view}
+          data-multi={multi || undefined}
           onMouseDown={(e) => e.preventDefault()}
-          onClick={(e) => onShow((e.target as Element).closest('.limits-exp') ? 'full' : 'line')}
+          onClick={(e) => onShow((e.target as Element).closest('.limits-exp') ? 'full' : view)}
         >
           {children}
-          {showAll && (
-            <button className="limits-btn limits-exp warn" tabIndex={-1} data-tip={showAll} aria-label={showAll}>
-              <ChevronUp />
-            </button>
-          )}
         </div>
       </div>
       <button
         ref={pull}
         className={`limits-pull${why ? ' warn' : ''}`}
         aria-label={why ? t('chrome.usage.showWhy', { why }) : t('chrome.usage.show')}
-        onClick={() => onShow('line')}
+        onClick={() => onShow(view)}
         onFocus={() => focused() && setRaised(true)}
         onBlur={() => setRaised(false)}
       >
@@ -194,12 +207,13 @@ function UsagePull({ caption, why, folded, onShow, children }: PullProps): React
 interface FullProps {
   shown: UsageEngine
   others: UsageEngine[]
+  raised: boolean
   onOpen: (engine: AgentEngine) => void
 }
 
-function UsageFull({ shown, others, onOpen }: FullProps): React.JSX.Element {
+function UsageFull({ shown, others, raised, onOpen }: FullProps): React.JSX.Element {
   return (
-    <div className="limits-more" id="limitsMore">
+    <div className="limits-more" id="limitsMore" inert={raised}>
       <div className="eng-wins">
         {shown.note && <ReachedNote note={shown.note} />}
         {byGroup(shown.rows).map((rows) => (

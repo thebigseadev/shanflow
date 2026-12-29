@@ -2,6 +2,7 @@
 import type { Session } from '@shared/protocol'
 import { trace } from '../../components/lib/trace'
 import type { Slice } from './kit'
+import { toConversation } from '../to-conversation'
 import { usage } from '../../usage'
 
 const log = trace('store')
@@ -52,7 +53,7 @@ export const createSearchSlice: Slice<SearchSlice> = (set, get) => ({
       log('unarchive-on-open', { sid: sessionId })
       await s.restoreSession(sessionId)
     }
-    await get().openFromHistory(sessionId)
+    await toConversation(get, () => get().openFromHistory(sessionId))
   },
 
   async openAtPassage(sessionId, anchor, ordinal) {

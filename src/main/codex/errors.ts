@@ -1,9 +1,14 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { CODEX_CREDENTIALS_REJECTED_MESSAGE, CODEX_LOGIN_EXPIRED_MESSAGE, CODEX_SIGNED_OUT_MESSAGE } from '@shared/codex'
+import {
+  CODEX_CREDENTIALS_REJECTED_MESSAGE,
+  CODEX_LOGIN_EXPIRED_MESSAGE,
+  CODEX_SIGNED_OUT_MESSAGE,
+  CODEX_TOO_LARGE_MESSAGE
+} from '@shared/codex'
 import { FOLDER_GONE } from '@shared/folder-gone'
 import type { FailureKind, TurnFailure } from '@shared/protocol'
 import { isContextError } from '../transcript'
-import { authRejected } from './auth-facts'
+import { authRejected, httpStatusOf } from './auth-facts'
 import type { BinarySource } from './env'
 import { RpcError } from './server/rpc'
 import type { TurnError } from './server/protocol/v2/TurnError'
@@ -160,6 +165,7 @@ export function turnErrorCopy(err: TurnError | null): FailureCopy {
     const text = info === 'unauthorized' ? LOGIN_EXPIRED_MESSAGE : CREDENTIALS_REJECTED_MESSAGE
     return { text, mapped: true, failure: 'auth', authReason: info === 'unauthorized' ? 'expired' : 'rejected' }
   }
+  if (httpStatusOf(info) === 413) return { text: CODEX_TOO_LARGE_MESSAGE, mapped: true, failure: 'other' }
   if (CHATGPT_MODEL_REFUSED.test(err.message)) return { text: err.message, mapped: false, failure: 'model' }
   const known = typeof info === 'string' ? TURN_ERRORS[info] : undefined
   return known ?? { text: err.message, mapped: false, failure: isContextError(err.message) ? 'context' : 'other' }

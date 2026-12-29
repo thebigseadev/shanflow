@@ -29,6 +29,9 @@ const SENDER_AWARE: Partial<Record<CommandName, number>> = {
   unwatchViewerFile: 1
 } satisfies { [K in SenderAware]: Parameters<Api[K]>['length'] }
 
+const SENDS: ReadonlySet<CommandName> = new Set(['sendPrompt', 'runCommand', 'sendQueuedNow', 'deliverInbound'])
+const sends = (name: CommandName, args: unknown[]): boolean => SENDS.has(name) || (name === 'setQueuePaused' && args[1] !== true)
+
 export interface SenderPolicy {
   commandAllowed(senderId: number, name: CommandName): boolean
   ptyInputAllowed(senderId: number): boolean
@@ -37,7 +40,8 @@ export interface SenderPolicy {
 export function registerIpcChannels(
   handlers: HandlerMap,
   ptyInput: (msg: unknown, senderId: number) => void,
-  senders: SenderPolicy
+  senders: SenderPolicy,
+  sessionTrusted: (sessionId: string) => boolean
 ): void {
   ipcMain.handle(CHANNELS.invoke, async (event, name: CommandName, args: unknown[]) => {
     if (!isTrustedSender(event, `invoke '${name}'`)) throw new Error('Rejected: untrusted sender frame')
@@ -45,6 +49,7 @@ export function registerIpcChannels(
       ipcLog.error(`rejected invoke '${name}': not on this tool window's list`)
       throw new Error(`Rejected: '${name}' is not on this window's list`)
     }
+    if (sends(name, args) && !sessionTrusted(args[0] as string)) throw new Error(`Rejected: '${name}' in a project that is not trusted yet`)
     const handler = handlers[name]
     if (!handler) throw new Error(`Unknown command: ${name}`)
     const call = handler as (...a: unknown[]) => unknown

@@ -16,6 +16,6 @@ export async function runsOwnCommands(folders: readonly string[]): Promise<boole
 }
 
 export async function unlessOwnCommands<T>(folders: readonly string[], open: () => Promise<T>): Promise<T> {
-  if (await runsOwnCommands(folders)) throw new Error('left to the Send, as the project has files that can run commands')
+  if (await runsOwnCommands(folders)) throw new Error('left to the Send, as an added folder has files that can run commands')
   return open()
 }

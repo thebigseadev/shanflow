@@ -7,7 +7,7 @@ import type { AgentEngine, PermissionMode } from '@shared/protocol'
 import { Shield, ShieldOff, Check, Lock } from '../icons'
 import { ModelEffortPills } from './ModelEffortPills'
 import { pillEngine, pillMode } from './engine-models'
-import { NEXT_TURN, appliesNextTurn, currentMode, modesFor, noWayBack } from './mode-options'
+import { NEXT_TURN, appliesNextTurn, currentMode, modesFor } from './mode-options'
 import { networkTitleSuffix, shownNetwork } from './network-options'
 import { useDropdown } from './useDropdown'
 import { useOptionCascade } from './useOptionCascade'
@@ -43,13 +43,11 @@ export function ControlPills({
 }) {
   const t = useT()
   const engine = useStore(pillEngine)
-  const storedMode = useStore(pillMode)
+  const current = currentMode(engine, useStore(pillMode))
+  const mode = current.value
   const running = useStore((s) => turnRunning(s, s.activeId))
   const review = useStore((s) => s.sessions.find((x) => x.id === s.activeId)?.readOnly === 'review')
   const network = useStore(shownNetwork)
-  const current = currentMode(engine, storedMode)
-  const mode = current.value
-  const lost = noWayBack(t, engine, storedMode)
   const modes = modesFor(engine)
   const { setOption, scope } = useOptionCascade()
 
@@ -130,7 +128,6 @@ export function ControlPills({
                   </button>
                 )
               })}
-              {lost && <div className="perm-foot">{lost}</div>}
               {allNext && (
                 <>
                   <div className="dropdown-sep" />

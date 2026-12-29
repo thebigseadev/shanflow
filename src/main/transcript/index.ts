@@ -18,8 +18,8 @@ export {
   transcriptFrames,
   type TrailingBytes
 } from './read'
+export { COMPACT_CONTINUATION_PREFIX, isCompactNote, isCompactSummary, isKeptCopy, opensAsSummary } from './compact-note-frame'
 export {
-  COMPACT_CONTINUATION_PREFIX,
   classifyQueuedCommandFrame,
   classifyUserFrame,
   isInterruptNotice,

@@ -22,18 +22,19 @@ import { MdImage } from './prose/MdImage'
 import { MermaidBlock } from './prose/MermaidBlock'
 import { BoardRefContext, BoardRefLink, type BoardRefAttrs } from './prose/BoardRefLink'
 import { remarkBoardRefs } from './prose/remark-board-refs'
+import { remarkCellBreaks } from './prose/remark-cell-breaks'
 import { remarkChatBreaks } from './prose/remark-chat-breaks'
 import { ThreadLink, type LeadAttrs } from './prose/ThreadLink'
 import { newSpawnState, rehypeStreamSpawn, SETTLE_LINGER_MS, syncSpawnMount } from './prose/stream-spawn'
 import { useRevealedText } from './prose/useRevealedText'
 import { useThrottledText } from './prose/useThrottledText'
 import { useReportDrain } from './prose/reveal-drain'
-import { closeOpenMarks, holdOpenAddress } from './prose/close-open-marks'
+import { closeOpenMarks, holdOpenAddress, holdOpenItem } from './prose/close-open-marks'
 import { threadShown } from './prose/thread-shown'
 import { useThreadSession } from './thread-scope'
 import { useT } from '../../i18n'
 
-export const REMARK_PLUGINS = [remarkGfm, remarkChatBreaks]
+export const REMARK_PLUGINS = [remarkGfm, remarkChatBreaks, remarkCellBreaks]
 const DOC_REMARK_PLUGINS = [remarkGfm]
 const REPLY_REMARK_PLUGINS: Options['remarkPlugins'] = [...REMARK_PLUGINS, remarkBoardRefs]
 const LIVE_REPLY_REMARK_PLUGINS: Options['remarkPlugins'] = [...REMARK_PLUGINS, [remarkBoardRefs, { live: true }]]
@@ -152,8 +153,12 @@ function MarkdownLink({
   'data-sa': sa,
   'data-dur': dur,
   'data-board-item': item,
-  'data-board-topic': topic
-}: ComponentProps<'a'> & LeadAttrs & BoardRefAttrs) {
+  'data-board-topic': topic,
+  'data-footnote-ref': note,
+  'data-footnote-backref': noteBack
+}: ComponentProps<'a'> & LeadAttrs & BoardRefAttrs & { 'data-footnote-ref'?: true; 'data-footnote-backref'?: string }) {
+  if (note) return children
+  if (noteBack !== undefined) return <span hidden>{children}</span>
   const lead = { className, style, 'data-sa': sa, 'data-dur': dur }
   if (item !== undefined || topic !== undefined)
     return (
@@ -200,7 +205,7 @@ function HugeText({ text }: { text: string }) {
 
 export { RENDER_THROTTLE_MS } from './prose/useThrottledText'
 
-const partialSource = (src: string, live: boolean): string => closeOpenMarks(live ? holdOpenAddress(src) : src)
+const partialSource = (src: string, live: boolean): string => closeOpenMarks(live ? holdOpenItem(holdOpenAddress(src)) : src)
 
 const liveMounted = new Set<string>()
 const FRESH_MAX = 200

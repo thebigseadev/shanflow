@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { codexAgentSessionId, codexThreadId } from '@shared/codex'
 import { logger } from '../platform/logger'
-import type { ForkFate, RewindFate } from '../ports'
+import type { FolderTrusted, ForkFate, RewindFate } from '../ports'
 import { folderKey, type GuidedThreads } from './adopted-threads'
 import { classifyRpcError } from './errors'
 import type { CodexThreadsAccess } from './history'
 import type { TurnWorkStore } from './m3-seams'
+import { reopenConfig } from './project-trust'
 import type { ThreadTurnsListResponse } from './server/protocol/v2/ThreadTurnsListResponse'
 import type { RpcConnection } from './server/rpc'
 
@@ -24,7 +25,8 @@ export class CodexThreadRewind {
   public constructor(
     private readonly access: CodexThreadsAccess,
     private readonly turnWork?: TurnWorkStore | undefined,
-    private readonly guided?: Pick<GuidedThreads, 'delete'> | undefined
+    private readonly guided?: Pick<GuidedThreads, 'delete'> | undefined,
+    private readonly folderTrusted: FolderTrusted = () => false
   ) {}
 
   public async forkBefore(agentSessionId: string, anchor: string | undefined): Promise<ForkFate> {
@@ -57,7 +59,7 @@ export class CodexThreadRewind {
       await rpc.request('thread/revert', { threadId, beforeTurnId })
     } catch (err) {
       if (classifyRpcError(err) !== 'not-found') throw err
-      await rpc.request('thread/resume', { threadId, excludeTurns: true })
+      await rpc.request('thread/resume', { threadId, excludeTurns: true, ...(await reopenConfig(rpc, threadId, this.folderTrusted)) })
       await rpc.request('thread/revert', { threadId, beforeTurnId })
       await release(rpc, threadId)
     }
@@ -69,7 +71,7 @@ export class CodexThreadRewind {
 
   private async fork(rpc: RpcConnection, agentSessionId: string, lastTurnId: string | undefined, dropped: ReadonlySet<string>): Promise<ForkFate> {
     const threadId = codexThreadId(agentSessionId)
-    const { thread } = await rpc.request('thread/fork', { threadId, ...(lastTurnId ? { lastTurnId } : {}), excludeTurns: true })
+    const { thread } = await rpc.request('thread/fork', { threadId, ...(lastTurnId ? { lastTurnId } : {}), excludeTurns: true, ...(await reopenConfig(rpc, threadId, this.folderTrusted)) })
     await release(rpc, thread.id)
     const forked = codexAgentSessionId(thread.id)
     const work = this.turnWork

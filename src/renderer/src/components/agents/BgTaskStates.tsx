@@ -224,7 +224,7 @@ function BgTaskResult({
           <span className="eyebrow">{t('schedules.bg.result.returned')}</span>
           {formatDuration(settledMs) && <span className="rmeta">{formatDuration(settledMs)}</span>}
         </div>
-        <div className="bt-response-body">
+        <div className="bt-response-body agent-detail-body">
           <MarkdownText text={result} />
         </div>
       </div>
@@ -246,7 +246,7 @@ function BgTaskResult({
         </span>
         {formatDuration(settledMs) && <span className="rmeta">{formatDuration(settledMs)}</span>}
       </summary>
-      <div className="bt-result-body">
+      <div className="bt-result-body agent-detail-body">
         <MarkdownText text={body} />
       </div>
     </details>

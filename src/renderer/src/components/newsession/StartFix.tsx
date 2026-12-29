@@ -47,7 +47,7 @@ const LABEL: Record<Fix, MessageKey> = {
 function tipFor(kind: StartFixKind, s: State): string {
   const [engine, fix] = parse(kind)
   if (fix === 'sign-in') return getT()('chrome.startFix.notSignedIn', { engine: ENGINE_NAME[engine] })
-  if (fix === 'key') return `${kind === 'claude-key' ? ANTHROPIC_KEY_REFUSED_TITLE : CODEX_SIGN_IN_TITLE.key}.`
+  if (fix === 'key') return `${kind === 'claude-key' ? ANTHROPIC_KEY_REFUSED_TITLE : getT()(CODEX_SIGN_IN_TITLE.key)}.`
   return (engineReason(s.engineAuth[engine]!) ?? '').replace(/`/g, '')
 }
 

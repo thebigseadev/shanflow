@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { join } from 'path'
 import { BrowserWindow, type WebContents } from 'electron'
-import { CHANNELS, type FileOpenRequest, type FindInPageOptions } from '@shared/protocol'
+import { CHANNELS, type FileOpenRequest, type FindInPageOptions, type ViewerProject } from '@shared/protocol'
 import { SenderFileWatchers } from '../file-viewer/viewer-watch'
 import { admitDemo, containDemo } from '../file-viewer/demo-guest'
 import {
@@ -10,16 +10,26 @@ import {
   openLinksExternally,
   quitOnCtrlQ,
   revealWindow,
-  sharedWindowOptions
+  sharedWindowOptions,
+  wearTitleBarGround
 } from './window-shared'
 import { forwardAppChords } from '../menu/forward-app-chords'
-import { viewerWindowClosed, viewerWindowOpened } from './viewer-windows'
+import { viewerWindowClosed, viewerWindowOf, viewerWindowOpened, viewerWindowShows } from './viewer-windows'
 import { TOOL_WINDOW_MIN } from './tool-window-size'
+import { keepViewerFrame, viewerFrame } from './viewer-frames'
+import { ViewerGitFeed, type ViewerGitDeps } from './viewer-git'
 
 let fileViewerWindow: BrowserWindow | null = null
 let shownPage: WebContents | null = null
 let viewerReady = false
 let pendingOpen: FileOpenRequest | null = null
+let shownProject: ViewerProject | undefined
+
+let git: ViewerGitFeed
+
+export function wireFileViewerWindow(deps: ViewerGitDeps): void {
+  git = new ViewerGitFeed(deps, (g) => fileViewerWindow?.webContents.send(CHANNELS.viewerGit, g))
+}
 
 const fileWatchers = new SenderFileWatchers(CHANNELS.fileChanged)
 
@@ -32,11 +42,10 @@ function createFileViewerWindow(): void {
   fileViewerWindow = new BrowserWindow({
     ...base,
     webPreferences: { ...base.webPreferences, webviewTag: true },
-    width: TOOL_WINDOW_MIN.width,
-    height: 820,
-    minWidth: TOOL_WINDOW_MIN.width,
-    minHeight: TOOL_WINDOW_MIN.height
+    ...viewerFrame('files', { width: TOOL_WINDOW_MIN.width, height: 820 })
   })
+  keepViewerFrame('files', fileViewerWindow)
+  wearTitleBarGround(fileViewerWindow, 'card-2')
 
   hardenWebviewAttach(fileViewerWindow.webContents)
   blockReloadAccelerators(fileViewerWindow.webContents)
@@ -50,6 +59,7 @@ function createFileViewerWindow(): void {
     fileViewerWindow = null
     viewerReady = false
     pendingOpen = null
+    git.stop()
   })
 
   openLinksExternally(fileViewerWindow.webContents)
@@ -89,24 +99,41 @@ function surfaceFileViewer(): void {
   fileViewerWindow.focus()
 }
 
+export function closeFileViewerOf(projectId: string): void {
+  if (viewerWindowOf('files') === projectId) fileViewerWindow?.close()
+}
+
+export function renameFilesProject(projectId: string, name: string): void {
+  if (viewerWindowOf('files') !== projectId || !shownProject) return
+  shownProject = { ...shownProject, name }
+  fileViewerWindow?.webContents.send(CHANNELS.fileOpen, { project: shownProject } satisfies FileOpenRequest)
+}
+
 export function openFileViewer(req: FileOpenRequest): void {
-  if (!fileViewerWindow) {
+  const opens = !fileViewerWindow
+  if (opens) createFileViewerWindow()
+  if (req.project) viewerWindowShows('files', (shownProject = req.project).id)
+  if (!fileViewerWindow || opens) {
     pendingOpen = req
-    createFileViewerWindow()
     return
   }
   surfaceFileViewer()
   if (viewerReady) {
-    fileViewerWindow.webContents.send(CHANNELS.fileOpen, req)
+    deliver(fileViewerWindow, req)
   } else {
     pendingOpen = req
   }
 }
 
+function deliver(win: BrowserWindow, req: FileOpenRequest): void {
+  win.webContents.send(CHANNELS.fileOpen, req)
+  if (req.project?.sessionId) git.show(req.project.sessionId)
+}
+
 export function markViewerReady(): void {
   viewerReady = true
   if (pendingOpen && fileViewerWindow) {
-    fileViewerWindow.webContents.send(CHANNELS.fileOpen, pendingOpen)
+    deliver(fileViewerWindow, pendingOpen)
   }
   pendingOpen = null
 }

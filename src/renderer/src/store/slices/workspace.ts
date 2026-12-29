@@ -20,12 +20,13 @@ import { trace } from '../../components/lib/trace'
 import type { EventHandlers, Slice, StoreGet, StoreSet } from './kit'
 import { keptIds } from '../kept-ids'
 import { workspaceEdits, type WorkspaceEdits } from './workspace-edits'
+import { folderTrust, type FolderTrustSlice } from './folder-trust'
 import { usage } from '../../usage'
 
 const api = window.api
 const log = trace('store')
 
-export interface WorkspaceSlice extends WorkspaceEdits {
+export interface WorkspaceSlice extends WorkspaceEdits, FolderTrustSlice {
   projects: Project[]
   projectLinks: ProjectLink[]
   groups: Group[]
@@ -42,7 +43,7 @@ export interface WorkspaceSlice extends WorkspaceEdits {
   playgroundPicked: boolean
 
   addProject(): Promise<void>
-  addProjectAt(path: string): Promise<void>
+  addProjectsAt(paths: string[]): Promise<void>
   openFirstRunForm(ready: readonly AgentEngine[]): void
   pickPlayground(): void
   ensurePlayground(): Promise<Project>
@@ -87,6 +88,14 @@ function listed(set: StoreSet, get: StoreGet, project: Project, via: UsageDimVal
   }))
 }
 
+async function addFolders(set: StoreSet, get: StoreGet, via: UsageDimValue<'via'>, paths?: string[]): Promise<void> {
+  const { projects, ask } = await api.addProject(paths)
+  for (const project of projects) listed(set, get, project, via)
+  if (!ask) return
+  const yes = await get().askFolderTrust(ask)
+  for (const project of await api.answerFolderTrust(ask.id, yes)) listed(set, get, project, via)
+}
+
 function dropProject(set: StoreSet, get: StoreGet, id: ProjectId): void {
   forgetSessions(set, get, new Set(get().sessions.filter((x) => x.projectId === id).map((x) => x.id)))
   set((s) => {
@@ -116,6 +125,7 @@ function dropProject(set: StoreSet, get: StoreGet, id: ProjectId): void {
 
 export const createWorkspaceSlice: Slice<WorkspaceSlice> = (set, get, store) => ({
   ...workspaceEdits(set, get),
+  ...folderTrust(set, get),
   projects: [],
   projectLinks: [],
   groups: [],
@@ -133,14 +143,10 @@ export const createWorkspaceSlice: Slice<WorkspaceSlice> = (set, get, store) => 
 
   async addProject() {
     log('api.addProject')
-    const project = await api.addProject()
-    if (project) listed(set, get, project, 'picker')
+    await addFolders(set, get, 'picker')
   },
 
-  addProjectAt: async (path) => {
-    const project = await api.addProject(path)
-    if (project) listed(set, get, project, 'drop')
-  },
+  addProjectsAt: (paths) => addFolders(set, get, 'drop', paths),
 
   openFirstRunForm: (ready) => {
     log('first-run-form', { ready: ready.join(',') })

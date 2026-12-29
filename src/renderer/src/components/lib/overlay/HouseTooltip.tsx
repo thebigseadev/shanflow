@@ -104,10 +104,10 @@ export function HouseTooltip(): React.JSX.Element | null {
     const r = partPointedAt(shown.el, shown.pointerY)
     const [left, top, width, height] = [r.left / z, r.top / z, r.width / z, r.height / z]
     const [w, h] = [tip.offsetWidth, tip.offsetHeight]
-    const below = top + height + 6 + h + 8 > window.innerHeight / z ? top - h - 6 : top + height + 6
+    const above = shown.el.hasAttribute('data-tip-above') || top + height + 6 + h + 8 > window.innerHeight / z
     const [x, y] = shown.el.closest('.prail')
       ? [left - w - 8, top + (height - h) / 2]
-      : [Math.min(Math.max(8, shown.el.hasAttribute('data-tip-end') ? left + width - w : left + (width - w) / 2), window.innerWidth / z - w - 8), below]
+      : [Math.min(Math.max(8, shown.el.hasAttribute('data-tip-end') ? left + width - w : left + (width - w) / 2), window.innerWidth / z - w - 8), above ? top - h - 6 : top + height + 6]
     tip.style.left = `${x}px`
     tip.style.top = `${y}px`
   }, [shown])

@@ -17,11 +17,25 @@ export const isDev = !!process.env['ELECTRON_RENDERER_URL'] && !app.isPackaged
 
 export const TITLEBAR_HEIGHT = 38
 
-export function titleBarOverlay(dark: boolean): TitleBarOverlayOptions {
+const GROUNDS = {
+  sidebar: { dark: '#1b222b', light: '#f5f4f0' },
+  panel: { dark: '#12161c', light: '#fcfcfa' },
+  'card-2': { dark: '#171d25', light: '#f6f5f1' }
+}
+export type TitleBarGround = keyof typeof GROUNDS
+const groundOf = new WeakMap<BrowserWindow, TitleBarGround>()
+
+export function titleBarOverlay(dark: boolean, ground: TitleBarGround = 'sidebar'): TitleBarOverlayOptions {
   const height = TITLEBAR_HEIGHT - 1
   return dark
-    ? { color: '#1b222b', symbolColor: '#9ba7b4', height }
-    : { color: '#f5f4f0', symbolColor: '#5b636d', height }
+    ? { color: GROUNDS[ground].dark, symbolColor: '#9ba7b4', height }
+    : { color: GROUNDS[ground].light, symbolColor: '#5b636d', height }
+}
+
+export function wearTitleBarGround(win: BrowserWindow, ground: TitleBarGround): void {
+  if (process.platform !== 'win32') return
+  groundOf.set(win, ground)
+  win.setTitleBarOverlay(titleBarOverlay(nativeTheme.shouldUseDarkColors, ground))
 }
 
 function titleBarOptions(): BrowserWindowConstructorOptions {
@@ -33,8 +47,8 @@ function titleBarOptions(): BrowserWindowConstructorOptions {
 export function followThemeOnTitleBars(): void {
   if (process.platform !== 'win32') return
   nativeTheme.on('updated', () => {
-    const overlay = titleBarOverlay(nativeTheme.shouldUseDarkColors)
-    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.setTitleBarOverlay(overlay)
+    for (const w of BrowserWindow.getAllWindows())
+      if (!w.isDestroyed()) w.setTitleBarOverlay(titleBarOverlay(nativeTheme.shouldUseDarkColors, groundOf.get(w)))
   })
 }
 

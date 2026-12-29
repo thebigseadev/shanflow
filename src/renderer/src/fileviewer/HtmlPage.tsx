@@ -8,6 +8,13 @@ import { useT } from '../i18n'
 
 interface WebviewElement extends HTMLElement {
   getWebContentsId(): number
+  insertCSS(css: string): Promise<string>
+}
+
+function findMarks(): string {
+  const token = (name: string): string => getComputedStyle(document.documentElement).getPropertyValue(name)
+  return `::search-text { background-color: ${token('--selection')}; color: currentcolor }
+::search-text:current { background-color: ${token('--accent')}; color: ${token('--accent-contrast')} }`
 }
 
 export function HtmlPage({ content, onBrowse }: { content: FileContent; onBrowse?: ((path: string) => void) | undefined }): React.JSX.Element {
@@ -29,7 +36,10 @@ export function HtmlPage({ content, onBrowse }: { content: FileContent; onBrowse
   }, [path, content])
   const ref = useCallback((el: WebviewElement | null) => {
     if (!el) return undefined
-    const ready = (): void => setGuest(el.getWebContentsId())
+    const ready = (): void => {
+      setGuest(el.getWebContentsId())
+      void el.insertCSS(findMarks())
+    }
     el.addEventListener('dom-ready', ready)
     return () => el.removeEventListener('dom-ready', ready)
   }, [])

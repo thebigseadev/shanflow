@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { sessionEngine } from '@shared/engines'
+import { codexSignInLine, firstSentence } from '@shared/codex'
 import type { AgentEvent, Session } from '@shared/protocol'
 import { AGY_SIGN_IN_TITLE, AGY_VERIFY_TITLE, CODEX_SIGN_IN_TITLE, claudeAuthTitle, codexSignInKind } from '@shared/sign-in-title'
 import type { Ports, SessionStore, TurnNotices } from '../../ports'
@@ -29,7 +30,9 @@ async function failureLine(session: Session, { error = '', authReason }: TurnFac
     case 'antigravity': return authReason === 'verify' ? AGY_VERIFY_TITLE : AGY_SIGN_IN_TITLE
     case 'codex': {
       const kind = codexSignInKind(authReason, authReason === 'rejected' && await deps.codexApiKeyLogin())
-      return kind ? CODEX_SIGN_IN_TITLE[kind] : error
+      if (kind) return mainT().t(CODEX_SIGN_IN_TITLE[kind])
+      const line = codexSignInLine(error, mainT().t)
+      return line ? firstSentence(line) : error
     }
   }
 }

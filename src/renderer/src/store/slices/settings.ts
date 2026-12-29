@@ -95,6 +95,7 @@ export interface SettingsSlice extends ConversationLimitsSlice {
   permissionMode: PermissionMode
   thinking: ThinkingMode
   autoCompactIdle: boolean
+  autoCompactBackground: boolean
   autoCompactCeiling: number
   suggestNextSteps: boolean
   autoContinueAtReset: boolean
@@ -142,6 +143,7 @@ export interface SettingsSlice extends ConversationLimitsSlice {
   setModel(m: ModelId): void
   setPermissionMode(m: PermissionMode): void
   setAutoCompactIdle(on: boolean): void
+  setAutoCompactBackground(on: boolean): void
   setAutoCompactCeiling(tokens: number): void
   setSuggestNextSteps(on: boolean): void
   setAutoContinueAtReset(on: boolean): void
@@ -180,6 +182,7 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get, store) => ({
   permissionMode: DEFAULT_SETTINGS.permissionMode,
   thinking: DEFAULT_SETTINGS.thinking,
   autoCompactIdle: true,
+  autoCompactBackground: true,
   autoCompactCeiling: 0,
   suggestNextSteps: true,
   autoContinueAtReset: true,
@@ -350,6 +353,10 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get, store) => ({
   setAutoCompactIdle: (autoCompactIdle) => {
     set({ autoCompactIdle })
     bestEffort(api.saveSettings({ autoCompactIdle }), 'saveSettings')
+  },
+  setAutoCompactBackground: (autoCompactBackground) => {
+    set({ autoCompactBackground })
+    bestEffort(api.saveSettings({ autoCompactBackground }), 'saveSettings')
   },
   setAutoCompactCeiling: (autoCompactCeiling) => {
     set({ autoCompactCeiling })

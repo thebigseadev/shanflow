@@ -81,3 +81,9 @@ export function holdOpenAddress(src: string): string {
   if (line.endsWith('](') || (line.match(/`/g)?.length ?? 0) % 2 === 1) return src
   return src.slice(0, at)
 }
+
+const OPEN_ITEM = /\n[ \t>]*(?:[-*+]|\d+[.)])[ \t]*(?:\[(?:[ xX]\]?)?[ \t]*)?$/
+
+export function holdOpenItem(src: string): string {
+  return inFence(src) ? src : src.replace(OPEN_ITEM, '\n')
+}

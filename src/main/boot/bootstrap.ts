@@ -14,12 +14,18 @@ import {
 } from './flavor'
 import { adoptUserDataDir } from './user-data-dir'
 import { capHttpCaches } from './http-cache-cap'
+import { refusesDebugPort } from './debug-port'
 import { stayBehind } from './hidden-run'
 import { loadDotenv } from './load-dotenv'
 import { answerPtyHelper } from './pty-helper'
 import { projectScheme } from '../browser/electron/project-files'
 import { demoScheme } from '../file-viewer/demo-protocol'
 import { logger } from '../platform/logger'
+
+if (refusesDebugPort(app.isPackaged, (name) => app.commandLine.hasSwitch(name))) {
+  console.error('ShanFlow: a debugging port needs the file an administrator creates for it')
+  app.exit(1)
+}
 
 stayBehind()
 protocol.registerSchemesAsPrivileged([demoScheme, projectScheme])

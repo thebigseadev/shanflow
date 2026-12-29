@@ -3,6 +3,7 @@ import type { PlanStep } from '@shared/protocol'
 import { UPDATE_PLAN_TOOL } from '@shared/tool-kind'
 import type { TranscriptFrame } from '../history/transcript-frame'
 import { extractText } from '../tool-format'
+import { isKeptCopy } from './compact-note-frame'
 import { applyPlanUpdate } from './plan-update'
 import { dedupeTranscriptFrames, pruneDeadBranches, transcriptFrames } from './read'
 import { yieldToEventLoop } from './stream'
@@ -193,7 +194,7 @@ export class TaskPlanAccumulator {
 
 function feedFrame(plan: TaskPlanAccumulator, frame: TranscriptFrame): void {
   const content = frame.message?.content
-  if (!Array.isArray(content)) return
+  if (!Array.isArray(content) || isKeptCopy(frame)) return
   for (const block of content) {
     if (frame.type === 'assistant' && block?.type === 'tool_use')
       plan.onToolUse(block.name ?? '', block.id ?? '', block.input)

@@ -2,7 +2,9 @@
 import { asideSpent } from '@shared/protocol'
 import type { AsideState, State } from './types'
 
-export const asideOpen = (s: State): boolean => s.asidePlacement !== 'dock' && !!s.activeId && !!s.asides[s.activeId]?.open
+export const asideAt = (s: State): AsideState['at'] => (s.activeId && s.asides[s.activeId]?.at) || null
+
+export const asideOpen = (s: State): boolean => asideAt(s) !== null
 
 export const asideTokens = (st: AsideState | undefined): number =>
   st ? st.list.reduce((t, a) => t + asideSpent(a), st.deletedTokens) : 0

@@ -11,7 +11,7 @@ export function useListSplit(
   tool: ListTool,
   placement: WidePlacement,
   open: boolean,
-  at: { itemKey?: unknown; host?: string } = {}
+  at: { itemKey?: unknown; host?: string; routerEsc?: boolean } = {}
 ): { stop: ListStop; probe: ReactNode } {
   const { itemKey } = at
   const [host, probe] = useProbeHost(at.host)
@@ -24,7 +24,7 @@ export function useListSplit(
     list: toolListWidth(tool),
     open,
     itemKey,
-    routerEsc: placement === 'window'
+    routerEsc: at.routerEsc ?? placement === 'window'
   })
   return { stop, probe }
 }

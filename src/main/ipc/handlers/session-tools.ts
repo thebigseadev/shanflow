@@ -12,7 +12,7 @@ const safeName = (title: string): string => title.replace(/[\\/:*?"<>|]/g, '-').
 
 export function sessionToolHandlers(
   ctx: HandlerContext
-): HandlersFor<'addSessionDir' | 'removeSessionDir' | 'pickFolder' | 'exportSession' | 'listOutputStyles' | 'readSkillDoctor'> {
+): HandlersFor<'addSessionDir' | 'removeSessionDir' | 'pickFolder' | 'askNewSessionFolder' | 'exportSession' | 'listOutputStyles' | 'readSkillDoctor'> {
   const setDirs = (sessionId: string, dirs: string[]): string[] => {
     const { extraDirs: _, ...session } = ctx.sessionStore.getSession(sessionId)!
     ctx.sessionStore.upsertSession(dirs.length ? { ...session, extraDirs: dirs } : session)
@@ -25,7 +25,11 @@ export function sessionToolHandlers(
   return {
     addSessionDir: async (sessionId: string, path?: string) => {
       const dir = (path ? resolveDirInput(path) : null) ?? (await pickDir())
-      return dir ? setDirs(sessionId, withDir(ctx.sessionStore.getSession(sessionId)!.extraDirs, dir)) : null
+      if (!dir) return null
+      const { projectId, extraDirs } = ctx.sessionStore.getSession(sessionId)!
+      const dirs = withDir(extraDirs, dir)
+      const ask = extraDirs?.includes(dir) ? undefined : ctx.manager.projectAdmin.trust.addToSession(projectId, dir, () => void setDirs(sessionId, dirs))
+      return ask ? { dirs, ask } : { dirs }
     },
     removeSessionDir: (sessionId: string, dir: string) =>
       setDirs(sessionId, withoutDir(ctx.sessionStore.getSession(sessionId)!.extraDirs, dir)),
@@ -34,6 +38,7 @@ export function sessionToolHandlers(
       if (dir) ctx.manager.composerReads.folderPicked(dir)
       return dir
     },
+    askNewSessionFolder: (dir: string) => ctx.manager.projectAdmin.trust.addToNewSession(dir) ?? null,
     exportSession: async (sessionId: string) => {
       const session = ctx.sessionStore.getSession(sessionId)
       if (!session) return null

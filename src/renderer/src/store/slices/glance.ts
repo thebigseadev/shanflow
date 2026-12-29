@@ -41,7 +41,7 @@ export function resolveAndNote(
 export function viewerProject(s: Pick<State, 'sessions' | 'projects' | 'activeId'>): ViewerProject | undefined {
   const pid = s.sessions.find((x) => x.id === s.activeId)?.projectId
   const p = s.projects.find((x) => x.id === pid)
-  return p && { id: p.id, name: p.name, path: filesRoot(s, pid)!, worktree: filesWorktree(s, pid) }
+  return p && { id: p.id, name: p.name, path: filesRoot(s, pid)!, worktree: filesWorktree(s, pid), sessionId: s.activeId! }
 }
 
 export const createGlanceSlice: Slice<GlanceSlice> = (set, get) => ({

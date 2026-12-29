@@ -37,7 +37,7 @@ export function fingerprintProvider(fp: string): unknown {
   }
 }
 
-const CACHE_NEUTRAL = ['bypass', 'skills', 'enableFileCheckpointing', 'fallbackModel']
+const CACHE_NEUTRAL = ['bypass', 'skills', 'enableFileCheckpointing', 'fallbackModel', 'trusted']
 
 export function cachePrefixChanged(oldFp: string, newFp: string): boolean {
   if (oldFp === newFp) return false
@@ -62,7 +62,7 @@ function skillsKey(cfg: TurnConfig): unknown {
   return cfg.skills === undefined ? null : [...cfg.skills]
 }
 
-const SPAWN_FLAGS = ['connectorsOff', 'chrome', 'chromeExtension', 'nextStepsOff', 'board', 'sessionMap'] as const
+const SPAWN_FLAGS = ['trusted', 'connectorsOff', 'chrome', 'chromeExtension', 'nextStepsOff', 'board', 'sessionMap'] as const
 
 export function turnConfigFingerprint(cfg: TurnConfig): string {
   const user = cfg.userMcpServers ?? {}

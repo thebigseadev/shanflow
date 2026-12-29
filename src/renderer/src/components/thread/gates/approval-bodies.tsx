@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { ReactNode } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import type { DangerKind, FileChange, PermissionRequest } from '@shared/protocol'
 import { callValues, FILES_WITH_CHANGES, withCodes } from '@shared/card-values'
 import { langFromExt } from '@shared/file-lang'
@@ -8,7 +8,9 @@ import { PathRow } from '../actions/ActionBody'
 import { Delta } from '../actions/StatusMarks'
 import { useT } from '../../../i18n'
 import { richT } from '../../../i18n/rich'
-import { commandText, cwdMeta, dangerText, deletesOnlySome, grantsNetwork, writerNote } from './approval-copy'
+import { isCommand } from './allow-choices'
+import { commandText, cwdMeta, dangerText, deletesOnlySome, grantsNetwork, terminalTool, writerNote } from './approval-copy'
+import { CommandText, PlainText, ScriptText, type CardText } from './CardCode'
 import { ClampedWell, ValuesWell } from './CardWells'
 import { editDelta } from './edit-delta'
 import { Codes, HiddenNote, WarnMark } from './HiddenCodes'
@@ -17,12 +19,21 @@ import { siteParts } from './site-copy'
 export const listsInput = ({ approvalKind, toolName, detail }: PermissionRequest): boolean =>
   approvalKind === undefined && (toolName.startsWith('mcp__') || detail.startsWith('{"'))
 
+const watchesCommand = ({ approvalKind, toolName, detail }: PermissionRequest): boolean =>
+  approvalKind === undefined && toolName === 'Monitor' && detail.startsWith('$ ')
+
+function textIn(request: PermissionRequest): ComponentType<CardText> {
+  if (request.approvalKind === 'browserScript') return ScriptText
+  const inTerminal = request.approvalKind === 'terminal' && terminalTool(request) === 'run_in_terminal'
+  return inTerminal || isCommand(request) || watchesCommand(request) ? CommandText : PlainText
+}
+
 function CommandBody({ request }: { request: PermissionRequest }) {
   const t = useT()
   if (listsInput(request)) return <ValuesWell values={callValues(request.input)} />
   return (
     <>
-      <ClampedWell text={commandText(request.detail)} />
+      <ClampedWell text={commandText(request.detail)} as={textIn(request)} />
       {request.cwd && (
         <div className="dc-note perm-meta">
           <Codes text={cwdMeta(request.cwd)} />
@@ -66,7 +77,7 @@ function SiteBody({ request }: { request: PermissionRequest }) {
 }
 
 function DetailBody({ request }: { request: PermissionRequest }) {
-  return <ClampedWell text={request.detail} />
+  return <ClampedWell text={request.detail} as={textIn(request)} />
 }
 
 function SubAgentBody({ request }: { request: PermissionRequest }) {
@@ -178,6 +189,7 @@ export function ApprovalBody({ request }: { request: PermissionRequest }) {
       return <McpBody request={request} />
     case 'browserSite':
       return <SiteBody request={request} />
+    case 'browserScript':
     case 'browserUpload':
     case 'terminal':
       return <DetailBody request={request} />
@@ -185,8 +197,6 @@ export function ApprovalBody({ request }: { request: PermissionRequest }) {
       return <SubAgentBody request={request} />
     case 'browserProfile':
       return <InsteadOf label={request.detail} />
-    case 'browserScript':
-      return <ClampedWell text={request.detail} />
     default:
       return <CommandBody request={request} />
   }

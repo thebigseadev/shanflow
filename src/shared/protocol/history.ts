@@ -26,6 +26,7 @@ export type HistoryItem =
       id?: string
       text: string
       images?: string[]
+      imageCount?: number
       attachedFiles?: string[]
       pastedSizes?: Record<string, number>
       pastedPaths?: Record<string, string>
@@ -43,6 +44,7 @@ export type HistoryItem =
       board?: BoardReviewNote
       answer?: QuestionAnswer
       commandsUnasked?: PermissionMode
+      folderNotAdded?: true
     }
   | { kind: 'nest-record'; id?: string; record: StoredNestRecord }
   | { kind: 'wake'; id?: string; tasks: WakeTask[]; at?: number; work?: ReplayedWork }
@@ -91,6 +93,7 @@ export interface SubAgentMeta {
   model?: string
   tokens?: number
   durationMs?: number
+  durationIsMessageSpan?: true
 }
 
 export type TaskStatus = 'pending' | 'running' | 'paused' | TaskEndStatus

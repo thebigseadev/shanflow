@@ -38,6 +38,7 @@ export interface TurnRequest {
   wake?: WakeTask[] | undefined
   now?: boolean | undefined
   composed?: RecoveredSteer | undefined
+  idleCompaction?: boolean | undefined
 }
 
 export interface TurnRunnerParts {
@@ -70,7 +71,7 @@ export class TurnRunner {
   }
 
   public runTurn(req: TurnRequest): void {
-    const { sessionId, prompt, perCall, images } = req
+    const { sessionId, prompt, perCall, images, idleCompaction } = req
     const session = requireSession(this.ports, sessionId)
     if (this.registry.isRunning(sessionId)) {
       throw new Error('A turn is already running for this session.')
@@ -90,7 +91,7 @@ export class TurnRunner {
     letGoneConversationGo(this.ports, session)
     if (isUntitled(session.title)) session.title = placeholderTitle(prompt)
     const autoContinued = req.continuation?.autoContinued ?? false
-    this.beginTurn(session, { prompt, perCall, images, autoContinued, predictedReason }, config.model, fingerprint)
+    this.beginTurn(session, { prompt, perCall, images, autoContinued, predictedReason, idleCompaction }, config.model, fingerprint)
     this.warmPark.recordFingerprint(sessionId, fingerprint)
     rlog.info(
       `[${sessionId.slice(0, 8)}] runTurn → FRESH spawn, model=${config.model} resume=${session.agentSessionId ? 'yes' : 'fresh'}`
@@ -197,7 +198,7 @@ export class TurnRunner {
       this.warmPark.clearFingerprint(sessionId)
     }
     const continuation = { autoContinued: !corpse || ctx.autoContinued, carry }
-    this.runTurn({ sessionId, prompt: ctx.prompt, perCall: ctx.perCall, images: ctx.images, continuation })
+    this.runTurn({ sessionId, prompt: ctx.prompt, perCall: ctx.perCall, images: ctx.images, continuation, idleCompaction: ctx.idleCompaction })
   }
 
   private adoptParked(session: Session, fingerprint: string, model: ModelId): AgentRun | null {
@@ -206,7 +207,7 @@ export class TurnRunner {
   }
 
   private adoptRun(run: AgentRun, fingerprint: string, req: TurnRequest, predictedReason?: ColdWriteReason): void {
-    const { sessionId, prompt, perCall, images } = req
+    const { sessionId, prompt, perCall, images, idleCompaction } = req
     this.idlePark.clearIdleDefer(sessionId)
     this.registry.setRun(sessionId, run)
     this.ports.usage?.peak('sessions.running', this.registry.runCount())
@@ -222,7 +223,7 @@ export class TurnRunner {
     const autoContinued = req.continuation?.autoContinued ?? false
     this.beginTurn(
       session,
-      { prompt, perCall, images, autoContinued, predictedReason, adoptPending: true },
+      { prompt, perCall, images, autoContinued, predictedReason, adoptPending: true, idleCompaction },
       opts.model,
       fingerprint
     )

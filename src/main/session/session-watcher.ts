@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { basename, join } from 'path'
-import { mkdirSync, watch, type FSWatcher } from 'fs'
 import type { AgentEvent, AtRiskEntry } from '@shared/protocol'
 import type { PresenceMonitor, SessionStore } from '../ports'
+import { watchFolder } from '../platform/folder-watch'
 import { logger } from '../platform/logger'
 import { encodeProjectDir, projectsRoot } from '../transcript'
 
@@ -14,7 +14,7 @@ export function projectsInTranscriptDir(projects: ReadonlyArray<{ id: string; pa
 }
 
 export class SessionWatcher {
-  private watchers: FSWatcher[] = []
+  private stopWatching: Array<() => void> = []
   private presenceInterval?: NodeJS.Timeout
   private presenceDebounce?: NodeJS.Timeout
   private refreshTimer?: NodeJS.Timeout
@@ -35,35 +35,18 @@ export class SessionWatcher {
   ) {}
 
   public start(): void {
-    try {
-      mkdirSync(this.presence.sessionsDir, { recursive: true })
-      this.watchers.push(watch(this.presence.sessionsDir, () => this.schedulePresence()))
-    } catch (e) {
-      wlog.warn(`presence watch failed: ${e instanceof Error ? e.message : e}`)
-    }
-    this.presenceInterval = setInterval(() => this.emitPresence(), 5000)
-
-    const root = projectsRoot()
-    try {
-      mkdirSync(root, { recursive: true })
-      this.watchers.push(
-        watch(root, { recursive: true }, (_evt, filename) => {
-          if (filename) this.onProjectsFsEvent(filename.toString())
-        })
+    this.stopWatching = [
+      watchFolder(this.presence.sessionsDir, { log: wlog, label: 'presence', create: true }, () => this.schedulePresence()),
+      watchFolder(projectsRoot(), { log: wlog, label: 'transcript', create: true, recursive: true }, (name) =>
+        this.onProjectsFsEvent(name)
       )
-    } catch (e) {
-      wlog.warn(`transcript watch failed: ${e instanceof Error ? e.message : e}`)
-    }
+    ]
+    this.presenceInterval = setInterval(() => this.emitPresence(), 5000)
   }
 
   public stop(): void {
-    for (const w of this.watchers) {
-      try {
-        w.close()
-      } catch {
-      }
-    }
-    this.watchers = []
+    for (const stop of this.stopWatching) stop()
+    this.stopWatching = []
     if (this.presenceInterval) clearInterval(this.presenceInterval)
     if (this.presenceDebounce) clearTimeout(this.presenceDebounce)
     if (this.refreshTimer) clearTimeout(this.refreshTimer)

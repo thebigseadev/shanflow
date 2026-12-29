@@ -16,19 +16,18 @@ export function useTerminalLink(terminalId: string | null): string | null {
   return link !== null && link.id === terminalId ? link.url : null
 }
 
-export function BrowserLink({ link }: { link: string }): React.JSX.Element {
+export function PageLinks({ link }: { link: string }): React.JSX.Element {
   const { copied, copy } = useCopyFeedback(() => link)
   const t = useT()
   return (
-    <p className="si-small">
-      {t('settings.signIn.browserDidntOpen')}{' '}
+    <>
       <a className="si-link" href={link} target="_blank" rel="noreferrer">
         {t('settings.signIn.openPage')}
       </a>
-      {' · '}
+      <span className="si-dot">·</span>
       <button type="button" className="si-link" onClick={copy}>
         {copied ? t('common.copied') : t('settings.signIn.copyLink')}
       </button>
-    </p>
+    </>
   )
 }

@@ -28,10 +28,13 @@ export function withoutAttachments(e: AgentEvent): AgentEvent {
       const { attachments: _, ...rest } = e
       return rest
     }
+    case 'prompt.sent':
     case 'message.injected': {
       const { images: _, ...rest } = e
       return rest
     }
+    case 'sync.prompt':
+      return { ...e, item: counted(e.item) }
     case 'action.started':
       return { ...e, action: withoutImages(e.action) }
     case 'action.updated':
@@ -41,8 +44,11 @@ export function withoutAttachments(e: AgentEvent): AgentEvent {
   }
 }
 
+const counted = (item: Extract<HistoryItem, { kind: 'user' }>): Extract<HistoryItem, { kind: 'user' }> =>
+  item.images?.length ? { ...withoutImages(item), imageCount: item.images.length } : item
+
 export function withoutPictures(item: HistoryItem): HistoryItem {
-  if (item.kind === 'user') return withoutImages(item)
+  if (item.kind === 'user') return counted(item)
   return item.kind === 'action' ? { ...item, card: withoutImages(item.card) } : item
 }
 

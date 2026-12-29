@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import type { AgentEngine, EngineState, ModelId, PermissionMode, ScheduleDraft, ThinkingMode } from '@shared/protocol'
 import { ENGINE_NAME, capsOf, isExternalEngine, sessionEngine } from '@shared/engines'
-import { runMode, startMode, switchedMode } from '@shared/modes'
+import { runMode, switchedMode } from '@shared/modes'
 import { engineDefaults } from '@shared/options'
 import { modeWord } from '@shared/session-words'
 import { useShallow } from 'zustand/react/shallow'
@@ -11,7 +11,7 @@ import { ENGINE_MARK, GitBranch, Shield, ShieldOff } from '../icons'
 import { modelShortLabel } from '../lib/model-label'
 import { appTierOf, engineModels, newViewEngine, offeredEngines } from '../composer/engine-models'
 import { isWorkflowTier, rungsFor, effortPillLabel } from '../composer/effort-rungs'
-import { modesFor, noWayBack } from '../composer/mode-options'
+import { modesFor } from '../composer/mode-options'
 import { BLOCKING_STATES, STATUS_WORD } from '../engines/engine-copy'
 import { engineStateWord } from '../engines/engine-words'
 import type { State } from '../../store/types'
@@ -38,7 +38,7 @@ export function useRunsOn(draft: ScheduleDraft): { value: RunsOn; opened: RunsOn
     engine,
     model: draft.model ?? defaults.model,
     effort: draft.effort ?? defaults.thinking,
-    mode: draft.permissionMode ?? startMode(engine, settings?.permissionMode ?? appMode)
+    mode: runMode(engine, draft.permissionMode ?? settings?.permissionMode ?? appMode)
   }
   const [opened] = useState(value)
   return { value, opened }
@@ -161,8 +161,6 @@ export function ModePill({ draft, value, onDraft }: BarProps) {
   const m = useMenuTrigger()
   const modes = modesFor(value.engine)
   const bypass = value.mode === 'bypass'
-  const shown = runMode(value.engine, value.mode)
-  const lost = noWayBack(t, value.engine, value.mode)
   const tip = t(bypass ? 'schedules.form.modeBypassTip' : 'schedules.form.modeTip')
   return (
     <>
@@ -176,16 +174,15 @@ export function ModePill({ draft, value, onDraft }: BarProps) {
           {modes.map((x) => (
             <OptionRow
               key={x.value}
-              on={x.value === shown}
+              on={x.value === value.mode}
               onPick={() => {
                 m.close()
-                if (x.value !== shown) onDraft({ ...draft, permissionMode: x.value })
+                onDraft({ ...draft, permissionMode: x.value })
               }}
             >
               {x.short}
             </OptionRow>
           ))}
-          {lost && <div className="perm-foot">{lost}</div>}
         </PickMenu>
       )}
     </>

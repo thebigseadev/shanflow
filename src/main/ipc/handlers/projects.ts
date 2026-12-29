@@ -7,7 +7,10 @@ import { join } from 'node:path'
 import type { Project } from '@shared/protocol'
 import { playgroundPath } from '@shared/playground'
 import { logger } from '../../platform/logger'
+import type { FolderTrust } from '../../session/folder-trust'
 import type { HandlerContext, HandlersFor } from '../handler-context'
+import { closeFileViewerOf, renameFilesProject } from '../../windows/file-viewer-window'
+import { sendReviewNames } from '../../windows/review-window'
 import { mainT } from '../../i18n/main-translator'
 
 const plog = logger('projects')
@@ -31,6 +34,7 @@ export async function removeProjects(ctx: HandlerContext, projectIds: readonly s
     ctx.manager.projectAdmin.removeProject(projectId)
     ctx.requests.forgetProject(projectId)
     ctx.toolWindows.closeForProject(projectId)
+    closeFileViewerOf(projectId)
   }
 }
 
@@ -40,17 +44,17 @@ const isFolder = (path: string): Promise<boolean> =>
     () => false
   )
 
-async function chooseFolder(ctx: HandlerContext): Promise<string | null> {
+async function chooseFolder(ctx: HandlerContext): Promise<string[]> {
   const result = await dialog.showOpenDialog(ctx.getMainWindow()!, {
     properties: ['openDirectory', 'createDirectory'],
     title: mainT().t('main.dialog.addProjectFolder.title')
   })
-  return result.canceled ? null : (result.filePaths[0] ?? null)
+  return result.canceled ? [] : result.filePaths
 }
 
-async function listProject(ctx: HandlerContext, path: string): Promise<Project> {
+async function listProject(ctx: HandlerContext, path: string, ...trustedRoot: [string?]): Promise<Project> {
   await ctx.manager.projectAdmin.noteFolder(path)
-  const project = ctx.manager.projectAdmin.addProject(path)
+  const project = ctx.manager.projectAdmin.addProject(path, ...trustedRoot)
   ctx.manager.mcp.primeApproval(project.id)
   ctx.reconcileLocalHistory()
   return project
@@ -73,6 +77,8 @@ export function projectHandlers(
 ): HandlersFor<
   | 'listProjects'
   | 'addProject'
+  | 'askProjectTrust'
+  | 'answerFolderTrust'
   | 'ensurePlayground'
   | 'isFolderEmpty'
   | 'renameProject'
@@ -80,17 +86,27 @@ export function projectHandlers(
   | 'listProjectLinks'
   | 'setProjectLinks'
 > {
+  const trust = (): FolderTrust => ctx.manager.projectAdmin.trust
+  const list = (path: string, root?: string): Promise<Project> => listProject(ctx, path, root)
   return {
     listProjects: () => ctx.manager.projectAdmin.listProjects(),
     listProjectLinks: () => ctx.projectLinkStore.listLinks(),
     setProjectLinks: (projectId, partnerIds) => ctx.projectLinkStore.setLinksFor(projectId, partnerIds),
-    addProject: async (path?: string) => {
-      const picked = path ? ((await isFolder(path)) ? path : null) : await chooseFolder(ctx)
-      return picked ? listProject(ctx, picked) : null
+    addProject: async (paths?: string[]) => {
+      if (!paths) return trust().add(await chooseFolder(ctx), list)
+      const folders = await Promise.all(paths.map(isFolder))
+      return trust().add(paths.filter((_, i) => folders[i]), list)
     },
+    askProjectTrust: (projectId: string) => trust().ask(projectId),
+    answerFolderTrust: (askId: string, yes: boolean) => trust().answer(askId, yes, list),
     ensurePlayground: () => ensurePlayground(ctx),
     isFolderEmpty: async (path: string) => (await readdir(path).catch(() => [])).every((n) => n.startsWith('.')),
-    renameProject: (projectId: string, name: string) => ctx.manager.projectAdmin.renameProject(projectId, name),
+    renameProject: (projectId: string, name: string) => {
+      ctx.manager.projectAdmin.renameProject(projectId, name)
+      ctx.toolWindows.sendNames()
+      sendReviewNames()
+      renameFilesProject(projectId, name)
+    },
     removeProject: (projectId: string) => removeProjects(ctx, [projectId])
   }
 }

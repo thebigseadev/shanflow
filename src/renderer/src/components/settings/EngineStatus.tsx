@@ -5,7 +5,7 @@ import { ENGINE_NAME, isExternalEngine } from '@shared/engines'
 import { engineStateWord } from '../engines/engine-words'
 import { getT, useT } from '../../i18n'
 import { useStore } from '../../store'
-import { claudeKeyRefused, claudeKeySaved, claudeNeedsSetUp, claudeSignedOut } from '../../store/sign-in-state'
+import { claudeKeyRefused, claudeKeySaved, claudeSignedOut } from '../../store/sign-in-state'
 import { ENGINE_MARK } from '../icons/engine'
 import { planShort } from '../engines/pay-line'
 
@@ -41,7 +41,6 @@ function externalStatus(engine: ExternalEngine, auth: EngineAuth | undefined): {
 
 export function useEngineStatus(engine: AgentEngine): { label?: string | undefined; warn: boolean; why?: string } {
   const signedOut = useStore(claudeSignedOut)
-  const setUp = useStore(claudeNeedsSetUp)
   const onKey = useStore(claudeKeySaved)
   const refused = useStore(claudeKeyRefused)
   const claude = useStore((s) => s.account.claude)
@@ -50,7 +49,6 @@ export function useEngineStatus(engine: AgentEngine): { label?: string | undefin
   if (isExternalEngine(engine)) return externalStatus(engine, auth)
   if (refused) return { label: t('settings.key.turnedDown'), warn: true, why: t('settings.key.refused') }
   if (onKey) return { label: t('settings.account.apiKey'), warn: false }
-  if (setUp) return { label: engineStateWord('codex', 'missing'), warn: false }
   return signedOut ? { label: t('settings.account.signedOut'), warn: true } : { label: claudePlanLabel(claude), warn: false }
 }
 

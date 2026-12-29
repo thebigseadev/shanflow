@@ -1,13 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { join } from 'path'
-import { app, BrowserWindow, screen, type Input, type Rectangle, type WebContents, type WebPreferences } from 'electron'
+import { app, BrowserWindow, type Input, type WebContents, type WebPreferences } from 'electron'
 import { CHANNELS, type ToolPush, type ToolWindowTool } from '@shared/protocol'
 import type { ToolWindowEnd, ToolWindowFocus, ToolWindowFrame, ToolWindowHandle, ToolWindowHost, ToolWindowOpenRequest } from '../ports'
 import { getMainWindow } from './main-window'
 import { blockReloadAccelerators, isDev, openLinksExternally, revealWindow, sharedWindowOptions } from './window-shared'
 import { TOOL_WINDOW_MIN } from './tool-window-size'
-
-const FIRST_OPEN_OFFSET = 48
+import { openingFrame } from './opening-frame'
 
 const isHeadless = (): boolean => process.env.E2E_HEADLESS === '1'
 
@@ -40,27 +39,6 @@ class ElectronToolWindow implements ToolWindowHandle {
   public push(push: ToolPush): void {
     if (this.win.isDestroyed() || this.win.webContents.isDestroyed()) return
     this.win.webContents.send(CHANNELS.toolPush, push)
-  }
-}
-
-function intersects(a: Rectangle, b: Rectangle): boolean {
-  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
-}
-
-function openingFrame(request: ToolWindowOpenRequest): Partial<Rectangle> {
-  const saved = request.savedFrame
-  if (saved && screen.getAllDisplays().some((d) => intersects(d.workArea, saved))) return saved
-  const main = getMainWindow()
-  if (!main || main.isDestroyed()) return { width: request.width, height: request.height }
-  const from = main.getBounds()
-  const area = screen.getDisplayMatching(from).workArea
-  const width = Math.min(request.width, area.width)
-  const height = Math.min(request.height, area.height)
-  return {
-    x: Math.min(from.x + FIRST_OPEN_OFFSET, area.x + area.width - width),
-    y: Math.min(from.y + FIRST_OPEN_OFFSET, area.y + area.height - height),
-    width,
-    height
   }
 }
 

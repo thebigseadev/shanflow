@@ -2,9 +2,11 @@
 import { randomUUID } from 'crypto'
 import { asAgentSessionId, sessionRoot, type AgentEngine, type AgentEvent } from '@shared/protocol'
 import { sessionEngine } from '@shared/engines'
-import type { AgentReport, AppToolServer, CommandsEnded, ModeInEffect, Ports, RunCallbacks, SubAgentCallbacks, TurnCompleteInfo } from '../../ports'
+import type { AgentReport, AppToolServer, CommandsEnded, CompactNote, ModeInEffect, Ports, RunCallbacks, SubAgentCallbacks, TurnCompleteInfo } from '../../ports'
 import { buildTaskNotification } from '../../transcript'
+import { BackgroundNote } from '../compact/background-note'
 import type { CompactionWindowResolver } from '../compact/compaction-window'
+import { nearLimitFor } from '../plan/near-limit-walls'
 import type { RunRegistry } from '../run-registry'
 import type { EngineWorkflows } from '../workflows/engine-workflows'
 import type { CrossAgentHost, CrossAgents } from '../cross-agent/cross-agents'
@@ -22,12 +24,15 @@ type RunCallbackPorts = Pick<
   Ports,
   | 'browser'
   | 'claudeSkills'
+  | 'compactNoteAddOn'
   | 'computer'
   | 'computerHost'
   | 'diagramValidator'
   | 'files'
   | 'interrupted'
+  | 'nearLimitLedger'
   | 'projectStore'
+  | 'providers'
   | 'remoteBridge'
   | 'sessionStore'
   | 'settings'
@@ -54,7 +59,7 @@ export class RunCallbackFactory {
 
   public constructor(
     private readonly ports: RunCallbackPorts,
-    config: TurnConfigResolver,
+    private readonly config: TurnConfigResolver,
     private readonly seams: TurnSeams,
     private readonly parts: RunCallbackParts
   ) {
@@ -87,6 +92,7 @@ export class RunCallbackFactory {
       onTurnComplete: (info) => this.turnComplete(sessionId, info),
       onStartFailed: () => this.ports.usage?.count('engine.startFailed', { engine: this.engineOf(sessionId) }),
       ...this.subAgentCallbacks(sessionId),
+      compactNote: this.compactNote(sessionId),
       onInterruptedPartial: (id, text) => {
         const s = this.ports.sessionStore.getSession(sessionId)
         if (s?.agentSessionId) this.ports.interrupted.record(s.agentSessionId, id, text)
@@ -116,6 +122,20 @@ export class RunCallbackFactory {
     this.ports.settings.saveSessionOptions(sessionId, { permissionMode: mode })
     this.emit({ type: 'sessions.refreshed' })
     this.emit({ type: 'note.added', sessionId, note: { id: 'mode-in-effect:' + randomUUID(), kind: 'mode', mode, asked, refused } })
+  }
+
+  private compactNote(sessionId: string): CompactNote | undefined {
+    const { compactNoteAddOn: addOn, nearLimitLedger, providers, sessionStore, settings } = this.ports
+    const isOn = (): boolean => settings.getSettings().autoCompactBackground
+    if (!addOn || this.engineOf(sessionId) !== 'claude' || !isOn()) return undefined
+    const isNearLimit = (): boolean => {
+      const session = sessionStore.getSession(sessionId)
+      if (!session || !nearLimitLedger || providers?.hasKey('claude')) return false
+      return nearLimitFor(nearLimitLedger.list(), 'claude', this.config.effectiveOptions(session).model, Date.now())
+    }
+    const { registry } = this.parts
+    const isIdleCompaction = (): boolean => registry.isRunning(sessionId) && !!registry.ctx(sessionId)?.idleCompaction
+    return { addOn, rules: new BackgroundNote({ isOn, isNearLimit, isIdleCompaction }) }
   }
 
   private engineOf(sessionId: string): AgentEngine {

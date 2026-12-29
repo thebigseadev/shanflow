@@ -11,9 +11,10 @@ interface SessionClosedDeps {
 
 export const sessionClosed =
   ({ toolWindows, watchRegistry }: SessionClosedDeps) =>
-  (sessionId: string): void => {
-    forgetSession(sessionId)
+  (sessionId: string, archived = false): void => {
     closeReviewWindowIfBound(sessionId)
     toolWindows.closeForSession(sessionId)
+    if (archived) return
+    forgetSession(sessionId)
     watchRegistry.drop(sessionId)
   }

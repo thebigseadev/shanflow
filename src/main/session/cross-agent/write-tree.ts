@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import type { AgentEngine } from '@shared/protocol'
+import { holdsWork } from '@shared/worktree-work'
 import type { WorktreeGitService } from '../../ports'
 
 type TreeGit = Pick<WorktreeGitService, 'agentRepo' | 'add' | 'seed' | 'facts' | 'remove'>
@@ -23,12 +24,12 @@ export async function openWriteTree(git: TreeGit, root: string, engine: AgentEng
   const finish = async (): Promise<string> => {
     try {
       const facts = await git.facts(cwd, branch, head)
-      const { uncommittedFiles, untrackedFiles, files, additions, deletions } = facts
-      if (!uncommittedFiles && !untrackedFiles && !facts.branchOnlyCommits && (await git.agentRepo?.(cwd))?.head === head) {
+      const { uncommittedFiles, untrackedFiles, files, additions, deletions, otherRepos } = facts
+      if (!holdsWork(facts) && (await git.agentRepo?.(cwd))?.head === head) {
         await git.remove(root, cwd, { force: false, deleteBranch: branch })
         return 'No changes. The temporary worktree was removed.'
       }
-      return `${label}. ${files} tracked files changed (+${additions} -${deletions}), ${uncommittedFiles} uncommitted, ${untrackedFiles} untracked.`
+      return `${label}. ${files} tracked files changed (+${additions} -${deletions}), ${uncommittedFiles} uncommitted, ${untrackedFiles} untracked.${otherRepos ? ` Separate Git repositories inside it (contents not counted above): ${otherRepos.join(', ')}.` : ''}`
     } catch {
       return label + '. Check the worktree manually. Git could not finish the inspection or cleanup.'
     }

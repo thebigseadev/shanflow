@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useId, useRef, useState, type ReactNode } from 'react'
 import type { StartChoice, StartProposal, StartSetup } from '@shared/protocol'
-import { useClampOverflow } from '../../lib/useClampOverflow'
+import { useClampOverflow, useFindOpens } from '../../lib/useClampOverflow'
 import { withInlineCode } from './DecisionCard'
 import { StartFacts, UnavailableLine } from './StartFacts'
 import { StartOptions } from './StartOptions'
@@ -62,6 +62,7 @@ function BriefQuote({ brief }: { brief: string }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const overflows = useClampOverflow(ref, brief)
+  useFindOpens(ref, () => setOpen(true))
   return (
     <>
       <div ref={ref} className={open ? 'dc-quote' : 'dc-quote clamped'}>

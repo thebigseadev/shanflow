@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { create } from 'zustand'
-import { asProjectId, type Board, type ProjectId, type ToolPush } from '@shared/protocol'
+import { asProjectId, type Board, type ProjectId } from '@shared/protocol'
+import type { AppPush } from '../toolPush'
 import { linkedBoardItem, openBoardTopic } from '../../components/board/board-act'
 import { boardWithChange, openItemAfterChange } from '../../components/board/board-change'
 import { NO_BOARD_FILTER, boardFilterWith } from '../../components/board/board-filter'
@@ -62,7 +63,7 @@ export function rereadSessionsOnFocus(): () => void {
   return () => window.removeEventListener('focus', onFocus)
 }
 
-export function applyBoardPush(push: ToolPush): void {
+export function applyBoardPush(push: AppPush): void {
   if (push.tool !== 'board') return
   if (push.kind === 'bound') {
     if (push.scope.kind !== 'project' || push.scope.projectId === get().projectId) return

@@ -4,6 +4,7 @@ import type { TurnChangesScope } from '../types'
 import { reconcileSummary } from '../../components/changes/reconcileSummary'
 import { updateAction } from '../helpers'
 import { readingFile } from './changes-place'
+import { commitCarryOf } from './commit-carry'
 import { trace } from '../../components/lib/trace'
 import type { EventHandlers, Slice, StoreGet } from './kit'
 
@@ -66,9 +67,10 @@ export const createReviewSlice: Slice<ReviewSlice> = (set, get) => ({
     const path = s.tmOn ? null : readingFile(s)
     const file = s.changes[id]?.files.find((f) => f.path === path)?.path
     log('openReviewWindow', { sid: id, file })
+    const carry = commitCarryOf(s, id)
     s.leaveTm()
     s.hideChanges()
-    await api.openReviewWindow(id, file)
+    await api.openReviewWindow(id, file, carry)
   },
 
   async loadChanges(sessionId) {

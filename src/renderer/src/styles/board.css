@@ -161,14 +161,6 @@
   font-weight: var(--fw-semibold);
   white-space: nowrap;
 }
-.bd-proj {
-  min-width: 0;
-  margin-left: 4px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-2);
-}
 .ladder-head .bd-mode {
   margin-left: 8px;
 }

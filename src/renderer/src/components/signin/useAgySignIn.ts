@@ -13,11 +13,9 @@ const probe = () => useStore.getState().loadEngineAuth('restart', 'antigravity')
 const AGY: SheetSignInSpec = {
   way: 'agy-sign-in',
   start: (grid) => window.api.startAgySignInTerminal(grid, 'login', sheetProjectId()),
-  missing: () => state() === 'missing',
-  found: () => probe().then(() => state() !== 'missing'),
+  install: { missing: () => state() === 'missing', found: () => probe().then(() => state() !== 'missing'), failed: AGY_INSTALL_FAILED },
   check: () => probe().then(() => state() === 'ready'),
-  signedIn: () => state() === 'ready',
-  installFailed: AGY_INSTALL_FAILED
+  signedIn: () => state() === 'ready'
 }
 
 export function useAgySignIn(): AgySignIn {

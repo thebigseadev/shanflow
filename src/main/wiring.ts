@@ -15,6 +15,7 @@ import { openChromeBridge } from './browser/chrome/open-bridge'
 import { shownStorePages } from './browser/chrome/store-pages'
 import { registeredProjects } from './browser/chrome/host-registration'
 import { browserHostRun } from './boot/browser-host-run'
+import { shippedFolder } from './platform/shipped-folder'
 import { createStores, type Stores } from './store/store'
 import { ChatStore } from './store/chat-store'
 import { unsentStores } from './store/unsent-stores'
@@ -84,7 +85,7 @@ import { getWorkflowAgentHistory, subAgentDroppedTokens, subAgentEffort } from '
 import { recordInterruptedPartial, getInterruptedPartials, deleteInterruptedPartials, copyInterruptedPartials } from './interrupted'
 import { recordAnsweredQuestion, getAnsweredQuestions, getLateSends, deleteAnsweredQuestions, copyAnsweredQuestions } from './answered-questions'
 import { getChanges, getBranchChanges } from './changes/changes-service'
-import { gitBranch, initRepo, listBranches } from './changes/git-exec'
+import { gitBranch, gitElsewhere, initRepo, listBranches } from './changes/git-exec'
 import { branchTipChanges, commitChanges, commitsNamed, fileLog, gitLog } from './changes/git-history'
 import { currentText, diffFileWithBranch, fileAtRef, listBranchesAt } from './changes/branch-compare'
 import { addWorktree, agentRepo, carryChanges, changedFileCount, copyChanges, listWorktrees, lockWorktree, removeWorktree, seedWorktree, unlockWorktree, worktreeFacts, worktreeFolders } from './vcs/worktree'
@@ -180,12 +181,12 @@ export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppP
     groupStore: stores.groups,
     planUsageCache: stores.planUsageCache,
     nearLimitLedger: stores.nearLimitLedger,
+    compactNoteAddOn: shippedFolder('compact-note'),
     settings: stores.settings,
     remoteBridge: makeBridgeAdapter(),
     agent: {
       ...engines.turns,
-      draftCommitMessage,
-      draftPr,
+      draftCommitMessage, draftPr,
       generateGloss,
       recapChanges,
       testMcpServer,
@@ -213,7 +214,7 @@ export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppP
     ...projectToolStores(app.getPath('userData'), (id) => stores.projects.getProject(id)?.path),
     interrupted: { record: recordInterruptedPartial, delete: deleteInterruptedPartials, copy: copyInterruptedPartials },
     answeredQuestions: { record: recordAnsweredQuestion, delete: deleteAnsweredQuestions, copy: copyAnsweredQuestions },
-    changes: { getChanges, gitBranch, listBranches, getBranchChanges, gitLog, commitsNamed, commitChanges, branchTipChanges, fileLog, listBranchesAt, diffFileWithBranch, currentText, fileAtRef },
+    changes: { getChanges, gitBranch, gitElsewhere, listBranches, getBranchChanges, gitLog, commitsNamed, commitChanges, branchTipChanges, fileLog, listBranchesAt, diffFileWithBranch, currentText, fileAtRef },
     worktreeGit: { agentRepo, list: listWorktrees, add: addWorktree, remove: removeWorktree, facts: worktreeFacts, seed: seedWorktree, folders: worktreeFolders, lock: lockWorktree, unlock: unlockWorktree, init: initRepo, changedFiles: changedFileCount, carry: carryChanges, copy: copyChanges },
     vcs: {
       probe: vcs.probe,
@@ -254,8 +255,7 @@ function computerPorts(): Pick<Ports, 'computer' | 'computerHost'> {
 }
 
 function chromeExtensionPort(): ChromeBridge {
-  const folder = app.isPackaged ? join(process.resourcesPath, 'chrome-extension') : join(app.getAppPath(), 'chrome-extension')
-  const bridge = openChromeBridge(browserHostRun(), folder, shownStorePages())
+  const bridge = openChromeBridge(browserHostRun(), shippedFolder('chrome-extension'), shownStorePages())
   app.on('will-quit', () => void bridge.stop())
   return bridge
 }

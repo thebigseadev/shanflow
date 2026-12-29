@@ -1,47 +1,31 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useRef, useState } from 'react'
-import type { FileContent, FileOpenRequest, FileViewerKind, ViewerProject } from '@shared/protocol'
+import type { FileOpenRequest, PlacedFile, ViewerProject } from '@shared/protocol'
 import { trace } from '../components/lib/trace'
 import { ViewActionBar, useViewActions } from '../components/lib/ViewActions'
 import { copyText } from '../components/lib/clipboard'
-import {
-  FileBody,
-  inlineContent,
-  paneOwnsZoom,
-  renderedKind
-} from './FileBody'
-import { formatBytes } from './bytes'
-import { FactDot } from '../components/lib/FactDot'
-import { leafName } from '../components/lib/uniqueSuffix'
-import { ViewerFindBar, useViewerFind } from './ViewerFind'
+import { inlineContent, paneOwnsZoom, renderedKind, type RenderedKind } from './FileBody'
+import { FindBar } from './FindBar'
+import { useViewerFind } from './ViewerFind'
 import { useContentZoom } from './useContentZoom'
-import { ZoomBadge } from './ZoomBadge'
-import { ZoomPill } from './ImageTools'
 import { useImageZoom } from './useImageZoom'
 import { useKeyRouter } from '../shortcuts/useKeyRouter'
 import { VIEWER_BINDINGS, viewerEscape } from '../shortcuts/window-bindings'
 import { MaximizeButton } from '../components/lib/placement/MaximizeButton'
+import { PlacementSwitcher } from '../components/lib/placement/PlacementSwitcher'
+import type { PlacementMode } from '../components/lib/placement/mode'
+import { FILES_RUNGS } from './filesRungs'
+import { ReaderPage, type PageReader } from './ReaderParts'
 import { WindowSplit } from './WindowSplit'
+import { ViewerGitFiles } from './ViewerGitFiles'
+import { ViewerTabs, type Tab } from './ViewerTabs'
 import { useListSplit } from '../components/lib/placement/ListStop'
 import { FacesPair } from './FacesPair'
 import { BranchCompare } from './BranchCompare'
-import { CompareGlyph } from '../components/sidebar/menu-glyphs'
 import { useReaderPrefs } from '../components/review/TimePointReader'
 import { useT } from '../i18n'
-import { richFormat } from '../i18n/rich'
 
 const log = trace('fileviewer')
-
-interface Tab {
-  id: string
-  path: string
-  line?: number | undefined
-  content?: FileContent | undefined
-  raw: boolean
-  preview: boolean
-  inline?: boolean | undefined
-  compare?: string | undefined
-}
 
 const compareId = (path: string, branch: string): string => `${path}\0vs\0${branch}`
 
@@ -52,7 +36,6 @@ export function FileViewerApp(): React.JSX.Element {
   const [project, setProject] = useState<ViewerProject | null>(null)
   const { stop, probe } = useListSplit('files', 'window', true)
   const bodyRef = useRef<HTMLDivElement>(null)
-  const stripRef = useRef<HTMLDivElement>(null)
 
   const active = tabs.find((t) => t.id === activeId) ?? null
   const comparing = active?.compare != null
@@ -61,9 +44,9 @@ export function FileViewerApp(): React.JSX.Element {
   const rk = active ? renderedKind(content, active.path) : null
   const isMd = rk === 'markdown'
   const isHtml = rk === 'html'
-  const { zoom, reset: resetZoom, step: stepZoom, style: zoomStyle } = useContentZoom(
+  const zoom = useContentZoom(
     bodyRef,
-    undefined,
+    activeId ?? undefined,
     !paneOwnsZoom(content, rk, active?.raw ?? false, active?.preview ?? false)
   )
   const image = useImageZoom(bodyRef, activeId ?? '')
@@ -97,7 +80,7 @@ export function FileViewerApp(): React.JSX.Element {
       if (content.kind === 'missing')
         log.error('load', { path: req.path, kind: content.kind })
       else log('load', { path: req.path, kind: content.kind, lang: content.lang })
-      setTabs((prev) => prev.map((t) => (t.id === id ? { ...t, content, line: req.line } : t)))
+      setTabs((prev) => prev.map((t) => (t.id === id ? { ...t, content, line: req.line, stale: false } : t)))
     }
   }
 
@@ -130,27 +113,19 @@ export function FileViewerApp(): React.JSX.Element {
     () =>
       window.api.onFileChanged(async ({ path }) => {
         if (!watched.current.has(path)) return
+        log('changed', { path })
+        setTabs((prev) => prev.map((t) => (t.path === path && !t.inline && !t.compare ? { ...t, stale: true } : t)))
         const content = await window.api.readFile(path)
-        log('live-refresh', { path, kind: content.kind })
-        setTabs((prev) => prev.map((t) => (t.path === path && !t.inline ? { ...t, content } : t)))
+        setTabs((prev) => prev.map((t) => (t.path === path && t.compare ? { ...t, content } : t)))
       }),
     []
   )
 
-  useEffect(() => {
-    const strip = stripRef.current!
-    const reveal = (): void => {
-      const tab = strip.querySelector<HTMLElement>('.fv-tab.active')
-      if (!tab) return
-      if (tab.offsetLeft < strip.scrollLeft) strip.scrollLeft = tab.offsetLeft
-      else if (tab.offsetLeft + tab.offsetWidth > strip.scrollLeft + strip.clientWidth)
-        strip.scrollLeft = tab.offsetLeft + tab.offsetWidth - strip.clientWidth
-    }
-    reveal()
-    const ro = new ResizeObserver(reveal)
-    ro.observe(strip)
-    return () => ro.disconnect()
-  }, [activeId, tabs.length])
+  async function reload(tab: Tab): Promise<void> {
+    const content = await window.api.readFile(tab.path)
+    log('reload', { path: tab.path, kind: content.kind })
+    setTabs((prev) => prev.map((t) => (t.id === tab.id ? { ...t, content, stale: false } : t)))
+  }
 
   function openCompare(path: string, branch: string): void {
     const id = compareId(path, branch)
@@ -188,8 +163,8 @@ export function FileViewerApp(): React.JSX.Element {
       selectTab,
       openFind: find.open,
       closeFind: find.close,
-      resetZoom: picture ? image.toFit : resetZoom,
-      stepZoom: picture ? image.step : stepZoom,
+      resetZoom: picture ? image.toFit : zoom.reset,
+      stepZoom: picture ? image.step : zoom.step,
       closeTab: () => closeTab(activeId),
       maximized: stop.solo,
       restore: () => stop.setSolo(false)
@@ -214,59 +189,58 @@ export function FileViewerApp(): React.JSX.Element {
     envelope: () => (active?.line != null ? `${active.path}:${active.line}` : (active?.path ?? ''))
   })
 
+  const place = (placement: PlacementMode): void => {
+    if (!project || (placement !== 'float' && placement !== 'dock' && placement !== 'full')) return
+    log('place', { placement })
+    void window.api
+      .toMainWindow({
+        kind: 'place-files',
+        sessionId: project.sessionId ?? '',
+        root: project.path,
+        placement,
+        file: active && !active.inline ? placedFile(active, rk) : null
+      })
+      .then(() => window.close())
+  }
+
+  const wrap = active?.wrap ?? isMd
+  const reader: PageReader = {
+    path: active?.path ?? '',
+    content,
+    raw: active?.raw ?? false,
+    preview: active?.preview ?? false,
+    rk,
+    find: find.text,
+    canFind: find.canFind,
+    lineFind: find.lineFind,
+    bodyRef,
+    wrap,
+    toggleWrap: () => setTabs((prev) => prev.map((t) => (t.id === activeId ? { ...t, wrap: !wrap } : t))),
+    canWrap: find.lineFind,
+    stale: !!active?.stale,
+    reload: () => void reload(active!)
+  }
+
   return (
-    <section
-      className={['fv-window', isMd && 'is-md', isHtml && 'is-html'].filter(Boolean).join(' ')}
-      role="dialog"
-      aria-label={t('files.viewer.label')}
-    >
-      <WindowSplit
-        project={project}
-        stop={stop}
-        probe={probe}
-        openPath={active?.path ?? null}
-        onOpen={(path) => void openTab({ path })}
-        onCompare={openCompare}
-        onHistory={(path, commit) => void window.api.toMainWindow({ kind: 'file-commit', path, commit })}
-        bar={
-          <>
-            <div ref={stripRef} className="fv-tabstrip" role="tablist" aria-label={t('files.viewer.tabs')}>
-              {tabs.map((tab) => (
-                <button
-                  key={tab.id}
-                  className={tab.id === activeId ? 'fv-tab active no-drag' : 'fv-tab no-drag'}
-                  role="tab"
-                  aria-selected={tab.id === activeId}
-                  data-tip={tab.compare != null ? t('files.compare.tip', { path: tab.path, branch: tab.compare }) : tab.path}
-                  onClick={() => selectTab(tab.id)}
-                >
-                  {tab.compare != null ? <CompareGlyph className="ficon" /> : <TabIcon kind={tab.content?.kind} />}
-                  <span className="fv-tabname">{leafName(tab.path)}</span>
-                  {tab.compare != null && (
-                    <span className="fv-tab-vs">
-                      {richFormat((m) => t('files.compare.vs', m), { branch: <code>{tab.compare}</code> })}
-                    </span>
-                  )}
-                  <span
-                    className="fv-tab-x"
-                    role="button"
-                    aria-label={t('files.viewer.closeTab')}
-                    data-tip={t('files.viewer.closeTab')}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      closeTab(tab.id)
-                    }}
-                  >
-                    <svg fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
-                      <path d="m6 6 12 12M18 6 6 18" />
-                    </svg>
-                  </span>
-                </button>
-              ))}
-            </div>
-            {active && (
+    <ViewerGitFiles project={project}>
+      <section
+        className={['fv-window', isMd && 'is-md', isHtml && 'is-html'].filter(Boolean).join(' ')}
+        role="dialog"
+        aria-label={t('files.viewer.label')}
+      >
+        <WindowSplit
+          project={project}
+          stop={stop}
+          probe={probe}
+          openPath={active?.path ?? null}
+          onOpen={(path) => void openTab({ path })}
+          onCompare={openCompare}
+          onHistory={(path, commit) => void window.api.toMainWindow({ kind: 'file-commit', path, commit })}
+          bar={
+            <>
+              <ViewerTabs tabs={tabs} activeId={activeId} shown={`${rk}|${content?.kind}|${stop.solo}`} onSelect={selectTab} onClose={closeTab} />
               <div className="fv-acts no-drag">
-                {rk && (
+                {active && rk && (
                   <FacesPair
                     rule={false}
                     rendered={isHtml ? active.preview : !active.raw}
@@ -281,87 +255,47 @@ export function FileViewerApp(): React.JSX.Element {
                     iconOnly
                   />
                 )}
-                {project && (stop.beside || stop.solo) && (
+                {active && project && (stop.beside || stop.solo) && (
                   <>
                     {!comparing && <span className="qv-rule" aria-hidden="true" />}
                     <MaximizeButton maximized={stop.solo} onToggle={() => stop.setSolo(!stop.solo)} />
                   </>
                 )}
+                {project && <PlacementSwitcher placement="window" allowedModes={FILES_RUNGS} onPlacement={place} label={t('files.placement')} />}
               </div>
-            )}
-          </>
-        }
-      >
-        {active?.compare != null && (
-          <div className="fv-bodywrap fv-cmp">
-            <BranchCompare
-              path={active.path}
-              branch={active.compare}
-              stamp={active.content}
-              prefs={prefs}
-              onOpenAt={(line) => void openTab({ path: active.path, line })}
+            </>
+          }
+        >
+          {active?.compare != null && (
+            <div className="fv-bodywrap fv-cmp">
+              <BranchCompare
+                path={active.path}
+                branch={active.compare}
+                stamp={active.content}
+                prefs={prefs}
+                onOpenAt={(line) => void openTab({ path: active.path, line })}
+              />
+            </div>
+          )}
+          <div className="fv-bodywrap" hidden={!active || comparing}>
+            <ReaderPage
+              reader={reader}
+              image={image}
+              imageTools
+              zoom={zoom}
+              pageFind={find.pageOpen && <FindBar onClose={find.close} />}
+              onBrowse={(path) => void window.api.toMainWindow({ kind: 'browse-file', path })}
             />
           </div>
-        )}
-        <div className="fv-bodywrap" hidden={comparing}>
-          <div className="fv-body" ref={bodyRef}>
-            <ViewerFindBar find={find} />
-            {active && !comparing && (
-              <div className="fv-zoom" style={zoomStyle}>
-                <FileBody
-                  content={active.content}
-                  path={active.path}
-                  raw={active.raw}
-                  preview={active.preview}
-                  scrollRef={bodyRef}
-                  find={find.text}
-                  onBrowse={(path) => void window.api.toMainWindow({ kind: 'browse-file', path })}
-                  noVirtual={zoom !== 1}
-                  image={image}
-                  imageTools
-                />
-              </div>
-            )}
-          </div>
-          {active && <ZoomBadge zoom={zoom} onReset={resetZoom} />}
-          {picture && <ZoomPill zoom={image} />}
-        </div>
-
-        {active && !comparing && content && <StatusBar tab={active} content={content} />}
-      </WindowSplit>
-    </section>
+        </WindowSplit>
+      </section>
+    </ViewerGitFiles>
   )
 }
 
-function StatusBar({ tab, content }: { tab: Tab; content: FileContent }): React.JSX.Element | null {
-  const t = useT()
-  const isText = content.kind === 'text'
-  if (isText && tab.line == null && !content.truncated) return null
-  return (
-    <div className="fv-status">
-      {isText && tab.line != null && <span className="pos">{t('files.status.line', { line: String(tab.line) })}</span>}
-      {content.kind === 'image' && content.size != null && (
-        <span>
-          {t('files.status.image')}
-          <FactDot />
-          {formatBytes(content.size)}
-        </span>
-      )}
-      {content.kind === 'binary' && (
-        <span>
-          {t('files.status.binary')}
-          {content.size != null && (
-            <>
-              <FactDot />
-              {formatBytes(content.size)}
-            </>
-          )}
-        </span>
-      )}
-      {content.kind === 'missing' && <span>{t('files.status.missing')}</span>}
-      {isText && content.truncated && <span>{t('files.status.truncated')}</span>}
-    </div>
-  )
+function placedFile(tab: Tab, rk: RenderedKind | null): PlacedFile {
+  if (tab.compare != null) return { path: tab.path, compare: tab.compare }
+  return { path: tab.path, line: tab.line, ...(rk ? { rendered: rk === 'html' ? tab.preview : !tab.raw } : {}) }
 }
 
 export function reconcileWatchers(
@@ -383,22 +317,3 @@ export function reconcileWatchers(
     }
   }
 }
-
-function TabIcon({ kind }: { kind?: FileViewerKind | undefined }): React.JSX.Element {
-  if (kind === 'image' || kind === 'binary') {
-    return (
-      <svg className="ficon" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
-        <rect x="3" y="3" width="18" height="18" rx="2" />
-        <circle cx="9" cy="9" r="2" />
-        <path d="m21 15-3.6-3.6a2 2 0 0 0-2.8 0L6 20" />
-      </svg>
-    )
-  }
-  return (
-    <svg className="ficon" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-      <path d="M14 2v6h6" />
-    </svg>
-  )
-}
-

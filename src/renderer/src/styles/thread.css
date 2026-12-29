@@ -242,7 +242,7 @@
   cursor: pointer;
   font: inherit;
   font-size: var(--fs-ui);
-  color: var(--text-3);
+  color: var(--text-2);
   padding: 2px 0;
   text-align: left;
 }
@@ -270,12 +270,15 @@
   margin-top: 6px;
   padding: 10px 12px;
   border-left: 2px solid var(--border-strong);
-  color: var(--text-3);
+  color: var(--text-2);
   font-size: var(--fs-label);
   line-height: 1.5;
   white-space: pre-wrap;
   max-height: 320px;
   overflow: auto;
+}
+.is-quiet :is(.ctx-head, .ctx-body) {
+  color: var(--text-3);
 }
 
 .compact-mark {
@@ -893,10 +896,10 @@ button.compact-mark:is(:hover, .is-open) .cm-chev {
 .turn.assist > .content > :is(p, blockquote, ul, ol) {
   --text-room: var(--line-room);
 }
-.turn.assist > .content > :is(p, blockquote, ul, ol, h1, h2, h3):first-child {
+.turn.assist > .content > :is(p, blockquote, ul, ol, h1, h2, h3, h4, h5, h6):first-child {
   margin-top: var(--line-room);
 }
-.turn.assist > .content > :is(p, blockquote, ul, ol) + .turn-foot {
+.turn.assist > .content > :is(p, blockquote, ul, ol, [data-footnotes]) + .turn-foot {
   margin-top: calc(var(--sp-2) + var(--line-room));
 }
 .turn.assist > .content > p {

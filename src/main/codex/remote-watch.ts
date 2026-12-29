@@ -1,11 +1,14 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { logger } from '../platform/logger'
+import type { FolderTrusted } from '../ports'
 import type { LoadedThreads } from './loaded-threads'
+import { reopenConfig } from './project-trust'
 import type { CodexServerHandle } from './server/supervisor'
 import type { ThreadRouter } from './thread-router'
 
 export interface RemoteWatchDeps {
   held(): boolean
+  folderTrusted: FolderTrusted
   current(): CodexServerHandle | undefined
   loaded: Pick<LoadedThreads, 'has' | 'bare' | 'markBare' | 'unmark'>
   router: Pick<ThreadRouter, 'markOwn'>
@@ -46,7 +49,7 @@ export class RemoteWatch {
     if (loaded.has(threadId, generation) || loaded.bare(threadId, generation)) return
     loaded.markBare(threadId, generation)
     try {
-      const { thread } = await rpc.request('thread/resume', { threadId, excludeTurns: true })
+      const { thread } = await rpc.request('thread/resume', { threadId, excludeTurns: true, ...(await reopenConfig(rpc, threadId, this.deps.folderTrusted)) })
       this.deps.router.markOwn(threadId)
       if (thread.status.type !== 'active') return
       const page = await rpc.request('thread/turns/list', { threadId, itemsView: 'notLoaded', sortDirection: 'desc', limit: 1 })

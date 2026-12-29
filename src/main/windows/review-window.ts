@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { join } from 'path'
 import { BrowserWindow } from 'electron'
-import { CHANNELS, type ReviewChanges, type SessionWorktree } from '@shared/protocol'
+import { CHANNELS, type CommitCarry, type ReviewChanges, type SessionWorktree } from '@shared/protocol'
 import type { SessionManager } from '../session/session-manager'
 import {
   blockReloadAccelerators,
@@ -9,11 +9,12 @@ import {
   openLinksExternally,
   quitOnCtrlQ,
   revealWindow,
-  sharedWindowOptions
+  sharedWindowOptions,
+  wearTitleBarGround
 } from './window-shared'
 import { forwardAppChords } from '../menu/forward-app-chords'
-import { viewerWindowClosed, viewerWindowOpened } from './viewer-windows'
-import { TOOL_WINDOW_MIN } from './tool-window-size'
+import { viewerWindowClosed, viewerWindowOpened, viewerWindowShows } from './viewer-windows'
+import { keepViewerFrame, viewerFrame } from './viewer-frames'
 
 let reviewWindow: BrowserWindow | null = null
 let reviewReady = false
@@ -43,11 +44,10 @@ export function getReviewWindow(): BrowserWindow | null {
 function createReviewWindow(): void {
   reviewWindow = new BrowserWindow({
     ...sharedWindowOptions(),
-    width: 1100,
-    height: 820,
-    minWidth: TOOL_WINDOW_MIN.width,
-    minHeight: TOOL_WINDOW_MIN.height
+    ...viewerFrame('changes', { width: 1100, height: 820 })
   })
+  keepViewerFrame('changes', reviewWindow)
+  wearTitleBarGround(reviewWindow, 'panel')
 
   blockReloadAccelerators(reviewWindow.webContents)
   forwardAppChords(reviewWindow, 'review')
@@ -75,11 +75,11 @@ function createReviewWindow(): void {
   }
 }
 
-function projectNameFor(sessionId: string): string {
+function namesFor(sessionId: string): Pick<ReviewChanges, 'projectName' | 'sessionTitle'> {
   const manager = deps.manager()
   const session = manager.listSessions().find((s) => s.id === sessionId)
-  if (!session) return ''
-  return manager.projectAdmin.listProjects().find((p) => p.id === session.projectId)?.name ?? ''
+  const project = manager.projectAdmin.listProjects().find((p) => p.id === session?.projectId)
+  return { projectName: project?.name ?? '', sessionTitle: session?.title ?? '' }
 }
 
 function worktreeFor(sessionId: string): SessionWorktree | undefined {
@@ -88,7 +88,7 @@ function worktreeFor(sessionId: string): SessionWorktree | undefined {
 
 function pushReviewChanges(payload: ReviewChanges): void {
   if (payload.sessionId !== reviewSessionId) return
-  lastReviewChanges = { ...payload, file: undefined }
+  lastReviewChanges = { ...payload, file: undefined, carry: undefined }
   if (reviewWindow && reviewReady && !reviewWindow.webContents.isDestroyed()) {
     reviewWindow.webContents.send(CHANNELS.reviewChanges, payload)
   } else {
@@ -112,6 +112,13 @@ function flipReviewTurnRunning(sessionId: string, turnRunning: boolean): void {
   pushReviewChanges({ ...last, turnRunning })
 }
 
+export function sendReviewNames(): void {
+  const last = lastReviewChanges
+  if (!reviewReady || !last || last.sessionId !== reviewSessionId) return
+  const names = namesFor(last.sessionId)
+  if (names.sessionTitle !== last.sessionTitle || names.projectName !== last.projectName) pushReviewChanges({ ...last, ...names })
+}
+
 async function pushReviewSnapshot(sessionId: string, turnRunning: boolean): Promise<void> {
   if (!reviewWindow || reviewSessionId !== sessionId) return
   const manager = deps.manager()
@@ -125,7 +132,8 @@ async function pushReviewSnapshot(sessionId: string, turnRunning: boolean): Prom
   if (reviewSessionId !== sessionId) return
   pushReviewChanges({
     sessionId,
-    projectName: projectNameFor(sessionId),
+    ...namesFor(sessionId),
+    root: deps.sessionCwd(sessionId) ?? '',
     summary,
     vcs,
     turnRunning,
@@ -133,7 +141,7 @@ async function pushReviewSnapshot(sessionId: string, turnRunning: boolean): Prom
   })
 }
 
-export async function openReviewWindow(sessionId: string, file?: string): Promise<void> {
+export async function openReviewWindow(sessionId: string, file?: string, carry?: CommitCarry): Promise<void> {
   const manager = deps.manager()
   const rebinding = reviewSessionId !== sessionId
   reviewSessionId = sessionId
@@ -146,6 +154,7 @@ export async function openReviewWindow(sessionId: string, file?: string): Promis
     if (reviewWindow.isMinimized()) reviewWindow.restore()
     reviewWindow.focus()
   }
+  viewerWindowShows('changes', sessionId)
   bindReviewWatch(sessionId)
   let summary
   let vcs
@@ -157,12 +166,14 @@ export async function openReviewWindow(sessionId: string, file?: string): Promis
   if (reviewSessionId !== sessionId) return
   pushReviewChanges({
     sessionId,
-    projectName: projectNameFor(sessionId),
+    ...namesFor(sessionId),
+    root: deps.sessionCwd(sessionId) ?? '',
     summary,
     vcs,
     turnRunning: manager.hasActiveTurn(sessionId),
     worktree: worktreeFor(sessionId),
-    file
+    file,
+    carry
   })
 }
 

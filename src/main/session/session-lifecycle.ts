@@ -57,6 +57,7 @@ type SessionLifecyclePorts = Pick<
 export interface SessionLifecycleHost {
   emit: (event: AgentEvent) => void
   sweepSessionState: (sessionId: string) => void
+  onArchived: (sessionId: string) => void
   engine: {
     evictParked: (sessionId: string) => void
     endBackgroundAgents: (sessionId: string) => Promise<void>
@@ -167,6 +168,7 @@ export class SessionLifecycle {
     slog.info(`[${sessionId.slice(0, 8)}] archived`)
     this.syncLocks(session)
     this.host.scheduleCore?.current?.sessionArchived(sessionId)
+    this.host.onArchived(sessionId)
     if (session.agentSessionId)
       await this.ports.transcripts.archiveAgentSession?.(sessionRoot(session), session.agentSessionId)
     const children = this.nest.childrenOf(sessionId)

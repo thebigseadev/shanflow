@@ -5,13 +5,14 @@ import { useStore } from '../../store'
 import { getT } from '../../i18n'
 import { trace } from '../lib/trace'
 import type { LatestCheck } from './latest-check'
-import { openTerminalTyped } from './mcp-terminal'
+import { OPEN_NOTE } from '../dock/terminal/openNote'
+import { mcpInTerminal } from '../signin/claude-terminal'
 import { signInInAgy } from '../signin/agy-mcp-sign-in'
 import { signInReason, type SignInFailed } from './sign-in-reason'
 
 const log = trace('mcp')
 
-export type SignInLocal = 'waiting' | 'done' | 'new-sessions' | { failed: SignInFailed } | { terminal: string }
+export type SignInLocal = 'waiting' | 'done' | 'new-sessions' | { failed: SignInFailed }
 
 interface Held {
   is: SignInLocal
@@ -21,6 +22,7 @@ interface Held {
 interface SignInList {
   checks: LatestCheck
   onDone: (name: string) => void
+  read: () => void
 }
 
 export type SignInShow =
@@ -69,12 +71,14 @@ export function useRowSignIns(projectId: string | undefined, scope: EngineScope 
     })
   }
 
-  const inTerminal = (key: string, command: string): void => {
-    const session = projectId ? terminalSession(projectId, sessionId) : undefined
+  const inTerminal = async (project: string, name: string, key: string): Promise<void> => {
     setViaTerminal((prev) => new Set(prev).add(key))
-    if (!session) return put(key, { terminal: command })
-    useStore.getState().closeSettings()
-    void openTerminalTyped(session, command).then((typed) => typed || put(key, { terminal: command }))
+    const end = await mcpInTerminal(project, name, 'login', () => put(key, 'waiting'))
+    if ('unopened' in end) return put(key, { failed: { kind: 'failed', error: getT()(OPEN_NOTE[end.unopened]) } })
+    const signedIn = end.status === 'connected'
+    if (signedIn) list?.onDone(name)
+    put(key, signedIn ? 'done' : null)
+    list?.read()
   }
 
   const start = (row: McpServerView): void => {
@@ -85,7 +89,7 @@ export function useRowSignIns(projectId: string | undefined, scope: EngineScope 
     window.api.signInMcpServer(projectId, row.name, scope).then(
       (out) => {
         if (out.kind === 'signed-in') list?.onDone(row.name)
-        if (out.kind === 'use-terminal') inTerminal(key, out.command)
+        if (out.kind === 'use-terminal') void inTerminal(projectId, row.name, key)
         else put(key, afterOutcome(out))
       },
       (err: unknown) => put(key, { failed: { kind: 'failed', error: err instanceof Error ? err.message : String(err) } })
@@ -93,7 +97,6 @@ export function useRowSignIns(projectId: string | undefined, scope: EngineScope 
   }
 
   return {
-    of: (name: string): SignInLocal | undefined => local[keyOf(owner, name)]?.is,
     show: (row: McpServerView): SignInShow | null => signInShow(row.state, local[keyOf(owner, row.name)]?.is),
     viaTerminal: (name: string): boolean => viaTerminal.has(keyOf(owner, name)),
     start,

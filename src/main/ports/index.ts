@@ -17,6 +17,7 @@ export * from './plan-usage-cache-store'
 export * from './settings-store'
 export * from './worktree-git-service'
 export * from './agent-run'
+export * from './compact-note'
 export * from './background-commands'
 export * from './steer-control'
 export * from './turn-config'
@@ -176,6 +177,7 @@ export interface Ports {
   providers?: ProviderPort
   planUsageCache?: PlanUsageCacheStore
   nearLimitLedger?: NearLimitLedger
+  compactNoteAddOn?: string
   remoteBridge?: RemoteBridgePort
   codexEngine?: CodexEnginePort
   antigravityEngine?: ExternalEnginePort

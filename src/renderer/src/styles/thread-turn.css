@@ -490,7 +490,7 @@ html[data-theme='light'] {
 .turn.assist .content > :is(.act, .fold.grp, .bgtask):has(+ .answer-line) {
   margin-bottom: 0;
 }
-.turn.assist .content > .answer-line + :not(h1, h2, h3) {
+.turn.assist .content > .answer-line + :not(h1, h2, h3, h4, h5, h6) {
   margin-top: 0;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -582,16 +582,16 @@ html[data-theme='light'] {
 .turn.assist .content > .tf-row.drain-hold {
   opacity: 0;
 }
-.turn.assist .content > .tf-row + :not(h1, h2, h3) {
+.turn.assist .content > .tf-row + :not(h1, h2, h3, h4, h5, h6) {
   margin-top: 0;
 }
-.turn.assist .content > .answer-line:has(+ :is(h1, h2, h3)) {
+.turn.assist .content > .answer-line:has(+ :is(h1, h2, h3, h4, h5, h6)) {
   margin-bottom: calc(var(--sp-3) - 14px);
 }
-.turn.assist .content > .answer-line.tf-toggle:has(+ :is(h1, h2, h3)) {
+.turn.assist .content > .answer-line.tf-toggle:has(+ :is(h1, h2, h3, h4, h5, h6)) {
   margin-bottom: -14px;
 }
-.turn.assist .content > .tf-row:has(+ :is(h1, h2, h3)) {
+.turn.assist .content > .tf-row:has(+ :is(h1, h2, h3, h4, h5, h6)) {
   margin-bottom: calc(4px - 14px);
 }
 .tf-row .tf-lbl {

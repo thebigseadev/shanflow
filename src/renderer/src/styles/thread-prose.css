@@ -2,7 +2,7 @@
 .code-block {
   position: relative;
 }
-html[data-theme='light'] :is(.code-block, .term-box) {
+html[data-theme='light'] :is(.code-block, .term-box, .perm-cmd) {
   --syn-kw: #a2572c;
   --syn-str: #4a7639;
   --syn-num: #8e630e;
@@ -334,12 +334,7 @@ html[data-theme='light'] :is(.code-block, .term-box) {
 .agent-detail-body li {
   margin: 3px 0;
 }
-.assist h1,
-.assist h2,
-.assist h3,
-.agent-detail-body h1,
-.agent-detail-body h2,
-.agent-detail-body h3 {
+:is(.assist, .agent-detail-body) :is(h1, h2, h3, h4, h5, h6) {
   font-weight: var(--fw-semibold);
   margin: 14px 0 7px;
 }
@@ -351,6 +346,9 @@ html[data-theme='light'] :is(.code-block, .term-box) {
 }
 :is(.assist, .agent-detail-body) h3 {
   font-size: calc(1em * 14 / 13);
+}
+:is(.assist, .agent-detail-body) :is(h4, h5, h6) {
+  font-size: 1em;
 }
 .assist a,
 .agent-detail-body a {
@@ -367,38 +365,38 @@ html[data-theme='light'] :is(.code-block, .term-box) {
 :is(.assist, .agent-detail-body) a.fref {
   text-decoration: none;
 }
-:is(.assist, .agent-detail-body, .plan-doc) .md-table {
+:is(.assist, .agent-detail-body, .plan-doc, .mag-content) .md-table {
   overflow-x: auto;
   margin: var(--sp-3) 0;
 }
-:is(.assist, .agent-detail-body, .plan-doc) table {
+:is(.assist, .agent-detail-body, .plan-doc, .mag-content) table {
   border-collapse: collapse;
   font: var(--fw-regular) var(--fs-read) / var(--lh-ui) var(--font-ui);
   font-variant-numeric: tabular-nums;
 }
-:is(.assist, .agent-detail-body, .plan-doc) :is(th, td) {
+:is(.assist, .agent-detail-body, .plan-doc, .mag-content) :is(th, td) {
   padding: var(--sp-2) var(--sp-3);
   vertical-align: top;
   min-width: 12ch;
 }
-:is(.assist, .agent-detail-body, .plan-doc) :is(th, td):not([align]) {
+:is(.assist, .agent-detail-body, .plan-doc, .mag-content) :is(th, td):not([align]) {
   text-align: left;
 }
-:is(.assist, .agent-detail-body, .plan-doc) :is(th, td):first-child {
+:is(.assist, .agent-detail-body, .plan-doc, .mag-content) :is(th, td):first-child {
   padding-left: 0;
 }
-:is(.assist, .agent-detail-body, .plan-doc) :is(th, td):last-child {
+:is(.assist, .agent-detail-body, .plan-doc, .mag-content) :is(th, td):last-child {
   padding-right: 0;
 }
-:is(.assist, .agent-detail-body, .plan-doc) thead th {
+:is(.assist, .agent-detail-body, .plan-doc, .mag-content) thead th {
   color: var(--text-2);
   font-weight: var(--fw-medium);
   border-bottom: 1px solid var(--border-strong);
 }
-:is(.assist, .agent-detail-body, .plan-doc) tbody tr + tr td {
+:is(.assist, .agent-detail-body, .plan-doc, .mag-content) tbody tr + tr td {
   border-top: 1px solid var(--border);
 }
-:is(.assist, .agent-detail-body, .plan-doc) td {
+:is(.assist, .agent-detail-body, .plan-doc, .mag-content) td {
   color: var(--text);
 }
 

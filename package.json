@@ -1,6 +1,6 @@
 {
   "name": "claude-code-ui",
-  "version": "2.8.2",
+  "version": "2.7.11",
   "description": "ShanFlow",
   "main": "./out/main/index.cjs",
   "author": "Mai Hữu Lợi",
@@ -18,7 +18,7 @@
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
-    "lint:arch": "vitest run test/unit/boundaries.test.ts test/unit/structure-lint.test.ts test/unit/metrics-lint.test.ts test/unit/status-writer-lint.test.ts test/unit/key-listener-lint.test.ts test/unit/tooltip-lint.test.ts test/unit/agent-docs-freshness.test.ts test/unit/fileviewer-isolation.test.ts test/unit/react-traps-lint.test.ts test/unit/testid-contract.test.ts test/unit/css-lint.test.ts test/unit/controls-lint.test.ts test/unit/comments-lint.test.ts",
+    "lint:arch": "vitest run test/unit/boundaries.test.ts test/unit/structure-lint.test.ts test/unit/metrics-lint.test.ts test/unit/status-writer-lint.test.ts test/unit/key-listener-lint.test.ts test/unit/tooltip-lint.test.ts test/unit/agent-docs-freshness.test.ts test/unit/fileviewer-isolation.test.ts test/unit/react-traps-lint.test.ts test/unit/testid-contract.test.ts test/unit/css-lint.test.ts test/unit/controls-lint.test.ts test/unit/comments-lint.test.ts test/unit/session-sweep-completeness.test.ts test/unit/tool-window-isolation.test.ts test/unit/webview-tag-scope.test.ts test/unit/network-log-confinement.test.ts test/unit/browser-partition-session.test.ts test/unit/thinking-sidecar-privacy.test.ts test/unit/antigravity-kill-guard.test.ts test/unit/browser-window-isolation.test.ts test/unit/review-isolation.test.ts test/unit/tasks-window-route.test.ts test/unit/viewer-window-commands.test.ts test/unit/i18n-lint.test.ts test/unit/styles-tokens.test.ts test/unit/needs-you-colour.test.ts",
     "check": "node scripts/typecheck-all.mjs lint:arch",
     "codex:bindings": "node scripts/codex-bindings.mjs",
     "codex:bundle": "node scripts/codex-bundle.cjs",
@@ -82,7 +82,7 @@
     "ajv": "^8.20.0",
     "autoprefixer": "^10.4.19",
     "babel-plugin-react-compiler": "1.0.0",
-    "electron": "^43.1.1",
+    "electron": "43.8.13",
     "electron-builder": "^26.15.6",
     "electron-vite": "^5.0.0",
     "fast-check": "^4.9.0",
@@ -106,6 +106,9 @@
   "overrides": {
     "electron-updater": {
       "semver": "^7.8.6"
+    },
+    "mermaid": {
+      "katex": "^0.19.1"
     }
   }
 }

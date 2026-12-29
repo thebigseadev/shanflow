@@ -3,8 +3,8 @@ import type { DragEvent } from 'react'
 import { useStore } from '../../store'
 
 export function onFolderDrop(e: DragEvent): void {
-  const file = e.dataTransfer.files[0]
-  if (e.defaultPrevented || !file) return
+  const files = [...e.dataTransfer.files]
+  if (e.defaultPrevented || !files.length) return
   e.preventDefault()
-  void useStore.getState().addProjectAt(window.api.pathForFile(file))
+  void useStore.getState().addProjectsAt(files.map((f) => window.api.pathForFile(f)))
 }

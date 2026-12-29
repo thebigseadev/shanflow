@@ -44,7 +44,7 @@ export function BrowserSurface({ placement }: { placement: InWindowPlacement }):
       onPlacement={onPlacement}
       label={t('files.browser.title')}
       title={<HeadTitle page={page} lead={lead} held={heldAway} cover={lt.cover} beside={mode === 'beside'} />}
-      aside={mode === 'beside' && of ? <PageColumn {...of} toggle={lt.toggle} list={list} /> : null}
+      aside={mode === 'beside' && of ? <PageColumn {...of} toggle={lt.toggle} list={list} named /> : null}
       widthTool="browser"
       draggable
       resizable

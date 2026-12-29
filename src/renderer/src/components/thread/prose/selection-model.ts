@@ -108,7 +108,7 @@ function inlineOf(n: Node, r: Clip, out: Inline[]): void {
   if (n.nodeType !== Node.ELEMENT_NODE) return
   const el = n as Element
   if (el.matches(SKIP)) return
-  if (el.tagName === 'BR') return void out.push({ t: 'br' })
+  if (el.tagName === 'BR') return void out.push(el.closest('td, th') ? { t: 'text', v: '<br>' } : { t: 'br' })
   if (el.tagName === 'IMG') return pushText(out, (el as HTMLImageElement).alt)
   if (el.tagName === 'A' || el.matches('.fref')) return linkOf(el, r, out)
   if (el.tagName === 'CODE') return void out.push({ t: 'code', v: textOf(el, r) })

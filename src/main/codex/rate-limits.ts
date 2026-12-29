@@ -13,6 +13,7 @@ import { RpcError } from './server/rpc'
 import type { CodexServerHandle } from './server/supervisor'
 
 const READ_TTL_MS = 15_000
+const CONFIRM_MS = 60_000
 const READ_REFUSED = -32600
 const READ_PARAMS = { excludeResetCreditDetails: true }
 
@@ -49,7 +50,8 @@ export class CodexRateLimits implements RateLimitFeed {
   }
 
   public current(): EngineLimits | null {
-    return toEngineLimits(this.snapshots, this.ordinaryUsageAllowed, this.now())
+    const limits = toEngineLimits(this.snapshots, this.ordinaryUsageAllowed, this.now())
+    return limits && { ...limits, at: this.seenAtMs ?? limits.at }
   }
 
   public read(): Promise<EngineLimits | null> {
@@ -173,4 +175,4 @@ export class CodexRateLimits implements RateLimitFeed {
 const hitPlanWall = (turn: Turn): boolean => turn.status === 'failed' && turn.error?.codexErrorInfo === 'usageLimitExceeded'
 
 const isSameView = (a: EngineLimits, b: EngineLimits | undefined): boolean =>
-  b !== undefined && a.reached === b.reached && JSON.stringify(a.windows) === JSON.stringify(b.windows)
+  b !== undefined && a.at - b.at < CONFIRM_MS && a.reached === b.reached && JSON.stringify(a.windows) === JSON.stringify(b.windows)

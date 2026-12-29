@@ -25,6 +25,7 @@ import type {
 } from '@shared/protocol'
 import type { AppToolServer } from './app-tool-host'
 import type { CommandsEnded } from './background-commands'
+import type { CompactNote } from './compact-note'
 import type { TurnConfig } from './turn-config'
 import type { DiagramCheck } from './diagram-validator'
 import type { QuestionAnchor } from './answered-question-store'
@@ -187,6 +188,7 @@ export interface RunCallbacks extends SubAgentCallbacks {
   listSkillNames?: ((projectPath: string) => Set<string>) | undefined
   onInitSkills?: ((cwd: string, names: string[]) => void) | undefined
   checkDiagram?: ((code: string) => Promise<DiagramCheck>) | undefined
+  compactNote?: CompactNote | undefined
 }
 
 export interface ReviveRunParams extends TurnConfig, RunCallbacks {
