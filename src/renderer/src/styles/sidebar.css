@@ -1115,7 +1115,7 @@ label.wt-also:hover .box {
     opacity var(--t-fast) var(--ease);
 }
 .limits:hover .limits-btn,
-.limits:focus-within .limits-btn,
+.limits:has(:focus-visible) .limits-btn,
 .limits-btn.warn {
   opacity: 1;
 }
@@ -1136,7 +1136,8 @@ label.wt-also:hover .box {
   transform: rotate(180deg);
 }
 .limits-btn.warn,
-.limits-pull.warn {
+.limits-pull.warn,
+.limits-pull.warn:hover {
   color: var(--warn);
 }
 .limits-head,
@@ -1351,7 +1352,8 @@ label.wt-also:hover .box {
   gap: 0;
   padding: 5px 7px 6px;
 }
-.limits[data-state='line'] .limits-line {
+.limits[data-state='line'] .limits-line,
+.limits-up .limits-line {
   flex: 1;
   min-width: 0;
 }
@@ -1362,16 +1364,28 @@ label.wt-also:hover .box {
   display: none;
 }
 .limits[data-state='line'] .limits-btn {
-  order: 1;
-  width: 0;
-  overflow: hidden;
-}
-.limits[data-state='line']:is(:hover, :focus-within) .limits-btn,
-.limits[data-state='line'] .limits-btn.warn {
+  position: absolute;
+  right: 7px;
+  z-index: 1;
   width: 22px;
-}
-.limits[data-state='line'] .limits-btn + .limits-btn {
+  height: calc(18px * var(--ui-k, 1));
   margin-left: 0;
+  border-radius: 0;
+  background: var(--sidebar-hover);
+}
+.limits[data-state='line'] .limits-exp:not(.warn),
+.limits[data-state='line'] .limits-exp.warn + .limits-x {
+  right: 29px;
+  box-shadow: -5px 0 5px var(--sidebar-hover);
+}
+.limits[data-state='line'] .limits-exp.limits-btn:focus-visible,
+.limits[data-state='line'] .limits-exp + .limits-x:focus-visible {
+  z-index: 2;
+  box-shadow: var(--ring);
+}
+.limits[data-state='line'] .limits-exp.warn {
+  position: static;
+  order: 1;
 }
 
 .limits[data-state='hidden'] {
@@ -1412,6 +1426,36 @@ label.wt-also:hover .box {
 .limits-pull:hover {
   color: var(--text);
   border-color: var(--border-strong);
+}
+.limits-peek {
+  position: absolute;
+  inset: auto 0 0;
+  overflow: clip;
+  pointer-events: none;
+}
+.limits-up {
+  display: flex;
+  align-items: center;
+  padding: 5px 7px 6px;
+  border: 1px solid var(--border-strong);
+  border-bottom: 0;
+  border-radius: var(--r-3) var(--r-3) 0 0;
+  background: var(--sidebar-hover);
+  cursor: pointer;
+  visibility: hidden;
+  transform: translateY(100%);
+  transition:
+    transform var(--t-fast) var(--ease-exit),
+    visibility 0s var(--t-fast);
+}
+.limits[data-peek] .limits-up {
+  visibility: visible;
+  transform: none;
+  pointer-events: auto;
+  transition: transform var(--t-med) var(--ease-enter);
+}
+.limits-up .limits-btn {
+  width: 22px;
 }
 
 .limits .em {

@@ -3,7 +3,7 @@ import { certainPlace, isAway, real, shellGlob, within } from '../folder-paths'
 import type { AcpPayload } from './acp-step'
 import type { AgyProfile } from './agy-profile'
 import { readOnlyCommand } from '../../commands/read-only-command'
-import { kindOf, toolRefOf } from './tool-map'
+import { kindOf, namedPaths, toolRefOf } from './tool-map'
 
 export class ReadFence {
   private readonly roots: string[]
@@ -24,8 +24,8 @@ export class ReadFence {
       const dir = typeof cwd === 'string' ? this.place(cwd) : undefined
       return this.holds(dir) && this.command(call, dir)
     }
-    const paths = [this.pathOf(call), ...call.locations.map((l) => l.path)].filter(Boolean)
-    return (kind === 'read' || kind === 'search') && paths.length > 0 && paths.every((p) => this.inside(p))
+    const paths = [this.pathOf(call), ...namedPaths(call)].filter(Boolean)
+    return (kind === 'read' || kind === 'search') && paths.length > 0 && paths.every((p) => typeof p === 'string' && this.inside(p))
   }
 
   public pathOf(call: AcpPayload): string {

@@ -116,7 +116,9 @@ export function buildSessionCollaborators(
     onDetached: (parentId, childId) => bundle.lineage.onDetached(parentId, childId),
     scheduleCore: deps.scheduleCore
   })
-  const reads = new SessionReads(ports, (id) => requireSession(ports, id), core.gates.asyncQuestions, core.engine)
+  const { crossAgents, workflows } = core.engine
+  const live = { crossAgents, workflows, runs: core.status }
+  const reads = new SessionReads(ports, (id) => requireSession(ports, id), core.gates.asyncQuestions, live)
   const bundle: TappedCollaborators = {
     config: core.config,
     events: core.events,

@@ -3,6 +3,7 @@ import { z, type ZodRawShape } from 'zod'
 import type { ScheduleAction, ScheduleDraft, ScheduledTask, ScheduleNote, ScheduleView, ScheduleWhen, Session } from '@shared/protocol'
 import type { AppToolServer, ProjectStore, SessionStore } from '../../ports'
 import { MESSAGE_BUS_SERVER } from '../../app-mcp-names'
+import { REVIEW_CHANGES_NO_SCHEDULE } from '../../prompts/review-starts'
 import { ScheduleError, type SavePlan } from '../../schedule/schedule-types'
 import type { TurnConfigResolver } from '../turn/turn-config'
 import type { ScheduleCoreRef, ScheduleSessionCore } from './schedule-core'
@@ -119,6 +120,7 @@ class ScheduleTools {
 
   private async save(caller: Caller, a: SaveArgs, signal: AbortSignal): Promise<string> {
     const { core, session, ctx } = caller
+    if (session.readOnly) return REVIEW_CHANGES_NO_SCHEDULE
     const before = a.id === undefined ? undefined : core.view(a.id)
     if (a.id !== undefined && !(before && visible(before, session))) return NOT_FOUND
     const draft = draftOf(a, session, before)
@@ -174,6 +176,7 @@ class ScheduleTools {
       core.endRepeat(id, 'agent')
       return STOPPED
     }
+    if (session.readOnly) return REVIEW_CHANGES_NO_SCHEDULE
     const verdict = await this.deps.gate.open(session.id, deleteProposal(task, ctx), signal)
     const card = { kind: 'card', action: 'delete', name: displayName(task) } as const
     if (verdict.answer === 'cancelled') return DELETE_CANCELLED

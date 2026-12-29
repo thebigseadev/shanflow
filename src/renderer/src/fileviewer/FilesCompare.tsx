@@ -5,6 +5,7 @@ import { SurfaceHead } from '../components/lib/placement/SurfaceHead'
 import { MaximizeButton } from '../components/lib/placement/MaximizeButton'
 import { useListStop } from '../components/lib/placement/ListStop'
 import { CompareGlyph } from '../components/sidebar/menu-glyphs'
+import { leafName } from '../components/lib/uniqueSuffix'
 import { useGitFiles } from '../components/lib/useGitFiles'
 import { useReaderPrefs } from '../components/review/TimePointReader'
 import { BranchCompare, CompareTitle } from './BranchCompare'
@@ -35,7 +36,6 @@ export function FilesCompareReader({
   const stamp = git ? `${git.changeType}${git.additions}:${git.deletions}` : ''
   const stop = useListStop()
   const narrow = !stop?.wide
-  const name = path.split('/').pop() ?? path
   return (
     <div className={`glance-reader cmp-reader${narrow ? ' docked' : ''}`}>
       <SurfaceHead
@@ -44,7 +44,7 @@ export function FilesCompareReader({
         title={heading ?? (
           <span className="cmp-head" data-tip={t('files.compare.tip', { path, branch })}>
             <CompareGlyph className="cmp-ico" />
-            <CompareTitle name={name} branch={branch} />
+            <CompareTitle name={leafName(path)} branch={branch} />
           </span>
         )}
         actions={

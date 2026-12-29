@@ -13,22 +13,24 @@ export function onDictationFeed(listener: (e: Feed) => void): () => void {
 }
 const feed = (e: Feed): void => listeners.forEach((l) => l(e))
 
+export type DictateBox = 'main' | 'side'
+
 export interface DictationSlice {
   dictationModel: DictationModel | null
   dictationLanguage: DictationLang | null
-  dictateRequest: number
+  dictateRequest: { box: DictateBox } | null
   loadDictationModel(): Promise<DictationModel>
   downloadDictationModel(): Promise<DictationModel>
   cancelDictationDownload(): Promise<void>
   removeDictationModel(): Promise<void>
   setDictationLanguage(lang: DictationLang | null): void
-  requestDictate(): void
+  requestDictate(box?: DictateBox): void
 }
 
 export const createDictationSlice: Slice<DictationSlice> = (set) => ({
   dictationModel: null,
   dictationLanguage: null,
-  dictateRequest: 0,
+  dictateRequest: null,
   loadDictationModel: async () => {
     const [model, settings] = await Promise.all([api.getDictationModel(), api.getSettings()])
     set({ dictationModel: model, dictationLanguage: settings?.dictationLanguage ?? null })
@@ -49,7 +51,7 @@ export const createDictationSlice: Slice<DictationSlice> = (set) => ({
     set({ dictationLanguage: lang })
     void api.saveSettings({ dictationLanguage: lang })
   },
-  requestDictate: () => set((s) => ({ dictateRequest: s.dictateRequest + 1 }))
+  requestDictate: (box = 'main') => set({ dictateRequest: { box } })
 })
 
 export const dictationEvents: EventHandlers<'dictation.model' | 'dictation.ready' | 'dictation.text' | 'dictation.settled' | 'dictation.failed'> = {

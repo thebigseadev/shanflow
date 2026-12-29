@@ -30,7 +30,8 @@ function forkedFolder({ forkedFolder, movedFolder, worktree }: Session): Pick<Tu
   return { forkedFolderNote: `${note({ folder: worktree.path, branch: worktree.branch, from })}\n${FRESH_CHECKOUT}` }
 }
 
-const reviewing = ({ readOnly }: Session): Pick<TurnConfig, 'review'> => (readOnly === 'review' ? { review: true } : {})
+const reviewing = ({ readOnly, looksFreely }: Session): Pick<TurnConfig, 'review' | 'looksFreely'> =>
+  readOnly === 'review' ? { review: true, ...(looksFreely ? { looksFreely } : {}) } : {}
 
 export interface TurnMcpInputs {
   approvalOf(projectPath: string): McpApproval

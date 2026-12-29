@@ -13,8 +13,8 @@ const ADDRESS = /^(?:remote|branch|url|submodule)\.|url$/i
 const SUBMODULE = '160000 '
 const QUOTED = /^".*/
 
-const textOf = (file: string): Promise<string> => readFile(file, 'utf8').catch(() => '')
-const namesIn = (folder: string): Promise<string[]> => readdir(folder).catch(() => [])
+const textOf = async (file: string): Promise<string> => readFile(placeIn(dirname(file), file), 'utf8').catch(() => '')
+const namesIn = async (folder: string): Promise<string[]> => readdir(placeIn(folder, folder)).catch(() => [])
 
 class RepositoryFiles {
   private readonly read = new Set<string>()
@@ -22,7 +22,7 @@ class RepositoryFiles {
   public constructor(private readonly ask: AskGit) {}
 
   public async check(dotGit: string): Promise<void> {
-    const kind = await stat(dotGit).catch(() => undefined)
+    const kind = await stat(placeIn(dirname(dotGit), dotGit)).catch(() => undefined)
     if (!kind) return
     const pointer = kind.isFile() ? /^gitdir:(.*)/s.exec(await textOf(dotGit))?.[1] : dotGit
     if (!pointer) return

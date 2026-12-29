@@ -149,6 +149,7 @@ export interface HistoryReply {
   more: boolean
   decided: DecidedCard[]
   sent: string[]
+  missing?: 'gone'
 }
 
 export type PhoneDecision = Extract<PermissionDecision, 'allow-once' | 'allow-turn' | 'allow-session' | 'deny'>

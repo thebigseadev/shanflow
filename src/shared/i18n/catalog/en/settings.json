@@ -591,6 +591,7 @@
   "signIn.claude.installing": "Installing Claude Code…",
   "signIn.finishBelow": "Finish signing in below.",
   "signIn.hideSteps": "Hide steps",
+  "signIn.noPowerShell": "PowerShell couldn’t start on this computer. Use Command Prompt for the steps below.",
   "signIn.manualSteps": "Manual steps",
   "signIn.claude.stepInstall": "Install Claude Code",
   "signIn.claude.stepRun": "Run it in a terminal",

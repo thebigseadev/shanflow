@@ -15,6 +15,7 @@ export interface ToolRef {
   name: string
   serverName?: string | undefined
   args: Record<string, unknown>
+  also?: readonly ToolRef[] | undefined
 }
 
 export interface StepFinal {

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { DictationLang } from '@shared/protocol'
 import { useStore } from '../../../store'
+import type { DictateBox } from '../../../store/slices/dictation'
 import { useT } from '../../../i18n'
 import { guardedComposer, useFadingNote, useListeningGuards } from './listening-guards'
 import { useListening, type Composer } from './useListening'
@@ -13,9 +14,8 @@ export type DictNote = 'nospeech' | 'limit' | 'nomic' | 'notready' | 'lastwords'
 
 const api = window.api
 
-export function useDictation(cx: Composer) {
+export function useDictation(cx: Composer, box: DictateBox, scope: string | null | undefined) {
   const t = useT()
-  const activeId = useStore((s) => s.activeId)
   const model = useStore((s) => s.dictationModel)
   const request = useStore((s) => s.dictateRequest)
   const appLang: DictationLang = t.locale === 'vi' ? 'vi' : 'en'
@@ -64,13 +64,13 @@ export function useDictation(cx: Composer) {
     toggle()
   }
 
-  useEffect(() => () => (callOff(), run.cancel(), setNote(null)), [activeId])
+  useEffect(() => () => (callOff(), run.cancel(), setNote(null)), [scope])
   const first = useRef(request)
   useEffect(() => {
-    if (request === first.current) return
+    if (request === first.current || request?.box !== box) return
     press(performance.now())
   }, [request])
-  useListeningGuards({ phase: run.phase, ready: run.ready, heard: run.heard, chordAt, stop })
+  useListeningGuards({ phase: run.phase, ready: run.ready, heard: run.heard, box: cx.cbarRef, chordAt, stop })
 
   return {
     phase: run.phase,

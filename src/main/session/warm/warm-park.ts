@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { OptionOverrides, TaskEndStatus, WarmDescriptor } from '@shared/protocol'
+import type { OptionOverrides, PlanUsage, TaskEndStatus, WarmDescriptor } from '@shared/protocol'
 import { SCHEMA_VERSION } from '@shared/protocol'
 import { isClaudeSession } from '@shared/engines'
 import { fingerprintDiff, fingerprintProvider, fingerprintTouches } from '../../stats/turn-fingerprint'
@@ -8,8 +8,9 @@ import type { TurnConfigResolver } from '../turn/turn-config'
 import { logger } from '../../platform/logger'
 import { EVICT_FREE_MIN_IDLE_MS, MAX_PARKED_RUNS, OLD_LOGIN_RECHECK_MS, PARK_LINGER_MS, PARK_TTL_MS } from './warm-park-timing'
 import { ColdWritePredictor } from './cold-write-predictor'
-import { IdleAutoCompactScheduler, type AutoCompactHost, type GateHandOff } from '../compact/idle-auto-compact-scheduler'
-import type { PlanLimitStatus } from '../compact/plan-limit-gate'
+import { IdleAutoCompactScheduler } from '../compact/idle-auto-compact-scheduler'
+import type { AutoCompactHost, GateHandOff } from '../compact/idle-auto-compact-types'
+import type { PlanLimitPorts, PlanLimitStatus } from '../compact/plan-limit-gate'
 import type { ParkedRun, WarmTrace } from './warm-park-types'
 
 const wlog = logger('warm-park')
@@ -17,18 +18,17 @@ const wlog = logger('warm-park')
 export const busy = (run: AgentRun): boolean => !!run.hasBackgroundTasks?.() || !!run.hasPendingTurns?.()
 const ACCOUNT_AND_FOLDER = ['provider', 'cwd']
 
-type WarmParkManagerPorts = Pick<Ports, 'sessionStore'>
+type WarmParkManagerPorts = Pick<Ports, 'sessionStore'> & PlanLimitPorts
 
 export interface WarmParkHost {
   isRunning(sessionId: string): boolean
   clearTurnCtx(sessionId: string): void
   notifyWarmth(): void
   folderGone?(sessionId: string): boolean
+  planRead?(usage: PlanUsage): void
 }
 
-export interface WarmTurnStarter {
-  runTurn(sessionId: string, prompt: string, perCall: OptionOverrides): void
-}
+export type WarmTurnStarter = Pick<AutoCompactHost, 'runTurn'>
 
 export class WarmParkManager {
   private parked = new Map<string, ParkedRun>()
@@ -49,7 +49,8 @@ export class WarmParkManager {
     this.scheduler = new IdleAutoCompactScheduler(ports, config, turns, {
       isParked: (id) => this.parked.has(id) && !this.onOldLogin(id) && !host.folderGone?.(id),
       warmAt: (id) => this.traces.get(id)?.lastWarm?.at,
-      compactionBurnReason: (id) => this.predictor.compactionBurnReason(id)
+      compactionBurnReason: (id) => this.predictor.compactionBurnReason(id),
+      readPlan: (id) => this.parked.get(id)?.run.planUsage?.().then((usage) => void (usage && host.planRead?.(usage))).catch(() => undefined)
     })
     this.predictor = new ColdWritePredictor(ports, config, (id) => this.traces.get(id)?.lastWarm)
   }

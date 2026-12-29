@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path'
 import { resolveSettings, type Settings } from '@anthropic-ai/claude-agent-sdk'
 import { atomicWriteSync, loadJsonFileSync } from '../platform/atomic-write'
 import { checkoutRoots, realpathOr } from '../platform/checkout-roots'
-import { onOtherComputer } from '../platform/other-computer'
+import { leadsAway, onOtherComputer } from '../platform/other-computer'
 import { isLocalSettingsTracked } from './local-settings-tracked'
 import { skillCommandsIn } from './project-skill-commands'
 
@@ -72,14 +72,17 @@ async function printsIn(dir: string): Promise<string[]> {
   const { sources } = await resolveSettings({ cwd: dir, settingSources: ['local'] })
   const local = sources.filter((s) => s.source === 'local')
   if (local.length) return local.flatMap((s) => partsOf(s.settings).map(print))
-  return EMPTY_FILE.test(textOf(join(dir, '.claude', 'settings.local.json')) ?? '') ? [] : [UNREAD]
+  const file = join(dir, '.claude', 'settings.local.json')
+  return !leadsAway(file) && EMPTY_FILE.test(textOf(file) ?? '') ? [] : [UNREAD]
 }
 
 function linkedWorktrees(root: string): string[] {
   const records = join(root, '.git', 'worktrees')
+  if (leadsAway(records)) return []
   try {
     return readdirSync(records).flatMap((name) => {
-      const link = textOf(join(records, name, 'gitdir'))?.trim()
+      const file = join(records, name, 'gitdir')
+      const link = leadsAway(file) ? undefined : textOf(file)?.trim()
       return link && !onOtherComputer(link, records) ? [dirname(resolve(records, name, link))] : []
     })
   } catch {

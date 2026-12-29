@@ -191,6 +191,8 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get, store) => ({
   setNewOpts: (patch) => set((s) => ({ newOpts: { ...s.newOpts, ...patch } })),
   codexModel: CODEX_DEFAULT_MODEL,
   codexThinking: CODEX_DEFAULT_THINKING,
+  antigravityModel: undefined,
+  antigravityThinking: undefined,
   codexCompactAt: 0,
   antigravityCompactAt: 0,
   outputStyle: '',

@@ -143,6 +143,8 @@ export class SdkTurn {
       pendingGenerationExecuting: () => generations.headHasStarted(),
       reapMergeOrphan: () => generations.dropHeadPendingTurn(),
       kill: () => this.stop.abort('killed'),
+      openSteps: () => this.collab.sendNow.openSteps(),
+      resendReply: () => this.resendReply(),
       hasBackgroundTasks: () => this.bgTasks.size > 0,
       backgroundTaskCount: () => this.bgTasks.size,
       stopBackgroundTask: (taskId) => this.stop.stopBackgroundTask(taskId),
@@ -168,6 +170,12 @@ export class SdkTurn {
 
   private interrupt(): Promise<void> {
     return this.stop.interrupt()
+  }
+
+  private resendReply(): void {
+    const { id: itemId, text } = this.collab.router.streamingPartial()
+    const turnId = this.collab.generations.currentTurnId()
+    if (text) this.emit({ type: 'assistant.partial', sessionId: this.sessionId, turnId, text, itemId })
   }
 
   private handleAbort(): outcomes.TurnOutcome {

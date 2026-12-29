@@ -5,6 +5,7 @@ import type { McpRosterHandle, McpRosterHandleParams } from '../ports'
 import { APP_MCP_SERVERS } from '../app-mcp-names'
 import { makeClaudeSpawn, resolveClaudeBinary, sdkSpawnEnv } from './env'
 import { noPrompt } from './no-prompt'
+import { namingProgram } from './mcp-program-name'
 import { startClaude } from './start-claude'
 import { mcpAuthenticate, mcpClearAuth } from './mcp-auth'
 import { logger } from '../platform/logger'
@@ -46,7 +47,7 @@ export function openMcpRosterHandle({ cwd, disabledMcpjson, connectorsOff, env }
   })()
 
   const status = async (): Promise<McpServerStatus[]> =>
-    (await (await opened).mcpServerStatus()).filter((s) => !APP_MCP_SERVERS.has(s.name))
+    (await (await opened).mcpServerStatus()).filter((s) => !APP_MCP_SERVERS.has(s.name)).map(namingProgram)
 
   return {
     status,

@@ -3,6 +3,7 @@ import { execFile } from 'child_process'
 import { existsSync, realpathSync } from 'fs'
 import { dirname, join } from 'path'
 import { promisify } from 'util'
+import { leadsAway } from '../platform/other-computer'
 import { programPath } from '../platform/program-path'
 import { assertGit } from './git-available'
 import { checkPlaces, type AskGit } from './git-places'
@@ -45,9 +46,10 @@ function inBareRepo(cwd: string): boolean {
   } catch {
     return false
   }
+  const has = (name: string): boolean => !leadsAway(join(dir, name), dir) && existsSync(join(dir, name))
   for (;;) {
-    if (existsSync(join(dir, '.git'))) return false
-    if (existsSync(join(dir, 'HEAD')) && (existsSync(join(dir, 'objects')) || existsSync(join(dir, 'commondir')))) return true
+    if (has('.git')) return false
+    if (has('HEAD') && (has('objects') || has('commondir'))) return true
     if (dirname(dir) === dir) return false
     dir = dirname(dir)
   }

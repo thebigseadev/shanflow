@@ -2,7 +2,7 @@
 import { lstatSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { logger } from './logger'
-import { onOtherComputer } from './other-computer'
+import { leadsAway, onOtherComputer } from './other-computer'
 
 const log = logger('platform/checkout-roots')
 
@@ -18,8 +18,9 @@ export function checkoutRoots(cwd: string): [string, ...string[]] {
 }
 
 export function placeIn(folder: string, path: string): string {
-  if (onOtherComputer(path, folder)) throw new Error('fatal: the project’s git files point to another computer')
-  return resolve(folder, path.trim())
+  const place = resolve(folder, path.trim())
+  if (onOtherComputer(path, folder) || leadsAway(place)) throw new Error('fatal: the project’s git files point to another computer')
+  return place
 }
 
 function linkedWorktreeRoots(dotGitFile: string, worktreeTop: string): [string, ...string[]] {
@@ -27,8 +28,8 @@ function linkedWorktreeRoots(dotGitFile: string, worktreeTop: string): [string, 
     const gitdirLine = /^gitdir:\s*(.+)$/m.exec(readFileSync(dotGitFile, 'utf8'))?.[1]
     if (!gitdirLine) throw new Error('no gitdir line')
     const gitdir = placeIn(worktreeTop, gitdirLine)
-    const commonDir = placeIn(gitdir, readFileSync(join(gitdir, 'commondir'), 'utf8'))
-    const pointsBack = placeIn(gitdir, readFileSync(join(gitdir, 'gitdir'), 'utf8'))
+    const commonDir = placeIn(gitdir, readFileSync(placeIn(gitdir, 'commondir'), 'utf8'))
+    const pointsBack = placeIn(gitdir, readFileSync(placeIn(gitdir, 'gitdir'), 'utf8'))
     if (!sameEntry(dirname(gitdir), join(commonDir, 'worktrees')) || !sameEntry(pointsBack, dotGitFile)) throw new Error('not in the main repository’s record')
     const mainRoot = realpathSync(dirname(commonDir))
     return mainRoot === worktreeTop ? [mainRoot] : [mainRoot, worktreeTop]
@@ -44,6 +45,7 @@ export function sameEntry(a: string, b: string): boolean {
 }
 
 function entryKind(path: string): 'dir' | 'file' | undefined {
+  if (leadsAway(path)) return undefined
   try {
     const stat = statSync(path)
     if (stat.isDirectory()) return 'dir'

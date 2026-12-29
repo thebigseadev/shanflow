@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { ActionStatus, AgentEvent, GateAnswer, Session, SessionStatus } from '@shared/protocol'
+import type { ActionStatus, AgentEvent, GateAnswer, HistoryItem, Session, SessionStatus } from '@shared/protocol'
 import { isShellTool } from '@shared/tool-kind'
 import { CARD_KINDS, cardId, EDIT_TOOLS, isCard, phoneCard, type CardEvent } from './phone-card'
 import type { DecidedCard, PhoneSession, SessionNeed } from './wire'
@@ -23,7 +23,7 @@ interface Facts {
   queue?: AgentEvent
   steers: Map<string, AgentEvent | null>
   runningActions: Set<string>
-  decided: { event: CardEvent; answer: GateAnswer; at: number }[]
+  decided: { event: CardEvent; answer: GateAnswer; at: number; earlier?: true }[]
   sent: { clientMsgId: string; at: number }[]
 }
 
@@ -71,6 +71,7 @@ export class SessionLedger {
       case 'steer.returned':
         return void this.facts(e.sessionId).steers.set(e.clientMsgId, null)
       default:
+        this.startsOver(e)
         return this.action(e)
     }
   }
@@ -104,6 +105,10 @@ export class SessionLedger {
     }
   }
 
+  public atWork(s: Session): boolean {
+    return !SETTLED.has(this.liveStatus(s.id) ?? s.status)
+  }
+
   private need(sessionId: string): { need?: SessionNeed } {
     const card = [...this.cards.values()].reverse().find((c) => c.open && c.sessionId === sessionId)
     if (!card) return {}
@@ -114,15 +119,22 @@ export class SessionLedger {
     return r.approvalKind === 'fileChange' || EDIT_TOOLS.has(r.toolName) ? { need: 'edit' } : {}
   }
 
-  public historyExtras(sessionId: string): { decided: DecidedCard[]; sent: string[] } {
+  public historyExtras(sessionId: string, items: HistoryItem[] = []): { decided: DecidedCard[]; sent: string[] } {
     const f = this.sessions.get(sessionId)
     const fresh = this.now() - SENT_TTL_MS
-    const decided = (f?.decided ?? []).map(({ event, answer, at }) => ({ request: phoneCard(event, this.shares).request, answer, at }))
+    const holdsEarlier = items.some((i) => i.kind === 'notice' && i.notice.kind === 'new-conversation')
+    const shown = (f?.decided ?? []).filter((d) => holdsEarlier || !d.earlier)
+    const decided = shown.map(({ event, answer, at }) => ({ request: phoneCard(event, this.shares).request, answer, at }))
     return { decided, sent: (f?.sent ?? []).filter((s) => s.at >= fresh).map((s) => s.clientMsgId) }
   }
 
   public runningActions(sessionId: string): ReadonlySet<string> {
     return this.facts(sessionId).runningActions
+  }
+
+  private startsOver(e: AgentEvent): void {
+    if (e.type === 'conversation.reset') this.facts(e.sessionId).decided = []
+    else if (e.type === 'conversation.renewed') for (const d of this.facts(e.sessionId).decided) d.earlier = true
   }
 
   private action(e: AgentEvent): void {

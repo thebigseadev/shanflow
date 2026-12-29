@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { EXTENSION_BROWSERS, type ActionKind, type FileChange, type TaskEndStatus, type WakeKind, type WakeTask } from '@shared/protocol'
-import { lineDiff, opSides } from '@shared/line-diff'
+import { lineDiff, opSides, withoutLastBreak } from '@shared/line-diff'
 import {
   groupSegments,
   mcpServer,
@@ -119,7 +119,7 @@ function chainOps(diffs: FileChange[]): EditChain[] {
       ? [...chains].reverse().find((c) => c.after.includes(op.before))
       : undefined
     if (host) host.after = host.after.replace(op.before, () => op.after)
-    else chains.push(op)
+    else chains.push(d.changeType === 'A' ? { ...op, after: `${op.after}\n` } : op)
   }
   return chains
 }
@@ -139,7 +139,7 @@ export function editRollupNetDiff(items: ActionItem[]): FileChange | undefined {
   if (!last || diffs.length === 1) return last
   if (diffs.some((d) => d.truncated)) return stitchOps(last, diffs)
 
-  const nets = chainOps(diffs).map((c) => lineDiff(c.before, c.after))
+  const nets = chainOps(diffs).map((c) => lineDiff(c.before, c.before ? c.after : withoutLastBreak(c.after)))
   return {
     ...last,
     additions: nets.reduce((n, d) => n + d.additions, 0),

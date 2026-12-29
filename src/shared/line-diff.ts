@@ -2,6 +2,7 @@
 import type { DiffLine } from './protocol'
 
 const MAX_DIFF = 400
+const CONTEXT = 3
 
 const at = (lines: string[], i: number): string => lines[i] ?? ''
 
@@ -11,6 +12,8 @@ export interface LineDiff {
   deletions: number
   truncated: boolean
 }
+
+export const withoutLastBreak = (text: string): string => text.replace(/\n$/, '')
 
 export function lineDiff(oldStr: string, newStr: string): LineDiff {
   const oldL = oldStr === '' ? [] : oldStr.split('\n')
@@ -36,13 +39,21 @@ export function lineDiff(oldStr: string, newStr: string): LineDiff {
 }
 
 function cappedHunks(oldL: string[], newL: string[], pre: number, suf: number): DiffLine[] {
+  const additions = newL.length - suf - pre
+  const deletions = oldL.length - suf - pre
+  const context = pre + deletions + additions + suf > MAX_DIFF ? CONTEXT : MAX_DIFF
+  const lead = Math.min(pre, context)
+  const tail = Math.min(suf, context)
+  const room = MAX_DIFF - lead - tail
+  const adds = Math.min(additions, Math.max(room - deletions, Math.floor(room / 2)))
+  const dels = Math.min(deletions, room - adds)
+
   const hunks: DiffLine[] = []
-  const room = (): boolean => hunks.length < MAX_DIFF
   const ctx = (l: string, n: number): number => hunks.push({ type: 'ctx', oldNo: n, newNo: n, text: l })
-  for (let i = 0; i < pre && room(); i++) ctx(at(oldL, i), i + 1)
-  for (let i = pre; i < oldL.length - suf && room(); i++) hunks.push({ type: 'del', oldNo: i + 1, text: at(oldL, i) })
-  for (let i = pre; i < newL.length - suf && room(); i++) hunks.push({ type: 'add', newNo: i + 1, text: at(newL, i) })
-  for (let i = newL.length - suf; i < newL.length && room(); i++) ctx(at(newL, i), i + 1)
+  for (let i = pre - lead; i < pre; i++) ctx(at(oldL, i), i + 1)
+  for (let i = pre; i < pre + dels; i++) hunks.push({ type: 'del', oldNo: i + 1, text: at(oldL, i) })
+  for (let i = pre; i < pre + adds; i++) hunks.push({ type: 'add', newNo: i + 1, text: at(newL, i) })
+  for (let i = newL.length - suf; i < newL.length - suf + tail; i++) ctx(at(newL, i), i + 1)
   return hunks
 }
 

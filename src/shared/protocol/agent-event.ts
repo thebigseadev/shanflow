@@ -37,6 +37,7 @@ import type { WorktreeEvent } from './worktree-api'
 export type SessionEvent =
   | (BaseEvent & { type: 'turn.started'; turnId: string; wake?: WakeTask[]; steerTraits?: SteerTraits; commandsUnasked?: PermissionMode; startedAt?: number })
   | (BaseEvent & { type: 'assistant.delta'; turnId: string; text: string; itemId?: string })
+  | (BaseEvent & { type: 'assistant.partial'; turnId: string; text: string; itemId: string })
   | (BaseEvent & {
       type: 'thinking'
       turnId: string

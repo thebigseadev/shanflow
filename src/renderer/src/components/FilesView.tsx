@@ -9,6 +9,7 @@ import { FilesReader, type FilesMode } from '../fileviewer/FilesReader'
 import { FvThread } from '../fileviewer/FvThread'
 import { FileTypeIcon } from './icons'
 import { GitWord, gitClass, gitMarkOf, gitPathTip } from './lib/gitStatus'
+import { leafName } from './lib/uniqueSuffix'
 import { useGitFiles } from './lib/useGitFiles'
 import { resolveViewerPath } from './lib/viewerPath'
 import { ESC, ownKeyTip } from './lib/keyHint'
@@ -36,7 +37,7 @@ export function FilesView(): React.JSX.Element {
   const hasFile = !!relPath
   const hasSession = !!activeId
   const absPath = relPath && root ? resolveViewerPath(root, relPath) : undefined
-  const fileName = relPath?.split('/').pop() ?? ''
+  const fileName = relPath ? leafName(relPath) : ''
 
   const changeMode = (m: FilesMode): void => {
     setMode(m)

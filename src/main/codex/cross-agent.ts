@@ -5,7 +5,6 @@ import { logger } from '../platform/logger'
 import type { CrossAgentOutcome, CrossAgentRunner, CrossAgentSink, CrossAgentSpec } from '../ports'
 import { ChildItems } from './child-items'
 import { errorCode } from './errors'
-import { KEY_SEGMENT } from './mcp/config-write'
 import { serverTables } from './mcp/status-map'
 import type { CodexServerHandle } from './server/supervisor'
 import type { CommandLedger } from './command-ledger'
@@ -16,6 +15,7 @@ import { canonicalPaths, threadConfig, wireEffort } from './options'
 import { readLock } from './read-lock'
 import { writeLock } from './write-lock'
 import { helperTrust } from './project-trust'
+import { pluginMcpOff } from './plugins/codex-plugins'
 import { historyFromTurns } from './replay'
 import { failClosedReply } from './server-requests'
 import type { ServerNotification } from './server/protocol/ServerNotification'
@@ -117,8 +117,8 @@ export async function userMcpOff(rpc: RpcConnection, cwd: string): Promise<Recor
     new Set((layers ?? []).filter((l) => (l.name.type === 'project') === project).flatMap((l) => Object.keys(serverTables(l.config))))
   const [projects, others] = [definedIn(true), definedIn(false)]
   const loads = (name: string): boolean => !projects.has(name) || others.has(name)
-  const names = Object.keys(serverTables(config)).filter((n) => KEY_SEGMENT.test(n) && loads(n))
-  return { ...Object.fromEntries(names.map((n) => [`mcp_servers.${n}.enabled`, false])), 'apps._default.enabled': false }
+  const names = Object.keys(serverTables(config)).filter((n) => !n.includes('.') && loads(n))
+  return { ...Object.fromEntries(names.map((n) => [`mcp_servers.${n}.enabled`, false])), 'apps._default.enabled': false, ...(await pluginMcpOff(rpc, cwd)) }
 }
 
 class CrossThread implements ThreadListener {

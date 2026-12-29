@@ -38,6 +38,7 @@ function startedStamp(it: Extract<ThreadItem, { role: 'action' }>, status: Actio
 
 export const streamEvents: EventHandlers<
   | 'assistant.delta'
+  | 'assistant.partial'
   | 'assistant.retracted'
   | 'thinking'
   | 'thinking.delta'
@@ -69,6 +70,16 @@ export const streamEvents: EventHandlers<
         runMeta: meta ? { ...s.runMeta, [sid]: { ...meta, outChars: meta.outChars + e.text.length } } : s.runMeta,
         ...clearApiLive(s, sid)
       }
+    })
+  },
+
+  'assistant.partial': (set, _get, e) => {
+    const sid = e.sessionId
+    set((s) => {
+      const items = s.threads[sid] ?? []
+      const at = rowAt(items, 'assistant', e.itemId)
+      const row = { ...items[at], id: e.itemId, role: 'assistant', turnId: e.turnId, text: e.text } as ThreadItem
+      return at < 0 ? { threads: { ...s.threads, [sid]: [...items, row] } } : withRow(s, sid, at, row)
     })
   },
 

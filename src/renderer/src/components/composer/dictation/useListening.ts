@@ -5,6 +5,7 @@ import { onDictationFeed } from '../../../store/slices/dictation'
 import type { RichInputHandle } from '../RichInput'
 import { MicError, openMic, type Mic } from './mic'
 import { useHeldHeight } from './useHeldHeight'
+import { endOpenRun, useRunPhase } from './useRunPhase'
 import type { Wanted } from './useStart'
 
 const api = window.api
@@ -12,8 +13,10 @@ const api = window.api
 export type DictPhase = 'off' | 'listening' | 'settling'
 export type ListenOutcome = 'listening' | 'denied' | 'nomic' | 'cantrun' | 'calledoff'
 
+export type DictatedField = Pick<RichInputHandle, 'getValue' | 'dictate'>
+
 export interface Composer {
-  rich: RefObject<RichInputHandle | null>
+  rich: RefObject<DictatedField | null>
   cbarRef: RefObject<HTMLDivElement | null>
   text: string
   sync(): void
@@ -22,9 +25,8 @@ export interface Composer {
 }
 
 export function useListening(cx: Composer, onCut: (why: 'failed' | 'notsent' | DictationUnheard) => void) {
-  const [phase, setPhaseState] = useState<DictPhase>('off')
+  const { phase, phaseRef, setPhase, listenUntil } = useRunPhase()
   const [ready, setReady] = useState(false)
-  const phaseRef = useRef<DictPhase>('off')
   const mic = useRef<Mic | null>(null)
   const holdRow = useHeldHeight(cx.cbarRef, phase !== 'off')
   const heard = useRef(false)
@@ -36,10 +38,6 @@ export function useListening(cx: Composer, onCut: (why: 'failed' | 'notsent' | D
     cut.current = onCut
   })
 
-  const setPhase = (p: DictPhase): void => {
-    phaseRef.current = p
-    setPhaseState(p)
-  }
   const closeMic = (): void => {
     mic.current?.close()
     mic.current = null
@@ -73,6 +71,7 @@ export function useListening(cx: Composer, onCut: (why: 'failed' | 'notsent' | D
   }
 
   const listen = async (lang: DictationLang, wanted: Wanted): Promise<ListenOutcome> => {
+    await endOpenRun()
     const allowed = await api.askMicrophone()
     if (!wanted()) return 'calledoff'
     if (!allowed) return 'denied'
@@ -95,7 +94,7 @@ export function useListening(cx: Composer, onCut: (why: 'failed' | 'notsent' | D
     }
     mic.current = opened
     holdRow()
-    setPhase('listening')
+    listenUntil(stop)
     return 'listening'
   }
 

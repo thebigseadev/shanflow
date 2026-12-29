@@ -168,7 +168,10 @@ export const bindings: Bindings<AppState> = {
   ...regionBindings,
   ...pillBindings,
   ...menuBindings,
-  dictate: { when: (s) => s.view === 'session' || s.view === 'new', run: (s, e) => void (e?.repeat || s.requestDictate()) }
+  dictate: {
+    when: (s) => s.view === 'session' || s.view === 'new',
+    run: (s, e) => void (e?.repeat || s.requestDictate(document.activeElement?.closest('.aside-foot') ? 'side' : 'main'))
+  }
 }
 
 export function matchShortcut(e: KeyboardEvent): string | null {

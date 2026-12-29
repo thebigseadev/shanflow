@@ -3,7 +3,7 @@ import type { PermissionDecision, PermissionRequest } from '@shared/protocol'
 import type { MessageKey } from '@shared/i18n'
 import { isShellTool } from '@shared/tool-kind'
 import { getT } from '../../../i18n'
-import { accessNoun, dangerToConfirm, fileCount, isClaudeEdit, toolLabel } from './approval-copy'
+import { accessNoun, dangerToConfirm, deletedCount, deletesOnlySome, fileCount, isClaudeEdit, toolLabel } from './approval-copy'
 
 export interface ScopeLine {
   lead: string
@@ -72,6 +72,13 @@ function toolNoun({ toolName, input }: PermissionRequest): Noun {
   }
 }
 
+function onceFilesKey(request: PermissionRequest): MessageKey {
+  const one = fileCount(request) === 1
+  if (deletesOnlySome(request)) return 'thread.allow.once.editOrDeleteFiles'
+  if (deletedCount(request)) return one ? 'thread.allow.once.deleteFile' : 'thread.allow.once.deleteFiles'
+  return one ? 'thread.allow.once.edit' : 'thread.allow.once.edits'
+}
+
 function onceKey(request: PermissionRequest): MessageKey {
   if (isCommand(request)) return 'thread.allow.once.command'
   if (isClaudeEdit(request)) return 'thread.allow.once.edit'
@@ -79,7 +86,7 @@ function onceKey(request: PermissionRequest): MessageKey {
     case 'command':
       return 'thread.allow.once.input'
     case 'fileChange':
-      return fileCount(request) === 1 ? 'thread.allow.once.edit' : 'thread.allow.once.edits'
+      return onceFilesKey(request)
     case 'browserSite':
       return 'thread.allow.once.page'
     case 'browserScript':

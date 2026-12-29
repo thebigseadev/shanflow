@@ -5,6 +5,7 @@ import { FileFindBar } from '../components/FileFindBar'
 import type { RenderedKind } from './FileBody'
 import { FindBar } from './FindBar'
 import { useFileFind, type FileFind } from './fileFind'
+import { usePageFind } from './pageFind'
 
 interface Face {
   content: FileContent | undefined
@@ -23,10 +24,14 @@ export interface ViewerFind {
 
 export function useViewerFind({ content, rk, raw, preview }: Face, bodyRef: RefObject<HTMLElement | null>): ViewerFind {
   const [pageOpen, setPageOpen] = useState(false)
-  const isCode = content?.kind === 'text' && rk !== 'markdown' && (rk == null || (rk === 'html' ? !preview : raw))
-  const find = useFileFind(isCode ? content.text : undefined, bodyRef)
-  if (!isCode)
+  const text = content?.kind === 'text' ? content.text : undefined
+  const isPage = rk === 'html' && preview
+  const isCode = rk === 'html' ? !preview : rk == null || raw
+  const codeFind = useFileFind(isCode ? text : undefined, bodyRef)
+  const shownFind = usePageFind(bodyRef, isCode || isPage ? undefined : text)
+  if (text === undefined || isPage)
     return { text: undefined, pageOpen, isOpen: pageOpen, open: () => setPageOpen(true), close: () => setPageOpen(false) }
+  const find = isCode ? codeFind : shownFind
   return { text: find, pageOpen: false, isOpen: find.open, open: () => find.openWith(find.query), close: find.close }
 }
 

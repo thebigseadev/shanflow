@@ -252,6 +252,8 @@
 }
 .sx-t2.err {
   color: var(--danger);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .sx-t2.ask {
   color: var(--text-2);

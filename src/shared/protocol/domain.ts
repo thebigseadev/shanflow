@@ -111,6 +111,7 @@ export interface Session {
   extraDirs?: string[]
   parentId?: SessionId
   readOnly?: 'review'
+  looksFreely?: true
   scheduledRun?: ScheduledRunLink
   worktree?: SessionWorktree
   enteredWorktree?: EnteredWorktree

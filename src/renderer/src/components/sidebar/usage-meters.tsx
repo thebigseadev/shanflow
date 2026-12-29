@@ -2,7 +2,7 @@
 import type { AgentEngine } from '@shared/protocol'
 import { ENGINE_NAME } from '@shared/codex'
 import { Clock, ENGINE_MARK } from '../icons'
-import { allUsed, lineTitle, resetText, rowTitle, tightest, type LimitRow } from './limit-rows'
+import { allUsed, lineTitle, resetText, tightest, type LimitRow } from './limit-rows'
 
 function Bar({ pct }: { pct: number }): React.JSX.Element {
   return (
@@ -85,7 +85,7 @@ const rowClass = (row: LimitRow): string => `lrow${row.hot ? ' warn' : ''}`
 
 export function OwnLimit({ row }: { row: LimitRow }): React.JSX.Element {
   return (
-    <div className={rowClass(row)} data-tip={rowTitle(row)}>
+    <div className={rowClass(row)}>
       <RowCells row={row} />
     </div>
   )
@@ -106,7 +106,6 @@ export function EngineLimit({ engine, rows, onOpen }: EngineLimitProps): React.J
       className={`${rowClass(row)} eng-row`}
       role="button"
       tabIndex={0}
-      data-tip={title}
       aria-label={title}
       onClick={onOpen}
       onKeyDown={(e) => {

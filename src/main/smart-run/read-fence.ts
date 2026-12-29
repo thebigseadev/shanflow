@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { resolve, sep } from 'path'
+import { resolve } from 'path'
 import { canonicalPath } from '../allowed-root'
+import { isWithin } from '../platform/is-within'
 import { onUnknownComputer } from '../platform/other-computer'
 
 function namedPath(input: Record<string, unknown>): string | undefined {
@@ -11,9 +12,7 @@ function namedPath(input: Record<string, unknown>): string | undefined {
 
 function within(rootAbs: string, target: string): boolean {
   if (onUnknownComputer(target, [rootAbs])) return false
-  const abs = canonicalPath(resolve(rootAbs, target))
-  const root = canonicalPath(rootAbs)
-  return abs === root || abs.startsWith(root + sep)
+  return isWithin(canonicalPath(rootAbs), canonicalPath(resolve(rootAbs, target)))
 }
 
 function hasParentSegment(pattern: string): boolean {

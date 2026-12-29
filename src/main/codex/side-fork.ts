@@ -3,7 +3,7 @@ import { codexThreadId } from '@shared/codex'
 import type { AsideLookup, AsideQuestion, PromptImage } from '@shared/protocol'
 import { logger } from '../platform/logger'
 import { lookupsOf } from './aside-lookups'
-import { closeEphemeral } from './cross-agent'
+import { closeEphemeral, userMcpOff } from './cross-agent'
 import { errorCode, errorText } from './errors'
 import { threadUnknown } from './gone-thread'
 import type { AsideAnswer, AsideStream, AsideUsage, CodexAsideSource } from '../ports'
@@ -140,7 +140,7 @@ async function forkThread(rpc: RpcConnection, thread: Thread, tools: Record<stri
     ...(thread.model ? { model: thread.model } : {}),
     approvalPolicy: 'never',
     ...lock.sandbox,
-    config: { ...threadConfig(thread.cwd, [], await helperTrust(rpc, thread.cwd)), ...lock.config, ...tools }
+    config: { ...threadConfig(thread.cwd, [], await helperTrust(rpc, thread.cwd)), ...lock.config, ...(await userMcpOff(rpc, thread.cwd)), ...tools }
   })
   return { id: fork.id, of: thread.id, effort: thread.reasoningEffort, model }
 }
@@ -153,7 +153,7 @@ function freshIn(rpc: RpcConnection, cwd: string): OpenSide {
       ephemeral: true,
       approvalPolicy: 'never',
       ...lock.sandbox,
-      config: { ...threadConfig(cwd, [], await helperTrust(rpc, cwd)), ...lock.config, ...tools, ...NO_WEB }
+      config: { ...threadConfig(cwd, [], await helperTrust(rpc, cwd)), ...lock.config, ...(await userMcpOff(rpc, cwd)), ...tools, ...NO_WEB }
     })
     return { id: thread.id, of: thread.id, model }
   }

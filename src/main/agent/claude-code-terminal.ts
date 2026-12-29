@@ -20,6 +20,7 @@ function posixCommand(claudeCode: string | undefined): { file: string; args: str
 }
 
 function windowsCommand(claudeCode: string | undefined): { file: string; args: string[] } {
+  if (claudeCode?.toLowerCase().endsWith('.exe')) return { file: claudeCode, args: ['auth', 'login'] }
   const quoted = claudeCode === undefined ? '"$env:USERPROFILE\\.local\\bin\\claude.exe"' : `'${claudeCode.replace(/'/g, "''")}'`
   const lines = [`$c = ${quoted}`]
   if (claudeCode === undefined) {

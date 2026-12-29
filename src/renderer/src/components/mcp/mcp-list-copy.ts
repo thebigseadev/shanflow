@@ -6,6 +6,7 @@ import type {
   McpCapabilities,
   McpRoster,
   McpServerState,
+  McpServerView,
   McpSource
 } from '@shared/protocol'
 import type { MessageKey } from '@shared/i18n'
@@ -31,6 +32,13 @@ export const USER_FILE: Record<AgentEngine, string> = Object.assign(textRecord({
   claude: '~/.claude.json',
   codex: '~/.codex/config.toml'
 })
+
+export function managedBy(row: McpServerView, engine: AgentEngine, kind: McpCapabilities['connectorKind']): string {
+  if (row.source === 'connector' && kind) return CONNECTORS[kind].owner
+  if (row.source === 'project') return PROJECT_FILE[engine]
+  if (row.source === 'managed') return getT()('composer.mcp.src.org')
+  return row.source === 'plugin' ? getT()('composer.mcp.src.plugin') : USER_FILE[engine]
+}
 
 export function everywhereReach({ engine, capabilities }: Pick<McpRoster, 'engine' | 'capabilities'>): string | undefined {
   if (!capabilities.disableTiers.includes('everywhere')) return undefined

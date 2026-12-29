@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { lstatSync, readdirSync, readFileSync, realpathSync } from 'fs'
 import { tmpdir } from 'os'
-import { dirname, join, resolve, sep } from 'path'
+import { dirname, join, resolve } from 'path'
+import { isWithin } from './platform/is-within'
 
 const AGY_FILES = ['hooks.json', 'mcp_config.json', 'plugins.json', 'plugins']
 
@@ -56,7 +57,7 @@ export function otherWorktrees(cwd: string, gitRoots: readonly string[]): string
     .flatMap((records) => readdirSync(records).map((name) => join(records, name, 'gitdir')))
     .filter(exists)
     .map((file) => dirname(resolve(dirname(file), readFileSync(file, 'utf8').trim())))
-    .filter((folder) => writable.some((root) => folder.startsWith(root + sep)) && !folder.startsWith(home + sep) && !`${own}${sep}`.startsWith(folder + sep))
+    .filter((folder) => writable.some((root) => isWithin(root, folder)) && !isWithin(home, folder) && !isWithin(folder, own))
   return [home, ...folders]
 }
 

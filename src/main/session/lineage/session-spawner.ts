@@ -22,6 +22,7 @@ import type { SessionLifecycle } from '../session-lifecycle'
 import type { SessionStarts, StartRequest } from '../messaging/cross-session-tools'
 import { buildBriefPrompt } from '../../transcript'
 import { logger } from '../../platform/logger'
+import { REVIEW_STARTS_NO_SESSION } from '../../prompts/review-starts'
 import type { StartGateBroker } from './start-gate'
 import type { StartPlanner } from './start-planner'
 import { markRunContinued } from '../schedule/schedule-hooks'
@@ -48,6 +49,7 @@ export class SessionSpawner implements SessionStarts {
   public async startSessions(parentId: string, requests: StartRequest[], signal: AbortSignal): Promise<string> {
     const parent = this.deps.ports.sessionStore.getSession(parentId)
     if (!parent) return 'Error: unknown session.'
+    if (parent.readOnly) return REVIEW_STARTS_NO_SESSION
     if (parent.parentId) return DEPTH_REFUSAL
     const empty = requests.findIndex((r) => !r.brief.trim())
     if (empty >= 0) return `Error: task ${empty + 1} has no brief. Nothing was started.`
@@ -127,7 +129,10 @@ export class SessionSpawner implements SessionStarts {
     }
     const child = await this.deps.lifecycle.createSession(parent.projectId, proposal.title, isolation, { engine: setup.engine, options })
     child.parentId = parent.id
-    if (proposal.kind === 'review') child.readOnly = 'review'
+    if (proposal.kind === 'review') {
+      child.readOnly = 'review'
+      if (this.deps.modeOf(parent) === 'bypass') child.looksFreely = true
+    }
     if (!isolation && parent.worktree)
       child.worktree = { ...parent.worktree, borrowedFrom: parent.worktree.borrowedFrom ?? parent.id }
     this.deps.ports.sessionStore.upsertSession(child)

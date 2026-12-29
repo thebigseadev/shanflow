@@ -23,8 +23,8 @@ import { useT } from '../../i18n'
 import { TEST_IDS } from '../../testids'
 import { stopEndsBackground } from '../../tasks/stop-scope'
 import { useDictation, type DictationVM } from './dictation/useDictation'
-import { RecordingRow } from './dictation/RecordingRow'
-import { DictationLine, DictationSeat } from './dictation/DictationSeat'
+import { DictationEnd } from './dictation/DictationEnd'
+import { DictationLine } from './dictation/DictationSeat'
 
 function Peeks({ refPeek, termPeek }: Pick<ComposerVM, 'refPeek' | 'termPeek'>) {
   if (termPeek.tag) return <TermPeek tag={termPeek.tag} onClose={termPeek.close} />
@@ -96,10 +96,9 @@ function SendSeat({ newSession, hint, running, empty, onSend, onStop }: SendSeat
 function BarAction({ dict, newSession, running, ...seat }: { dict: DictationVM } & Omit<SendSeatProps, 'hint' | 'onSend'>) {
   const recording = dict.phase !== 'off'
   return (
-    <div className={`bar-end${recording ? ' recording' : ''}`}>
-      {recording ? <RecordingRow settling={dict.phase === 'settling'} onStop={dict.stop} /> : <DictationSeat d={dict} />}
+    <DictationEnd d={dict}>
       <SendSeat {...seat} newSession={newSession} hint={newSession && !recording} running={running && !recording} onSend={dict.onSend} />
-    </div>
+    </DictationEnd>
   )
 }
 
@@ -129,10 +128,10 @@ export function ComposerView({ cx }: { cx: ComposerVM }): React.JSX.Element {
     onStop,
     onUndo
   } = cx
-  const dict = useDictation(cx)
   const drop = useSessionDrop(cx)
   const marks = usePageNotes(newSession)
   const activeId = useStore((s) => s.activeId)
+  const dict = useDictation(cx, 'main', activeId)
   const turns = useTurnList(activeId ?? '')
   const nothingToSend =
     !text.trim() &&

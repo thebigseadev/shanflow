@@ -6,6 +6,7 @@ import { activeCaps } from '../../store/context-window'
 import { useStore } from '../../store'
 import { turnRunning } from '../../store/session-status'
 import { trace } from '../lib/trace'
+import { isOwn } from '../mcp/McpServerState'
 import { PLAYGROUND_ID } from '../../store/playground'
 
 const log = trace('composer')
@@ -111,7 +112,7 @@ export function useSessionMcp(open: boolean, newView?: NewView) {
     return next
   })
   const testConnection = (s: SessionServer): void => {
-    if (!projectId || s.source === 'plugin' || s.source === 'managed' || s.source === 'connector') return
+    if (!projectId || !isOwn(s)) return
     setTesting(s.name)
     const result = activeId ? window.api.reconnectMcpServer(activeId, s.name) : Promise.resolve(null)
     result.then((status) => status ?? window.api.testMcpServer(projectId, s.source as McpConfigScope, s.name)).then((status) => {

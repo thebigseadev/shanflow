@@ -1,14 +1,16 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useRef, useState } from 'react'
 import type { OpenTerminalResult, UsageDimValue } from '@shared/protocol'
+import { isWindowsPlatform } from '../lib/keyboard'
 import { disposeHost, onTermExit, type TermGrid } from '../dock/terminal/termHosts'
 import { useSignInAttempt } from './useSignInAttempt'
 
+type StartFailure = Extract<OpenTerminalResult, { unavailable: true }>['reason']
 export type StartTerminal = (grid: TermGrid) => Promise<OpenTerminalResult>
 
 export interface SheetTerminalRun {
   arm(): void
-  open(grid: TermGrid, start: StartTerminal, started: (terminalId: string | null) => void): void
+  open(grid: TermGrid, start: StartTerminal, started: (terminalId: string | null, failure?: StartFailure) => void): void
   end(): void
 }
 
@@ -40,7 +42,7 @@ export function useSheetTerminalRun(armed = false): SheetTerminalRun {
         const dropped = pending.current !== 'spawning' || !live.current
         pending.current = null
         if (dropped) return void ('terminalId' in res && closeTerminal(res.terminalId))
-        if (!('terminalId' in res)) return started(null)
+        if (!('terminalId' in res)) return started(null, res.reason)
         running.current = res.terminalId
         started(res.terminalId)
       })
@@ -69,6 +71,7 @@ export interface SheetSignIn {
   cancel(): void
   manual: boolean
   toggleManual(): void
+  noPowerShell: boolean
 }
 
 export interface SheetSignInSpec {
@@ -86,6 +89,7 @@ const FOUND_POLL_MS = 1500
 export function useSheetSignIn(spec: SheetSignInSpec): SheetSignIn {
   const [step, setStep] = useState<SheetStep>({ at: 'before' })
   const [manual, setManual] = useState(false)
+  const [noPowerShell, setNoPowerShell] = useState(false)
   const attempt = useSignInAttempt(spec.signedIn)
   const term = useSheetTerminalRun()
   const moveOn = (at: 'signing-in' | 'ended' | 'install-failed', from?: SheetStep['at']): void =>
@@ -116,6 +120,7 @@ export function useSheetSignIn(spec: SheetSignInSpec): SheetSignIn {
   return {
     step,
     manual,
+    noPowerShell,
     toggleManual: () => setManual(!manual),
     start: () => {
       attempt.start(spec.way)
@@ -124,7 +129,8 @@ export function useSheetSignIn(spec: SheetSignInSpec): SheetSignIn {
     },
     run: (grid) => {
       const at = spec.missing() ? 'installing' : 'signing-in'
-      term.open(grid, spec.start, (id) => {
+      term.open(grid, spec.start, (id, failure) => {
+        setNoPowerShell(failure === 'spawn-failed' && at === 'installing' && isWindowsPlatform())
         if (id !== null) return setStep({ at, terminalId: id, grid })
         attempt.end('failed')
         setStep({ at: 'before' })

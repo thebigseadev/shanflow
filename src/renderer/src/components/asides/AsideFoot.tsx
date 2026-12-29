@@ -7,11 +7,16 @@ import { inFlight, waitingLookup } from '../../store/aside-model'
 import { isComposing } from '../lib/keyboard'
 import { collectFiles } from '../composer/collectFiles'
 import { readImage } from '../composer/image'
+import { DictationEnd } from '../composer/dictation/DictationEnd'
+import { DictationLine } from '../composer/dictation/DictationSeat'
+import { useDictation } from '../composer/dictation/useDictation'
+import { Send, Stop } from '../icons'
 import { ENTER, ownKeyTip } from '../lib/keyHint'
 import { openInlineFromEvent } from '../lib/openFile'
 import { imageDoc, imageName } from '../thread/prose/inlineDoc'
 import { trace } from '../lib/trace'
 import { useT } from '../../i18n'
+import { AsideField, type AsideFieldHandle } from './AsideField'
 
 const log = trace('app')
 const FRESH = /^\s*\/(?:side|btw)\b\s*/
@@ -60,21 +65,27 @@ function Thumbs({ images }: { images: PromptImage[] }) {
   )
 }
 
-function SendButton({ sessionId, aside, ready }: { sessionId: string; aside: Aside | undefined; ready: boolean }) {
-  const submitAside = useStore((s) => s.submitAside)
+interface SeatProps {
+  sessionId: string
+  aside: Aside | undefined
+  recording: boolean
+  ready: boolean
+  onSend: () => void
+}
+
+function SendSeat({ sessionId, aside, recording, ready, onSend }: SeatProps) {
   const stopAside = useStore((s) => s.stopAside)
   const t = useT()
-  if (aside && inFlight(aside))
+  const answering = !!inFlight(aside)
+  if (answering && !recording)
     return (
-      <button className="send-btn stop" onClick={() => stopAside(sessionId, aside.id)} aria-label={t('common.stop')} data-tip={t('common.stop')}>
-        <i className="sq" />
+      <button className="action-btn stopping" onClick={() => stopAside(sessionId, aside!.id)} aria-label={t('common.stop')} data-tip={t('common.stop')}>
+        <Stop />
       </button>
     )
   return (
-    <button className="send-btn" onClick={() => submitAside(sessionId)} aria-label={t('thread.aside.ask')} data-tip={t('thread.aside.ask')} {...ownKeyTip(ENTER)} disabled={!ready}>
-      <svg viewBox="0 0 16 16" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M8 13V4M4.5 7.5L8 4l3.5 3.5" />
-      </svg>
+    <button className="action-btn" onClick={onSend} aria-label={t('thread.aside.ask')} data-tip={t('thread.aside.ask')} {...ownKeyTip(ENTER)} disabled={!ready || answering}>
+      <Send />
     </button>
   )
 }
@@ -120,14 +131,15 @@ export function AsideFoot({ sessionId, aside, quote }: { sessionId: string; asid
   const submitAside = useStore((s) => s.submitAside)
   const openNewAside = useStore((s) => s.openNewAside)
   const answer = useStore((s) => s.answerAsideLookup)
-  const inputRef = useRef<HTMLTextAreaElement>(null)
+  const rich = useRef<AsideFieldHandle>(null)
+  const cbarRef = useRef<HTMLDivElement>(null)
   const t = useT()
 
   useEffect(() => {
-    inputRef.current?.focus()
+    rich.current!.focus()
   }, [aside?.id, quote])
 
-  const onChange = (v: string): void => {
+  const onText = (v: string): string => {
     const fresh = FRESH.exec(v)
     if (fresh) {
       log('aside-fresh', { sessionId, via: 'slash' })
@@ -135,9 +147,10 @@ export function AsideFoot({ sessionId, aside, quote }: { sessionId: string; asid
       v = v.slice(fresh[0].length)
     }
     setAsideDraft(v)
+    return v
   }
 
-  const onKey = (e: KeyboardEvent<HTMLTextAreaElement>): void => {
+  const onKey = (e: KeyboardEvent<HTMLDivElement>): void => {
     if (e.key !== 'Enter' || e.shiftKey || isComposing(e)) return
     e.preventDefault()
     const card = waitingLookup(aside)
@@ -146,7 +159,7 @@ export function AsideFoot({ sessionId, aside, quote }: { sessionId: string; asid
     submitAside(sessionId)
   }
 
-  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>): void => {
+  const onPaste = (e: ClipboardEvent<HTMLDivElement>): void => {
     if (addImages(collectFiles(e.clipboardData))) e.preventDefault()
   }
 
@@ -154,24 +167,41 @@ export function AsideFoot({ sessionId, aside, quote }: { sessionId: string; asid
     if (addImages(collectFiles(e.dataTransfer))) e.preventDefault()
   }
 
+  const sync = (): void => {
+    if (rich.current) onText(rich.current.getValue().text)
+  }
+  const dict = useDictation({ rich, cbarRef, text: draft, sync, onKey, onSend: () => submitAside(sessionId) }, 'side', aside?.id)
+  const recording = dict.phase !== 'off'
+  const placeholder = t(aside ? 'thread.aside.followUp' : quote ? 'thread.aside.askAboutThis' : 'thread.aside.askAboutSession')
+
   return (
     <div className="aside-foot">
-      <div className="composer-inner" onDrop={onDrop} onDragOver={(e) => e.preventDefault()}>
+      <div className="cbox" onDrop={onDrop} onDragOver={(e) => e.preventDefault()}>
         {quote && <Attach quote={quote} />}
         {!!images?.length && <Thumbs images={images} />}
-        <textarea
-          ref={inputRef}
-          rows={1}
+        <AsideField
+          ref={rich}
           value={draft}
-          placeholder={t(aside ? 'thread.aside.followUp' : quote ? 'thread.aside.askAboutThis' : 'thread.aside.askAboutSession')}
-          aria-label={t('thread.aside.askLabel')}
-          onChange={(e) => onChange(e.target.value)}
-          onKeyDown={onKey}
+          placeholder={recording ? t('composer.dictation.listening') : placeholder}
+          label={t('thread.aside.askLabel')}
+          onText={onText}
+          onKeyDown={dict.onKey}
           onPaste={onPaste}
         />
-        <div className="bar">
-          <SimpleToggle sessionId={sessionId} aside={aside} />
-          <SendButton sessionId={sessionId} aside={aside} ready={!!draft.trim() || !!images?.length} />
+        <DictationLine d={dict} />
+        <div
+          className="cbar"
+          ref={cbarRef}
+          onMouseDown={(e) => {
+            if (!(e.target as Element).closest('button')) return
+            e.preventDefault()
+            rich.current!.focus()
+          }}
+        >
+          {!recording && <SimpleToggle sessionId={sessionId} aside={aside} />}
+          <DictationEnd d={dict}>
+            <SendSeat sessionId={sessionId} aside={aside} recording={recording} ready={!!draft.trim() || !!images?.length} onSend={dict.onSend} />
+          </DictationEnd>
         </div>
       </div>
     </div>

@@ -98,6 +98,7 @@
   "history.noMatch": "No commits match.",
   "history.parent": "Parent",
   "history.noFiles": "This commit has no file changes to show.",
+  "history.noSession": "Start a session in this file’s project to see the commit.",
   "file.outside": "outside",
   "file.new": "new",
   "file.deleted": "deleted",

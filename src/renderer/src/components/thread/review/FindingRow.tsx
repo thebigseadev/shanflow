@@ -4,6 +4,7 @@ import type { CodeReviewFinding, CodeReviewStatus } from '@shared/protocol'
 import { findingPlace, PRIORITY_WORDS } from '@shared/code-review'
 import { activateProps, type ActivateEvent } from '../../lib/activate'
 import { openAtRef, openFileFromEvent } from '../../lib/openFile'
+import { leafName } from '../../lib/uniqueSuffix'
 import { FileMenu } from '../prose/FileMenu'
 import { useFileMenu } from '../prose/useFileMenu'
 import { useThreadSession } from '../thread-engine'
@@ -36,8 +37,6 @@ export function FindingMark({ status }: { status: CodeReviewStatus }) {
   )
 }
 
-const baseName = (file: string): string => file.slice(file.lastIndexOf('/') + 1)
-
 export function FindingLink({ place, away }: { place: Place; away?: string | undefined }) {
   const sessionId = useThreadSession()
   const menu = useFileMenu()
@@ -54,7 +53,7 @@ export function FindingLink({ place, away }: { place: Place; away?: string | und
         data-tip={findingPlace(place)}
         onContextMenu={menu.onContextMenu}
       >
-        {`${baseName(place.file)}:${place.line}${end}`}
+        {`${leafName(place.file)}:${place.line}${end}`}
       </span>
       {menu.pos && <FileMenu path={place.file} line={place.line} pos={menu.pos} onClose={menu.close} />}
     </>

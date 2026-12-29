@@ -30,7 +30,7 @@ const HOVER_OUT_MS = 300
 const LEAVE_MS = 120
 const WARM_MS = 400
 const MENU = '.rail-menu, .pi-menu, .stop-pop, [role="menu"], .exit-scrim, [role="alertdialog"]'
-const TYPING = 'input, textarea, [contenteditable="true"]'
+const TYPING = 'input, textarea, [contenteditable]:not([contenteditable="false"])'
 const LINES = 'M2.5 4h11M2.5 8h6M2.5 12h6'
 const AWAY = 'M13.5 7.5 11 10l2.5 2.5'
 const BACK = 'M11 7.5l2.5 2.5-2.5 2.5'

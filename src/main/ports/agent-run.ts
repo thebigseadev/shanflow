@@ -242,6 +242,8 @@ export interface AgentRun {
   pendingGenerationExecuting?: (() => boolean) | undefined
   reapMergeOrphan?: (() => void) | undefined
   kill(): void
+  openSteps?(): string[]
+  resendReply?(): void
   hasBackgroundTasks?(): boolean
   backgroundTaskCount?(): number
   stopBackgroundTask?(taskId: string): Promise<void>

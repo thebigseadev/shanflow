@@ -140,6 +140,7 @@
   "alert.waiting": "Waiting on you · {desktop}",
   "alert.done": "Done · {desktop}",
   "gitignore.isLink": "it’s a link to another file",
+  "mcp.pluginWaitsForTrust": "This plugin’s server starts in a new session once you trust the project in Claude Code.",
   "remote.loopRefused": "ShanFlow: Start /loop on your computer.",
   "remote.configRefused": "ShanFlow: Change settings on your computer.",
   "remote.answerOnComputer": "Answer this on your computer.",

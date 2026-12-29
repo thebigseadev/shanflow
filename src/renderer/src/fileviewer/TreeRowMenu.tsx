@@ -4,6 +4,7 @@ import { useState } from 'react'
 import type { GitCommit } from '@shared/protocol'
 import { copyText } from '../components/lib/clipboard'
 import { trace } from '../components/lib/trace'
+import { leafName } from '../components/lib/uniqueSuffix'
 import { RailMenu, type MenuPos } from '../components/sidebar/RailMenu'
 import {
   CompareGlyph,
@@ -119,7 +120,7 @@ function ReachBand({ menu, projectPath, run }: { menu: TreeMenuTarget; projectPa
 function FileHistory({ abs, onPick }: { abs: string; onPick: (c: GitCommit) => void }): React.JSX.Element {
   const t = useT()
   const { page, more } = useFileCommits(abs)
-  const name = <b>{abs.split('/').pop()}</b>
+  const name = <b>{leafName(abs)}</b>
   return (
     <>
       <div className="cp-title">{richFormat((m) => t('files.history.title', m), { name })}</div>

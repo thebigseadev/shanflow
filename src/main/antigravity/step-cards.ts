@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { basename, dirname } from 'node:path'
 import type { ActionCard, ActionStatus, ChangeType, FileChange, SentMark } from '@shared/protocol'
-import { lineDiff } from '@shared/line-diff'
+import { lineDiff, withoutLastBreak } from '@shared/line-diff'
 import { toolSeat, AGY_PLAN_HANDBACK_TOOL, AGY_PLAN_HANDOFF_TOOL } from '@shared/tool-kind'
 import { appToolName, boardCard, browserCard, busCard, chromeExtCard, codeReviewCard, computerCard, busTaskCard, isBrowserCall, isBusCodeReview, isBusTask, isBusSend, isBusWrapUp, isBoardCall, isChromeExtCall, isComputerCall, isSessionMapCall, isTerminalCall, sessionMapCard, terminalCard, wrapUpCard, type AppMcpCall } from '../app-mcp-cards'
 import { BOARD_SERVER, BROWSER_SERVER, CHROME_EXT_SERVER, CODEX_BUS_SERVER, COMPUTER_SERVER, DIAGRAM_APP_SERVER, OWN_BUS_SERVER, SESSION_MAP_SERVER, TERMINAL_SERVER } from '../app-mcp-names'
@@ -175,16 +175,19 @@ function mcpCard(id: string, tool: ToolRef): ActionCard {
 
 export const isAppServer = (server: string | undefined): boolean => !!server && APP_SERVERS.has(server)
 
-export function fileChangeOf(absPath: string, cwd: string, changeType: ChangeType, body: Omit<FileChange, 'path' | 'fileName' | 'dir' | 'changeType'>): FileChange {
+function fileChangeOf(absPath: string, cwd: string, changeType: ChangeType, body: Omit<FileChange, 'path' | 'fileName' | 'dir' | 'changeType'>): FileChange {
   const path = shownPath(absPath, cwd)
   const dir = dirname(path)
   return { path, fileName: basename(path), dir: dir === '.' ? '' : `${dir}/`, changeType, ...body }
 }
 
+export function textChangeOf(absPath: string, cwd: string, before: string | null, after: string): FileChange {
+  const { hunks, additions, deletions, truncated } = before && after ? lineDiff(before, after) : lineDiff(withoutLastBreak(before ?? ''), withoutLastBreak(after))
+  return fileChangeOf(absPath, cwd, before === null ? 'A' : 'M', { hunks, additions, deletions, ...(truncated ? { truncated } : {}) })
+}
+
 export function decidedDiff(tool: ToolRef, cwd: string): FileChange {
   const text = (k: string): string => (typeof tool.args[k] === 'string' ? (tool.args[k] as string) : '')
-  const create = tool.name === 'create_file'
-  const diff = create ? lineDiff('', text('CodeContent')) : lineDiff(text('TargetContent'), text('ReplacementContent'))
-  const { hunks, additions, deletions, truncated } = diff
-  return fileChangeOf(arg(tool, 'path'), cwd, create ? 'A' : 'M', { hunks, additions, deletions, ...(truncated ? { truncated } : {}) })
+  const [before, after] = tool.name === 'create_file' ? [null, text('CodeContent')] : [text('TargetContent'), text('ReplacementContent')]
+  return textChangeOf(arg(tool, 'path'), cwd, before, after)
 }

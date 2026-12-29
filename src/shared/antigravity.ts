@@ -52,7 +52,8 @@ export function agyTooOld(version: string | undefined): boolean {
 
 export const AGY_INSTALL_CMD = {
   posix: 'curl -fsSL https://antigravity.google/cli/install.sh | bash',
-  windows: 'irm https://antigravity.google/cli/install.ps1 | iex'
+  windows: 'irm https://antigravity.google/cli/install.ps1 | iex',
+  commandPrompt: 'curl -fsSL https://antigravity.google/cli/install.cmd -o install.cmd && install.cmd && del install.cmd'
 } as const
 
 export const AGY_LOGOUT_CMD = '/logout'

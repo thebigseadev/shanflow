@@ -2,9 +2,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { useEscape } from '../../lib/overlay/escape'
 import { isCmdOrCtrl, isComposing } from '../../lib/keyboard'
-import type { RichInputHandle } from '../RichInput'
 import type { DictNote } from './useDictation'
-import type { DictPhase } from './useListening'
+import type { Composer, DictPhase } from './useListening'
 
 const LIMIT_MS = 5 * 60_000
 const NOTHING_HEARD_MS = 8_000
@@ -18,11 +17,12 @@ interface Guarded {
   phase: DictPhase
   ready: boolean
   heard: RefObject<boolean>
+  box: RefObject<HTMLElement | null>
   chordAt: RefObject<number>
   stop(why?: DictNote): void
 }
 
-export function useListeningGuards({ phase, ready, heard, chordAt, stop }: Guarded): void {
+export function useListeningGuards({ phase, ready, heard, box, chordAt, stop }: Guarded): void {
   useEscape(phase === 'listening', () => stop())
   useEffect(() => {
     if (phase !== 'listening' || !ready) return
@@ -33,7 +33,7 @@ export function useListeningGuards({ phase, ready, heard, chordAt, stop }: Guard
     if (phase !== 'listening') return
     const cap = setTimeout(() => stop('limit'), LIMIT_MS)
     const away = (e: MouseEvent): void => {
-      if (!(e.target as Element | null)?.closest?.('.composer-wrap')) stop()
+      if (!box.current!.closest('.composer-wrap, .aside-foot')!.contains(e.target as Node)) stop()
     }
     document.addEventListener('mousedown', away, true)
     return () => {
@@ -73,12 +73,6 @@ export function useFadingNote(draft: string): [DictNote, (note: DictNote) => voi
     if (note && draft !== shownOver.current) fade()
   }, [draft])
   return [note, setNote]
-}
-
-interface Composer {
-  rich: RefObject<RichInputHandle | null>
-  onKey(e: KeyboardEvent<HTMLDivElement>): void
-  onSend(): void
 }
 
 const isChord = (e: KeyboardEvent): boolean => isCmdOrCtrl(e) && e.shiftKey && e.key.toLowerCase() === 'd'

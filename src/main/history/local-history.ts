@@ -5,6 +5,7 @@ import type { ChangeType, FileChange } from '@shared/protocol'
 import { DIFF, parseUnifiedDiff } from '../changes/diff-parse'
 import type { ChangesWatchers } from '../changes/changes-watcher'
 import { logger } from '../platform/logger'
+import { leadsAway } from '../platform/other-computer'
 import { runGit, runGitBytes } from '../vcs/git-run'
 
 const hlog = logger('local-history')
@@ -173,7 +174,7 @@ export class LocalHistoryCapture {
     } else {
       candidates = [...work.paths]
     }
-    candidates = candidates.map((p) => p.replaceAll('\\', '/')).filter((p) => isCandidate(p))
+    candidates = candidates.map((p) => p.replaceAll('\\', '/')).filter((p) => isCandidate(state.cwd, p))
     if (work.kind === 'paths' && candidates.length > 0) {
       const ignored = await this.deps.git.ignoredPaths(state.cwd, candidates)
       candidates = candidates.filter((p) => !ignored.has(p))
@@ -268,7 +269,7 @@ export class LocalHistoryCapture {
   private async resyncPaths(projectId: string, cwd: string, rels: string[], absent: Set<string>): Promise<void> {
     for (const raw of rels) {
       const rel = raw.replaceAll('\\', '/')
-      if (!isCandidate(rel)) continue
+      if (!isCandidate(cwd, rel)) continue
       const shadow = join(this.shadowDir(projectId), rel)
       try {
         const s = await stat(join(cwd, rel)).catch(() => null)
@@ -302,12 +303,12 @@ export class LocalHistoryCapture {
   }
 }
 
-function isCandidate(rel: string): boolean {
+function isCandidate(cwd: string, rel: string): boolean {
   if (rel.length === 0) return false
   if (rel === '.git' || rel.startsWith('.git/')) return false
   if (rel === '.DS_Store' || rel.endsWith('/.DS_Store')) return false
   if (rel.startsWith('/') || /^[A-Za-z]:/.test(rel)) return false
-  return !rel.split('/').includes('..')
+  return !rel.split('/').includes('..') && !leadsAway(join(cwd, rel), cwd)
 }
 
 function row(rel: string, changeType: ChangeType, raw: string): FileChange {

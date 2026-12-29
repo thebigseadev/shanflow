@@ -5,7 +5,7 @@ import type { AgyProfile } from './agy-profile'
 import { writerPath } from '../../allowed-root'
 import { localPath } from '../folder-paths'
 import { ReadFence } from './read-fence'
-import { kindOf, mcpRefOf, PATH_KEYS, toolRefOf } from './tool-map'
+import { kindOf, mcpRefOf, namedPaths, toolRefOf } from './tool-map'
 
 const DELEGATION = new Set(['run_workflow', 'invoke_subagent', 'swarm', 'define_subagent', 'send_message'])
 const CURLY_QUOTES = /[\u2018-\u201f]/
@@ -25,11 +25,7 @@ export class WriteFence extends ReadFence {
     if (typeof cwd !== 'string' || !writerPath(this.cwd, localPath(cwd), this.cwd, this.bypass)) return false
     if (kind !== 'edit') return super.allows(call)
     const from = resolve(this.cwd, localPath(cwd))
-    const paths = [
-      ...PATH_KEYS.map((key) => raw[key]).filter((p) => p !== undefined),
-      ...call.locations.map((l) => l.path),
-      ...call.content.flatMap((c) => c.type === 'diff' ? [c.path] : [])
-    ]
+    const paths = namedPaths(call)
     return paths.length > 0 && paths.every((p) => typeof p === 'string' && writerPath(this.cwd, localPath(p), from, this.bypass))
   }
 

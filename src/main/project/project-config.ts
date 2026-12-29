@@ -22,6 +22,7 @@ import { hookRows } from '@shared/config-hooks'
 import { isGitRepo, gitBranch } from '../changes/git-exec'
 import { atomicWriteSync } from '../platform/atomic-write'
 import { logger } from '../platform/logger'
+import { leadsAway } from '../platform/other-computer'
 import { runGit } from '../vcs/git-run'
 
 const pclog = logger('project-config')
@@ -146,7 +147,7 @@ export function readSkillUsage(file: string = userConfigFile()): Record<string, 
 
 export function readMcpOverrides(projectPath: string): string[] {
   const file = join(projectPath, '.mcp-overrides.json')
-  if (!existsSync(file)) return []
+  if (leadsAway(file) || !existsSync(file)) return []
   try {
     const json = JSON.parse(readFileSync(file, 'utf8'))
     return Array.isArray(json.disabled) ? json.disabled : []

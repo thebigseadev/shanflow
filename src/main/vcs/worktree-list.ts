@@ -2,6 +2,7 @@
 import { statSync } from 'fs'
 import { readdir, readFile } from 'fs/promises'
 import { dirname, join, resolve } from 'path'
+import { leadsAway } from '../platform/other-computer'
 import { pathKey, samePath } from '../platform/path-key'
 import { git } from './worktree-git'
 
@@ -34,7 +35,8 @@ async function locksOf(projectPath: string): Promise<Map<string, Lock>> {
   const dir = resolve(projectPath, common, 'worktrees')
   const locks = new Map<string, Lock>()
   for (const id of await readdir(dir).catch(() => [])) {
-    const read = (name: string): Promise<string | undefined> => readFile(join(dir, id, name), 'utf8').catch(() => undefined)
+    const read = async (name: string): Promise<string | undefined> =>
+      leadsAway(join(dir, id, name)) ? undefined : readFile(join(dir, id, name), 'utf8').catch(() => undefined)
     const [link, reason] = await Promise.all([read('gitdir'), read('locked')])
     if (link && reason !== undefined) locks.set(pathKey(dirname(resolve(dir, id, link.trim()))), reason.trim() === LOCK_REASON ? 'app' : 'other')
   }

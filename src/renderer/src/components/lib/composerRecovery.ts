@@ -10,7 +10,7 @@ export function focusComposer(): void {
 }
 
 export function pressStopButton(): void {
-  document.querySelector('.action-btn.stopping')?.animate([{ transform: 'scale(0.92)' }, { transform: 'none' }], 160)
+  document.querySelector('.composer-wrap .action-btn.stopping')?.animate([{ transform: 'scale(0.92)' }, { transform: 'none' }], 160)
 }
 
 export function escToComposer(s = useStore.getState()): void {

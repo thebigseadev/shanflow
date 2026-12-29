@@ -103,6 +103,9 @@
   margin-left: 0;
   flex: 1 0 100%;
   justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.si-steps li.si-step-cmd > .si-cmd > button {
   white-space: nowrap;
 }
 .si-body .si-more {

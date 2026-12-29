@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { basename, dirname, isAbsolute, relative } from 'path'
 import type { FileChange } from '@shared/protocol'
-import { lineDiff } from '@shared/line-diff'
+import { lineDiff, withoutLastBreak } from '@shared/line-diff'
 
 function normalizePath(raw: string, cwd?: string): string {
   return cwd && isAbsolute(raw) ? relative(cwd, raw) : raw
@@ -21,7 +21,7 @@ export function diffFromToolUse(
   let newStr = ''
   let changeType: FileChange['changeType'] = 'M'
   if (name === 'Write') {
-    newStr = typeof input.content === 'string' ? input.content : ''
+    newStr = typeof input.content === 'string' ? withoutLastBreak(input.content) : ''
     changeType = 'A'
   } else if (name === 'Edit') {
     oldStr = String(input.old_string ?? '')

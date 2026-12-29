@@ -3,6 +3,7 @@ import type { Options, PermissionResult } from '@anthropic-ai/claude-agent-sdk'
 import type { McpServerConfig, McpServerStatus } from '@shared/protocol'
 import { makeClaudeSpawn, resolveClaudeBinary, sdkSpawnEnv } from './env'
 import { noPrompt } from './no-prompt'
+import { namingProgram } from './mcp-program-name'
 import { startClaude } from './start-claude'
 import { logger } from '../platform/logger'
 
@@ -57,7 +58,7 @@ async function runProbe(servers: Probe[], cwd: string, timeoutMs: number): Promi
     while (Date.now() < deadline && !abort.signal.aborted) {
       try {
         const all = await handle.mcpServerStatus()
-        last = all.filter((s) => names.includes(s.name))
+        last = all.filter((s) => names.includes(s.name)).map(namingProgram)
         if (last.length === names.length && last.every((s) => s.status !== 'pending')) break
       } catch {
       }

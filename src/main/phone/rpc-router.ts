@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { permissionRowId, type AgentEngine, type Api, type HistoryItem, type PermissionMode, type PermissionRequest, type PlanDecision, type Session, type Workspace } from '@shared/protocol'
+import { permissionRowId, type AgentEngine, type Api, type HistoryItem, type HistoryPage, type PermissionMode, type PermissionRequest, type PlanDecision, type Session, type Workspace } from '@shared/protocol'
+import { isClaudeSession } from '@shared/engines'
 import { isConfigCommand, isLoopCommand } from '@shared/slash-commands'
 import { answerOnComputer } from '../computer-only'
 import { CALLS, fromBase64Url, PHONE_DECISIONS, type PhoneDecision, type CallName, type ChangedFile, type DecidedCard, type FileDiff, type HistoryReply, type NewSessionSetup, type PhoneSession, type PhoneWorkspace, type PushSubscriptionData, type SessionChoice, type SessionChoices, type SessionFile, type SessionLabels } from './wire'
@@ -69,6 +70,8 @@ function drawnByEveryPhone(items: HistoryItem[], decided: DecidedCard[]): Histor
   return items.filter((i) => i.kind !== 'cancelled' && i.kind !== 'auto-denied' && !(i.kind === 'denied' && told.has(i.id)))
 }
 
+const conversationLost = (page: HistoryPage, s: Session): boolean => page.missing === 'gone' || (!!page.missing && isClaudeSession(s))
+
 function stillRunning(item: HistoryItem, running: ReadonlySet<string>): HistoryItem {
   if (item.kind !== 'action' || item.card.status !== 'done' || !running.has(item.card.id)) return item
   return { ...item, card: { ...item.card, status: 'running' } }
@@ -106,7 +109,7 @@ export class PhoneRouter {
       case 'listRunning':
         return this.running()
       case 'history':
-        return this.history((await this.session(args, 0)).id, args[1])
+        return this.history(await this.session(args, 0), args[1])
       case 'sendPrompt':
         return this.send(args, host)
       case 'interrupt':
@@ -134,15 +137,22 @@ export class PhoneRouter {
     return sessions.map((s) => ({ ...this.ledger.withFacts(s), mode: this.modeOf(s), ...(labels[s.id] ? { labels: labels[s.id] } : {}) }))
   }
 
-  private async history(sessionId: string, opts: unknown): Promise<HistoryReply> {
+  private async history(s: Session, opts: unknown): Promise<HistoryReply> {
     const o = (opts ?? {}) as { before?: unknown; limit?: unknown }
     const limit = typeof o.limit === 'number' && Number.isInteger(o.limit) ? Math.min(Math.max(1, o.limit), MAX_PAGE) : DEFAULT_PAGE
-    const extras = this.ledger.historyExtras(sessionId)
-    const all = drawnByEveryPhone((await this.handlers().getHistory(sessionId)).items, extras.decided)
+    const page = await this.handlers().getHistory(s.id)
+    const extras = this.ledger.historyExtras(s.id, page.items)
+    const all = drawnByEveryPhone(page.items, extras.decided)
     const end = typeof o.before === 'string' ? Math.max(0, all.findIndex((it) => it.id === o.before)) : all.length
     const start = Math.max(0, end - limit)
-    const running = this.ledger.runningActions(sessionId)
-    return { items: all.slice(start, end).map((i) => stillRunning(withoutPictures(i), running)), more: start > 0, ...extras }
+    const running = this.ledger.runningActions(s.id)
+    const lost = conversationLost(page, s) && !this.ledger.atWork(s)
+    return {
+      items: all.slice(start, end).map((i) => stillRunning(withoutPictures(i), running)),
+      more: start > 0,
+      ...extras,
+      ...(lost ? { decided: [], missing: 'gone' } : {})
+    }
   }
 
   private async session(args: unknown[], i: number): Promise<Session> {

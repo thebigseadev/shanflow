@@ -5,21 +5,23 @@ const api = window.api
 
 export type Wanted = () => boolean
 
+let newest: object | null = null
+
 export function useStart() {
-  const current = useRef<object | null>(null)
+  const own = useRef<object | null>(null)
 
   const start = (steps: (wanted: Wanted) => Promise<void>): Promise<void> => {
     const mine = {}
-    current.current = mine
-    const wanted = (): boolean => current.current === mine
+    own.current = newest = mine
+    const wanted = (): boolean => newest === mine
     return steps(wanted).finally(() => {
-      if (wanted()) current.current = null
+      if (wanted()) newest = null
     })
   }
 
   const callOff = (): boolean => {
-    if (!current.current) return false
-    current.current = null
+    if (!newest || newest !== own.current) return false
+    newest = null
     void api.cancelDictation()
     return true
   }
