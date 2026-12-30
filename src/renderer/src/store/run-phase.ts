@@ -16,6 +16,9 @@ export type PhasePatch = { [K in keyof RunPhase]?: RunPhase[K] | undefined }
 
 const NO_PHASE: RunPhase = {}
 
+export const compactRun = (s: Pick<State, 'runPhase' | 'runMeta'>, sid: string): boolean =>
+  !!s.runPhase[sid]?.awaitingCompact || !!s.runMeta[sid]?.idleCompact
+
 export function patchPhase(s: Pick<State, 'runPhase'>, sid: string, patch: PhasePatch): Partial<State> {
   const prev = s.runPhase[sid] ?? NO_PHASE
   const keys = Object.keys(patch) as (keyof RunPhase)[]

@@ -16,7 +16,7 @@ import type {
 } from '@shared/protocol'
 import { sessionEngine } from '@shared/codex'
 import { externalEngines, type AgentRun, type AsideForkParams, type CarrySeedParams, type Ports, type SteerControl } from '../../ports'
-import { LargeSessions } from '../warm/large-sessions'
+import type { LargeSessions } from '../warm/large-sessions'
 import type { WarmParkManager } from '../warm/warm-park'
 import type { WarmPoolSpawner } from '../warm/warm-pool-spawner'
 import type { RunRegistry } from '../run-registry'
@@ -65,7 +65,7 @@ export class TurnEngine {
     this.crossAgents = parts.crossAgents
     this.workflows = parts.workflows
     this.newThreads = parts.newThreads
-    this.large = new LargeSessions(ports, state.warmPark)
+    this.large = parts.large
   }
 
   public backgroundAgents(sessionId?: string): number { return this.status.engineAgents(sessionId) }

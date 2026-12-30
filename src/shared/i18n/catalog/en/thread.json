@@ -698,6 +698,7 @@
   "notice.ignoredAllServers": "approval of all MCP servers",
   "notice.folderGone": "This session’s folder is gone: {path}",
   "notice.codexTooLarge": "This conversation is too large for Codex. Start a new session to keep working.",
+  "notice.codexBusyElsewhere": "Codex is still using this conversation in another app or a terminal. Quit it there, wait a minute, then try again.",
   "notice.codexSignedOut": "Codex is signed out. Sign in from Settings › Codex, then try again.",
   "notice.codexExpired": "Codex’s sign-in expired. Sign in from Settings › Codex, then try again.",
   "notice.codexTurnedDown": "Codex’s sign-in was turned down. Sign in from Settings › Codex, or fix the model provider’s credentials in your Codex config, then try again.",

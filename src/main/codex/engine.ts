@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { AsideQuestion, AutoDenialApproval, EngineAuth, EngineLimits, EngineLimitWindow, EngineRecheck, PlanUsageSample, SupportedModel, TaskOutputTail } from '@shared/protocol'
+import type { AsideQuestion, AutoDenialApproval, EngineAuth, EngineLimits, EngineLimitWindow, EngineRecheck, ModelId, PlanUsageSample, SupportedModel, TaskOutputTail } from '@shared/protocol'
 import type { BackgroundCommands } from './background-commands'
 import { logger } from '../platform/logger'
 import type { AgentRun, AsideAnswer, AsideStream, CodexAsideSource, CodexEnginePort } from '../ports'
@@ -151,9 +151,9 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
     return run
   }
 
-  public async modelEntries(): Promise<SupportedModel[]> {
-    return this.catalog.supported() ?? this.saved.read()
-  }
+  public modelEntries(): Promise<SupportedModel[]> { return Promise.resolve(this.models()) }
+  public defaultModel(): ModelId | undefined { return this.models()[0]?.resolvedModel }
+  private models(): SupportedModel[] { return this.catalog.supported() ?? this.saved.read() }
 
   public dispose(): Promise<void> | undefined {
     this.isDisposing = true

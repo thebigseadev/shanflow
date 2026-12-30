@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { agyConversationId, agyThoughtLevel, agyWireModel } from '@shared/antigravity'
-import type { AgyTerminalRun, AsideError, AsideQuestion, EngineAuth, EngineSkill, EngineRecheck, SupportedModel } from '@shared/protocol'
+import type { AgyTerminalRun, AsideError, AsideQuestion, EngineAuth, EngineSkill, EngineRecheck, ModelId, SupportedModel } from '@shared/protocol'
 import { logger } from '../platform/logger'
 import { psProcessTable } from '../platform/process-table'
 import { WeeklyLimitHistory } from '../stats/weekly-limit-history'
@@ -190,13 +190,13 @@ export class AntigravityEngine implements ExternalEnginePort, CrossAgentRunner {
     return this.signIn.check(recheck)
   }
 
-  public onAuthChanged(listener: (auth: EngineAuth) => void): () => void {
-    return this.signIn.onChange(listener)
-  }
+  public onAuthChanged(listener: (auth: EngineAuth) => void): () => void { return this.signIn.onChange(listener) }
 
   public modelEntries(): Promise<SupportedModel[]> {
     return Promise.resolve(this.locate().kind === 'found' ? toSupportedModels(this.signIn.models(), (slug) => this.windows.of(slug)) : [])
   }
+
+  public defaultModel(): ModelId | undefined { return toSupportedModels(this.signIn.models())[0]?.resolvedModel }
 
   public signInCommand(run: AgyTerminalRun = 'login'): PtyCommand | undefined {
     const env = acpEnv(this.deps.env)

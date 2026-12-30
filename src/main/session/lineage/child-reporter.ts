@@ -188,13 +188,14 @@ export class ChildReporter {
   }
 
   private async read(childId: string, snapshot: Snapshot): Promise<{ gist: string; byUser: boolean; findings: CodeReviewOpenFinding[] }> {
-    const fallback = snapshot.facts.error ?? ''
+    const { endedAt, facts } = snapshot
+    const why = facts.error ?? ''
+    const failed = facts.error !== undefined && !facts.walled
     try {
       const page = await this.deps.history(childId)
-      const { endedAt } = snapshot
-      return { gist: reportGist(page, endedAt, fallback), byUser: startedByUser(page, endedAt), findings: reportFindings(page) }
+      return { gist: failed ? capGist(why) : reportGist(page, endedAt, why), byUser: startedByUser(page, endedAt), findings: reportFindings(page) }
     } catch {
-      return { gist: capGist(fallback), byUser: false, findings: [] }
+      return { gist: capGist(why), byUser: false, findings: [] }
     }
   }
 

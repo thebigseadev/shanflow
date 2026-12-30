@@ -15,7 +15,7 @@ export const compactionEvents: EventHandlers<
     evlog('compaction.run', { sid })
     set((s) => {
       const meta = s.runMeta[sid] ?? { startedAt: Date.now(), outChars: 0, tokens: 0 }
-      return { runMeta: { ...s.runMeta, [sid]: { ...meta, idleCompact: true } } }
+      return { runMeta: { ...s.runMeta, [sid]: { ...meta, idleCompact: true } }, ...patchPhase(s, sid, { turnDone: undefined }) }
     })
   },
   'compaction.started': (set, _get, e) => {

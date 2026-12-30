@@ -15,6 +15,7 @@
   scrollbar-gutter: stable;
   display: flex;
   flex-direction: column;
+  transition: --side-bar var(--t-slow) var(--ease);
 }
 .side-scroll > * {
   flex-shrink: 0;
@@ -22,8 +23,29 @@
 .side-scroll::-webkit-scrollbar {
   width: 8px;
 }
-.side-scroll::-webkit-scrollbar-thumb {
+@property --side-bar {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+.side-scroll[data-bar] {
+  --side-bar: var(--border-strong);
+  transition-duration: var(--t-fast);
+}
+.side-scroll[data-bar='hot'] {
+  --side-bar: var(--text-3);
+}
+.side-scroll::-webkit-scrollbar-thumb,
+.side-scroll::-webkit-scrollbar-thumb:hover {
+  --side-bar: inherit;
+  background: var(--side-bar);
+  background-clip: padding-box;
   border-width: 1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .side-scroll {
+    transition: none;
+  }
 }
 .side-scroll :is(.nav, .pins, .projects) {
   padding-right: 0;
@@ -699,6 +721,7 @@ html[data-theme='light'] .from-msg .user-bubble,
 .sidebar.eng-always .s-item:has(> .s-eng) {
   --mark-gap: 2px;
   gap: 3px;
+  padding-right: 4px;
 }
 .sidebar.eng-always .s-item:has(> .s-eng) > .s-title {
   margin-right: calc(var(--mark-gap) - 3px);
@@ -712,28 +735,35 @@ html[data-theme='light'] .from-msg .user-bubble,
 .sidebar.eng-always .s-item:has(> .s-eng) > .kids {
   margin-right: 1px;
 }
-.sidebar.eng-always .s-item:has(> .s-eng) > .s-dot {
-  order: 2;
-  visibility: visible;
-}
-.sidebar.eng-always .s-item:has(> .s-eng) > .s-dot.idle {
-  display: none;
-}
 .sidebar.eng-always .s-item:has(> .s-eng) > .iso {
-  order: 1;
   visibility: visible;
 }
 .sidebar.eng-always .s-item > .s-eng {
   display: block;
-  order: 3;
+  order: 1;
   margin-inline: 0.5px;
   opacity: 0.55;
 }
 .sidebar.eng-always .s-item.active > .s-eng {
   opacity: 1;
 }
-.sidebar.eng-always .s-item:is(:hover, :focus-visible, .menu-on) > .s-eng {
+.sidebar.eng-always .s-item:has(> .s-eng) > .s-dot {
+  display: block;
+  order: 1;
+  margin-inline: 1px;
+}
+.sidebar.eng-always .s-item:has(> .s-eng) > .s-dot.wait {
+  margin-inline: 0.5px;
+}
+.sidebar.eng-always .s-item:has(> .s-eng) > .s-dot:is(.perm, .ask) {
+  margin-inline: -1.5px;
+}
+.sidebar.eng-always .s-item:is(:hover, :focus-visible, .menu-on):has(> .s-eng) > .s-dot {
   visibility: hidden;
+}
+.sidebar.eng-always .s-item:has(> .s-eng) > .row-more {
+  right: 1px;
+  width: 16px;
 }
 .s-item > .s-dot {
   margin-inline: 2.5px;

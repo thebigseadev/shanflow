@@ -7,6 +7,7 @@ export function turnTokens(t: TokenTurn): TurnTokens {
   const cacheWrite = t.cacheWrite ?? 0
   const cacheWrite1h = t.cacheWrite1h ?? 0
   return {
+    at: t.at,
     input: t.inputTotal - t.cacheRead - cacheWrite,
     cacheRead: t.cacheRead,
     cacheWrite5m: cacheWrite - cacheWrite1h,

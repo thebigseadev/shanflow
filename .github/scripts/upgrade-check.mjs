@@ -86,7 +86,7 @@ if (mode === 'make') {
   mkdirSync(dir)
   await evaluate(`
     await window.api.saveSettings(${JSON.stringify(SETTINGS)})
-    const p = await window.api.addProject(${JSON.stringify(dir)})
+    const { projects: [p] } = await window.api.addProject([${JSON.stringify(dir)}])
     await window.api.createSession(p.id, 'Kept session', undefined, { model: 'haiku' })`).catch((e) => fail(e.message))
   const made = await evaluate(READ)
   if (made.projects.length !== 1 || made.sessions.length !== 1) fail(`the old version kept ${JSON.stringify(made)}`)

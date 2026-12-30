@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import type { AgentEngine, AuthReason, FailureKind, IgnoredSetting } from '@shared/protocol'
 import { FOLDER_GONE } from '@shared/folder-gone'
-import { CODEX_TOO_LARGE_MESSAGE, codexSignInLine } from '@shared/codex'
+import { CODEX_BUSY_ELSEWHERE_MESSAGE, CODEX_TOO_LARGE_MESSAGE, codexSignInLine } from '@shared/codex'
 import type { MessageKey } from '@shared/i18n'
 import { ANTHROPIC_KEY_OVERRIDDEN, ANTHROPIC_UNREACHABLE } from '@shared/sign-in-title'
 import { useStore, type ThreadItem, type ThreadNotice } from '../../store'
@@ -81,7 +81,8 @@ export function splitErrorLine(message: string): NoticeHead {
 const OWN_LINE: Partial<Record<string, MessageKey>> = {
   [ANTHROPIC_UNREACHABLE]: 'thread.notice.anthropicUnreachable',
   [ANTHROPIC_KEY_OVERRIDDEN]: 'thread.notice.anthropicKeyOverridden',
-  [CODEX_TOO_LARGE_MESSAGE]: 'thread.notice.codexTooLarge'
+  [CODEX_TOO_LARGE_MESSAGE]: 'thread.notice.codexTooLarge',
+  [CODEX_BUSY_ELSEWHERE_MESSAGE]: 'thread.notice.codexBusyElsewhere'
 }
 
 function ownHead(message: string): NoticeHead {

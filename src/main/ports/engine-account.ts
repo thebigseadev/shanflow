@@ -11,4 +11,5 @@ export interface EngineAccount {
   saved?(): AccountIdentity | undefined
   onIdentity(listener: (identity: AccountIdentity | undefined) => void): () => void
   forget(): void
+  readUsage?(): void
 }

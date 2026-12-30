@@ -5,8 +5,9 @@ import { coalesceDeltas, DELTA_COALESCE_MS, OUTPUT_COALESCE_MS, type CoalescedEm
 import { logger } from '../platform/logger'
 import type { AgentReport, AgentRun, StartTurnParams, SteerControl, SteerStopVerdict, TurnEnd } from '../ports'
 import { steerTraits } from '../steer-traits'
-import { errorCode, failureNotice, startErrorCopy } from './errors'
+import { errorCode, failureNotice, startErrorCopy, ThreadBusyElsewhereError } from './errors'
 import { canonicalPaths } from './options'
+import { logOtherCodex } from './other-codex'
 import { guarded, runResult, SERVER_LOST, type RunCore, type RunResult } from './run-hosts'
 import type { CodexRunDeps } from './run-deps'
 import { buildRunParts, type RunParts } from './run-parts'
@@ -177,6 +178,7 @@ export class CodexRun implements AgentRun {
     else {
       this.returned = this.parts.steer.returnUnfolded()
       this.reported = this.parts.outcomes.fail(message, failure, authReason)
+      if (err instanceof ThreadBusyElsewhereError) void logOtherCodex(this.deps.reaper.table, this.deps.current?.()?.pid)
     }
     this.abandon()
   }

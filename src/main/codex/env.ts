@@ -68,7 +68,8 @@ export const OWN_ORIGINATORS: ReadonlySet<string> = new Set([CODEX_CLIENT_NAME, 
 
 export const codexClientName = (dev: boolean): string => (dev ? CODEX_DEV_CLIENT_NAME : CODEX_CLIENT_NAME)
 
-const SERVER_ARGS = ['app-server', '-c', 'analytics.enabled=false']
+export const ANALYTICS_OFF = 'analytics.enabled=false'
+const SERVER_ARGS = ['app-server', '-c', ANALYTICS_OFF]
 const REMOTE_SWITCHES_OFF = ['-c', 'features.statsig_gates=false']
 const REMOTE_SWITCHES_FROM = '0.177.3'
 const NO_LOGIN_SHELLS = ['-c', 'allow_login_shell=false']

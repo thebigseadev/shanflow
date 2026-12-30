@@ -17,7 +17,7 @@ import { resolveLoginShellEnv } from './boot/shell-env'
 import { countEngineAuth, wireEngineAuthEvents, wireEngineEvents, wireMcpRosterEvents } from './boot/engine-events'
 import { externalEngines, limitFeed } from './ports'
 import { wireNearLimit } from './boot/near-limit-wiring'
-import { claudeEngineAccount, wireAccounts } from './boot/account-wiring'
+import { claudeEngineAccount, showFirstClaudeReading, wireAccounts } from './boot/account-wiring'
 import { fanOutSessionEvents } from './boot/session-event-fanout'
 import { modelCatalog } from './boot/model-catalog'
 import {
@@ -179,11 +179,6 @@ function reconcileLocalHistory(): void {
 }
 
 const claudeSignIn = new ClaudeSignInService(() => manager.engine.dropIdle('claude'), probedSignIn, () => manager.claudeSignedIn())
-const forgetClaude = (): void => {
-  forgetClaudeAccount()
-  ports.planUsage.forget()
-  manager.claudeAccountChanged()
-}
 const ctx: HandlerContext = {
   manager,
   phone: wirePhone({ handlers: withPhase3(() => handlers, () => ctx, emit), emit, usage: analytics, observe: observeForPhone, modeOf: (s) => manager.permissionModeOf(s), statusOf: (id) => manager.liveStatus(id), projectOf: (id) => ports.sessionStore.getSession(id)?.projectId, projectOfAgent: (aid) => ports.sessionStore.listSessions().find((s) => s.agentSessionId === aid)?.projectId }),
@@ -238,7 +233,12 @@ const ctx: HandlerContext = {
 }
 
 wireEngineEvents(ctx.codexEngine, emit, nearLimit.monitor, manager.projectAdmin)
-wireAccounts(ports, claudeEngineAccount(claudeSignIn, probedSignIn, forgetClaude), nearLimit.monitor, emit)
+wireAccounts(ports, claudeEngineAccount(claudeSignIn, probedSignIn, () => {
+  forgetClaudeAccount()
+  ports.planUsage.forget()
+  manager.claudeAccountChanged()
+}), nearLimit.monitor, emit)
+showFirstClaudeReading(ports.planUsage, manager.planUsageReader, emit)
 ctx.codexEngine.remote.onStatus((status) => emit({ type: 'codex.remote', status }))
 ports.chromeExtension?.onStatus((status) => emit({ type: 'chromeExtension.status', status }))
 ports.antigravityEngine?.sessionRemote?.onStatus((sessionId, status) => emit({ type: 'sync.status', sessionId, status }))

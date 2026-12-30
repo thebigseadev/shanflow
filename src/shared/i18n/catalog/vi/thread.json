@@ -698,6 +698,7 @@
   "notice.ignoredAllServers": "quyền tự duyệt mọi máy chủ MCP",
   "notice.folderGone": "Không tìm thấy thư mục của phiên này: {path}",
   "notice.codexTooLarge": "Dung lượng hội thoại này quá lớn với Codex. Hãy bắt đầu phiên mới để tiếp tục làm việc.",
+  "notice.codexBusyElsewhere": "Codex vẫn đang dùng hội thoại này ở ứng dụng khác hoặc terminal. Thoát Codex ở đó, chờ một phút rồi thử lại.",
   "notice.codexSignedOut": "Codex đã đăng xuất. Hãy đăng nhập trong Cài đặt › Codex rồi thử lại.",
   "notice.codexExpired": "Phiên đăng nhập Codex đã hết hạn. Hãy đăng nhập trong Cài đặt › Codex rồi thử lại.",
   "notice.codexTurnedDown": "Phiên đăng nhập Codex bị từ chối. Hãy đăng nhập trong Cài đặt › Codex, hoặc sửa thông tin đăng nhập của nhà cung cấp mô hình trong cấu hình Codex rồi thử lại.",

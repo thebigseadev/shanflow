@@ -10,6 +10,8 @@ import { keyText } from '../../lib/chords'
 import { useT } from '../../../i18n'
 import { bandTicks, deriveBand, selectBandInputs, type BandView } from './band-derive'
 
+const ROOM_KEPT = <div className="workband" />
+
 export function WorkingIndicator({ sessionId, draining }: { sessionId: string; draining?: boolean | undefined }) {
   const inputs = useStore(useShallow((s) => selectBandInputs(s, sessionId)))
   const now = useNow(bandTicks(inputs))
@@ -22,6 +24,7 @@ export function WorkingIndicator({ sessionId, draining }: { sessionId: string; d
   })
 
   if (!band) return null
+  if (inputs.compacting) return ROOM_KEPT
   const extras = (
     <>
       {band.bg && <BgTasksFact sessionId={sessionId} count={band.bg.count} withDot={band.bg.dot} inWindow={inputs.tasksHeld} />}

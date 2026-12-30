@@ -7,6 +7,7 @@ import type { IllegalTransition } from './turn-lifecycle'
 import { CompactionWindowResolver } from '../compact/compaction-window'
 import { RunRegistry } from '../run-registry'
 import { RunStatus } from '../run-status'
+import { LargeSessions } from '../warm/large-sessions'
 import { WarmParkManager } from '../warm/warm-park'
 import { WarmPoolSpawner } from '../warm/warm-pool-spawner'
 import { NewThreadWarm } from '../warm/new-thread-warm'
@@ -56,6 +57,7 @@ export interface TurnEngineParts {
   crossAgents: CrossAgents
   workflows: EngineWorkflows
   newThreads: NewThreadWarm
+  large: LargeSessions
 }
 
 export function buildTurnEngineState(ports: Ports, config: TurnConfigResolver, events: TurnEvents): TurnEngineState {
@@ -140,5 +142,6 @@ export function buildTurnEngineCollaborators(
   seams.events.on('agentEvent', (e) => {
     if (e.type === 'rate.limit') warmPark.notePlanLimit(e.status, e.resetsAt)
   })
-  return { spawner, idlePark, runner, dispatch, stops, mirror, crossAgents, workflows, newThreads: new NewThreadWarm(ports, config) }
+  const large = new LargeSessions(ports, warmPark, config)
+  return { spawner, idlePark, runner, dispatch, stops, mirror, crossAgents, workflows, newThreads: new NewThreadWarm(ports, config), large }
 }

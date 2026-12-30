@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import {
+  CODEX_BUSY_ELSEWHERE_MESSAGE,
   CODEX_CREDENTIALS_REJECTED_MESSAGE,
   CODEX_LOGIN_EXPIRED_MESSAGE,
   CODEX_SIGNED_OUT_MESSAGE,
@@ -42,10 +43,8 @@ export class CodexWontRunError extends CodexUnavailableError {
 export const codexNotInstalled = (err: unknown): boolean =>
   err instanceof CodexUnavailableError && err.reason === 'not-found' && !err.found
 
-const BUSY_ELSEWHERE_MESSAGE = 'This Codex thread is open in another Codex app. Close it there, then retry.'
-
 export class ThreadBusyElsewhereError extends Error {
-  public constructor(message: string = BUSY_ELSEWHERE_MESSAGE) {
+  public constructor(message: string = CODEX_BUSY_ELSEWHERE_MESSAGE) {
     super(message)
     this.name = 'ThreadBusyElsewhereError'
   }

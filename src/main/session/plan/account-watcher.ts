@@ -35,5 +35,6 @@ export class AccountWatcher {
     this.warnings.onReadings({ engine: account.engine, readings: [] })
     const engine = account.engine
     this.emit(engine === 'claude' ? { type: 'plan.usage', usage: NO_PLAN_USAGE } : { type: 'engine.limits', limits: { engine, windows: [], at: this.now() } })
+    if (next.signedIn) account.readUsage?.()
   }
 }

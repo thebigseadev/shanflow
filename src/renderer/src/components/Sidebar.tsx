@@ -12,6 +12,7 @@ import { ProjectList } from './sidebar/ProjectList'
 import { ScheduledNavRow } from './sidebar/ScheduledNavRow'
 import { ListLabel, useSideFind } from './sidebar/SideFind'
 import { startResize } from './sidebar/resize'
+import { sideScrollbar } from './sidebar/side-scrollbar'
 import { useAltPeek } from './sidebar/useAltPeek'
 import { useSessionTree } from './sidebar/tree-nav'
 import { trace } from './lib/trace'
@@ -64,7 +65,7 @@ export function Sidebar() {
   return (
     <aside className={`sidebar${engAlways ? ' eng-always' : ''}`} data-region="sidebar" data-testid={TEST_IDS.sidebar} tabIndex={-1} onKeyDown={find.onKeyDown}>
       {}
-      <div className="side-scroll">
+      <div className="side-scroll" ref={sideScrollbar}>
         <nav className="nav">
           <button
             className="no-drag"

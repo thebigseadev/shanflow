@@ -7,6 +7,7 @@ import { cardAsk } from '../../lib/presence'
 import { isComputerCard } from '../gates/computer-copy'
 import { sameScope } from '../../../store/tool-scope'
 import { sessionStatus } from '../../../store/session-status'
+import { compactRun } from '../../../store/run-phase'
 import { latestPlanItem } from '../../../store/thread-reconcile'
 import type { SessionTask, ThreadItem } from '../../../store'
 import type { State } from '../../../store/types'
@@ -35,10 +36,10 @@ export function selectLiveBackground(
 }
 
 const commandRun = (s: State, sid: string): boolean =>
-  !!s.runPhase[sid]?.clearingContext || !!s.runPhase[sid]?.awaitingCompact
+  !!s.runPhase[sid]?.clearingContext || compactRun(s, sid)
 
 export const planLineUp = (s: State, sid: string): boolean =>
-  !commandRun(s, sid) && !s.runMeta[sid]?.idleCompact && (!!s.runMeta[sid] || backgroundRuns(s, sid))
+  !commandRun(s, sid) && (!!s.runMeta[sid] || backgroundRuns(s, sid))
 
 const backgroundRuns = (s: State, sid: string): boolean => selectLiveBackground(s.tasks[sid], 0)[0] > 0
 
@@ -51,10 +52,9 @@ const BG_HANDOFF_GRACE_MS = 8_000
 function apiStallFor(
   apiWait: { since: number } | undefined,
   now: number,
-  retrying: boolean,
-  compacting: boolean
+  retrying: boolean
 ): string | undefined {
-  if (!apiWait || retrying || compacting || now - apiWait.since < API_STALL_MS) return undefined
+  if (!apiWait || retrying || now - apiWait.since < API_STALL_MS) return undefined
   return fmtDuration(Math.floor((now - apiWait.since) / 1000))
 }
 
@@ -114,7 +114,7 @@ export function selectBandInputs(s: State, sid: string): BandInputs {
     startedAt: meta?.startedAt,
     tokens: meta?.tokens && meta.tokens > 0 ? meta.tokens : Math.round((meta?.outChars ?? 0) / 4),
     hidden: commandRun(s, sid),
-    compacting: !!phase?.compacting,
+    compacting: !!phase?.compacting || compactRun(s, sid),
     retrying: phase?.retrying,
     apiWait: phase?.apiWait,
     status,
@@ -170,8 +170,8 @@ function liveState(i: BandInputs, bgWait: boolean): BandState {
 }
 
 function liveBand(i: BandInputs, startedAt: number, now: number): BandView {
-  const stalledFor = apiStallFor(i.apiWait, now, !!i.retrying, i.compacting)
-  const blocked = i.compacting || isAwaiting(i) || !!i.retrying || !!stalledFor
+  const stalledFor = apiStallFor(i.apiWait, now, !!i.retrying)
+  const blocked = isAwaiting(i) || !!i.retrying || !!stalledFor
   const bgWait = !blocked && i.openingBeat && i.ownedCount > 0
   const elapsed = fmtDuration(Math.max(0, Math.floor((now - startedAt) / 1000)))
   return {
@@ -179,7 +179,7 @@ function liveBand(i: BandInputs, startedAt: number, now: number): BandView {
     word: liveWord(i, stalledFor, bgWait),
     held: liveHeld(i),
     meta:
-      i.compacting || bgWait || i.tokens <= 0
+      bgWait || i.tokens <= 0
         ? elapsed
         : `${getT()('thread.thinking.tokens', { count: i.tokens, tokens: fmtTokens(i.tokens) })} · ${elapsed}`,
     live: true,

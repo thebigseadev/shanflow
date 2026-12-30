@@ -48,7 +48,8 @@ export const runEvents: EventHandlers<
     set((s) => {
       const resolved = resolveForecast(s, sid)
       const { [sid]: _handoff, ...bgHandoffs } = s.bgHandoffs
-      return s.runMeta[sid]
+      const compacted = s.runMeta[sid]?.idleCompact && s.runPhase[sid]?.turnDone
+      return s.runMeta[sid] && !compacted
         ? { ...resolved, bgHandoffs }
         : {
             ...resolved,
