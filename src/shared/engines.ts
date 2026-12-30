@@ -172,8 +172,6 @@ export const forksAsText = (e: AgentEngine): boolean => e === 'antigravity'
 
 export const offersRemote = (s: EngineFacts): boolean => capsOf(sessionEngine(s)).remote !== false
 
-export const planAllowed = (e: AgentEngine): boolean => capsOf(e).modes.includes('plan')
-
 export function engineByName(name: string): AgentEngine | undefined {
   return ENGINE_IDS.find((e) => ENGINE_NAME[e] === name)
 }

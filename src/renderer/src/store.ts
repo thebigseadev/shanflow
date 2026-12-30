@@ -218,6 +218,7 @@ export const useStore = create<State>((set, get, store) => ({
       activeWorkspaceId,
       account,
       ...seedStatuses(sessions),
+      unseen: Object.fromEntries(sessions.filter((x) => get().unseen[x.id]).map((x) => [x.id, true])),
       theme,
       ...settingsState(settings),
       view: landing === 'session' ? 'new' : landing,

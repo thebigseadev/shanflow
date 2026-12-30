@@ -110,6 +110,7 @@ export class TurnConfigResolver {
       ...this.projectTools(session),
       userMcpServers: {},
       cwd: root,
+      ...(this.ports.projectStore.getProject(session.projectId)?.trustedRoot ? { trusted: true as const } : {}),
       ...reviewing(session),
       ...forkedFolder(session),
       additionalDirectories: [this.ports.staging.dir(session.id)],

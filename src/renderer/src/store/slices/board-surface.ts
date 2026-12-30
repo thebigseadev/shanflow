@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { BoardAnswerImage, BoardApplyResult, BoardCommand, InAppPlacement, ProjectId } from '@shared/protocol'
 import { boardDocked, boardOnScreen } from '../dock-visibility'
+import { keepOpen } from '../keep-open'
 import { registerToolSlot } from '../tool-slot'
 import { toolInWindow } from '../tool-scope'
 import type { State } from '../types'
@@ -88,13 +89,8 @@ function loadActiveBoard(get: StoreGet): void {
 const FRESH_SURFACE = { boardItemOpen: null, boardFilter: NO_BOARD_FILTER, boardNotice: null, boardForm: null } as const
 
 export const createBoardSurfaceSlice: Slice<BoardSurfaceSlice> = (set, get, store) => {
-  let shownProject: ProjectId | null = null
+  keepOpen(store, boardProjectId, FRESH_SURFACE, ({ boardItemOpen, boardFilter }) => ({ boardItemOpen, boardFilter }))
   store.subscribe((s, prev) => {
-    const projectId = s.activeId === prev.activeId ? null : boardProjectId(s)
-    if (projectId && projectId !== shownProject) {
-      if (shownProject) set(FRESH_SURFACE)
-      shownProject = projectId
-    }
     if (s.boardOpenRequest && s.boardOpenRequest !== prev.boardOpenRequest) answerOpenRequest(get)
     if (s.activeId !== prev.activeId) loadActiveBoard(get)
   })

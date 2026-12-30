@@ -72,16 +72,15 @@ export interface SheetSignIn {
   manual: boolean
   toggleManual(): void
   noPowerShell: boolean
+  cantOpen: boolean
 }
 
 export interface SheetSignInSpec {
   way: UsageDimValue<'way'>
   start: StartTerminal
-  missing(): boolean
-  found(): Promise<boolean>
+  install?: { missing(): boolean; found(): Promise<boolean>; failed: number }
   check(exitCode: number | null): Promise<boolean>
   signedIn(): boolean
-  installFailed: number
 }
 
 const FOUND_POLL_MS = 1500
@@ -90,6 +89,7 @@ export function useSheetSignIn(spec: SheetSignInSpec): SheetSignIn {
   const [step, setStep] = useState<SheetStep>({ at: 'before' })
   const [manual, setManual] = useState(false)
   const [noPowerShell, setNoPowerShell] = useState(false)
+  const [cantOpen, setCantOpen] = useState(false)
   const attempt = useSignInAttempt(spec.signedIn)
   const term = useSheetTerminalRun()
   const moveOn = (at: 'signing-in' | 'ended' | 'install-failed', from?: SheetStep['at']): void =>
@@ -99,7 +99,7 @@ export function useSheetSignIn(spec: SheetSignInSpec): SheetSignIn {
   useEffect(() => {
     if (terminalId === null) return
     return onTermExit(terminalId, (code) => {
-      if (code === spec.installFailed) {
+      if (spec.install && code === spec.install.failed) {
         attempt.end('install-failed')
         return moveOn('install-failed')
       }
@@ -112,8 +112,9 @@ export function useSheetSignIn(spec: SheetSignInSpec): SheetSignIn {
 
   const installing = step.at === 'installing'
   useEffect(() => {
-    if (!installing) return
-    const poll = setInterval(() => void spec.found().then((found) => found && moveOn('signing-in', 'installing')), FOUND_POLL_MS)
+    const { install } = spec
+    if (!installing || !install) return
+    const poll = setInterval(() => void install.found().then((found) => found && moveOn('signing-in', 'installing')), FOUND_POLL_MS)
     return () => clearInterval(poll)
   }, [installing, spec])
 
@@ -121,20 +122,23 @@ export function useSheetSignIn(spec: SheetSignInSpec): SheetSignIn {
     step,
     manual,
     noPowerShell,
+    cantOpen,
     toggleManual: () => setManual(!manual),
     start: () => {
       attempt.start(spec.way)
+      setCantOpen(false)
       term.arm()
       setStep({ at: 'starting' })
     },
     run: (grid) => {
-      const at = spec.missing() ? 'installing' : 'signing-in'
+      const at = spec.install?.missing() ? 'installing' : 'signing-in'
       term.open(grid, spec.start, (id, failure) => {
         setNoPowerShell(failure === 'spawn-failed' && at === 'installing' && isWindowsPlatform())
         if (id !== null) return setStep({ at, terminalId: id, grid })
         attempt.end('failed')
         setStep({ at: 'before' })
         setManual(true)
+        setCantOpen(true)
       })
     },
     cancel: () => {

@@ -75,6 +75,8 @@ export const createTurnSlice: Slice<TurnSlice> = (set, get) => ({
   askRewind: (rewindAsk) => set({ rewindAsk }),
 
   async rewindTo(id, itemId, restore) {
+    const trusted = get().sessionTrusted(id)
+    if (trusted !== true && !(await trusted)) return
     if (turnRunning(get(), id)) return
     const items = get().threads[id] ?? []
     const idx = items.findIndex((it) => it.id === itemId)

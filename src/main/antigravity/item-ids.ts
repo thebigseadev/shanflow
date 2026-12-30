@@ -13,6 +13,7 @@ export interface LedgerEntry {
   clientMsgId?: string | undefined
   images?: string[] | undefined
   commandsUnasked?: PermissionMode | undefined
+  folderNotAdded?: true | undefined
   renewed?: true | undefined
 }
 

@@ -17,10 +17,11 @@ import type {
 } from '@shared/protocol'
 import { ownsWorktree } from '@shared/protocol'
 import { capsOf, isExternalEngine, modelEngine, sessionEngine } from '@shared/engines'
-import { startMode } from '@shared/modes'
+import { runMode } from '@shared/modes'
 import { engineDefaults } from '@shared/options'
 import { childrenOf } from '@shared/nesting'
 import { parseProviderModel } from '@shared/providers'
+import { holdsWork } from '@shared/worktree-work'
 import { externalEngine, externalEngines, type Ports, type ProjectDefaults, type RepeatSessionInfo, type RepeatSessionState, type RunSession, type ScheduleLauncher } from '../../ports'
 import { buildRepeatFrame, buildRunFrame, scheduledNest, sendsUnframed } from '../../transcript'
 import { RUN_LOG_CAP } from '../../schedule/run-log'
@@ -35,6 +36,7 @@ import type { UnattendedSessions } from './unattended'
 const log = logger('schedule-launcher')
 
 const NOT_GIT = "The project folder isn't a git repository, so the run can't have a worktree of its own."
+const GIT_ELSEWHERE = "Some of the project's git files are on another computer, so the run can't have a worktree of its own."
 const ENGINE_MISSING: ReadonlySet<EngineState> = new Set(['missing', 'unsupported', 'cant-start'])
 
 export interface ScheduleLauncherDeps {
@@ -165,7 +167,7 @@ export class SessionScheduleLauncher implements ScheduleLauncher {
     const own = project.settings
     const runsOn = engine ?? modelEngine(own?.model ?? app.model)
     const { model, thinking } = engineDefaults(runsOn, own, app)
-    const permissionMode = startMode(runsOn, own?.permissionMode ?? app.permissionMode)
+    const permissionMode = runMode(runsOn, own?.permissionMode ?? app.permissionMode)
     return { name: project.name, engine: runsOn, model, effort: thinking, permissionMode }
   }
 
@@ -187,7 +189,7 @@ export class SessionScheduleLauncher implements ScheduleLauncher {
     const project = this.deps.ports.projectStore.getProject(task.projectId)
     if (!project) return undefined
     const setup = await this.deps.worktrees.setup(project)
-    if (!setup.isGit) throw new Error(NOT_GIT)
+    if (!setup.isGit) throw new Error(setup.gitElsewhere ? GIT_ELSEWHERE : NOT_GIT)
     return planWorktree(setup, task.name)
   }
 
@@ -219,8 +221,7 @@ export class SessionScheduleLauncher implements ScheduleLauncher {
   private async cleanOwnWorktree(session: Session): Promise<boolean> {
     if (!session.worktree || !ownsWorktree(session) || this.sharesWorktree(session) || this.nestedOf(session.id).length) return false
     try {
-      const f = await this.deps.worktrees.factsFor(session.worktree)
-      return f.uncommittedFiles === 0 && f.untrackedFiles === 0 && f.branchOnlyCommits === 0
+      return !holdsWork(await this.deps.worktrees.factsFor(session.worktree))
     } catch {
       return false
     }

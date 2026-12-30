@@ -12,7 +12,7 @@ const NONE: readonly BoardNamed[] = []
 const slashed = (path: string): string => path.replaceAll('\\', '/')
 
 function listedFile(raw: string, found: readonly BoardFound[]): BoardNamed | undefined {
-  const file = found.find(({ kind, path }) => kind === 'file' && path && `/${slashed(path)}`.endsWith(`/${slashed(raw)}`))
+  const file = found.find(({ kind, path, inFolder }) => kind === 'file' && path && !inFolder && `/${slashed(path)}`.endsWith(`/${slashed(raw)}`))
   return file && { word: raw, path: file.path }
 }
 

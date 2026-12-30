@@ -3,6 +3,7 @@ import { useRef } from 'react'
 import { useT } from '../../i18n'
 import { Button } from '../controls'
 import { DrawGuidelineIcon, Plus } from '../icons'
+import { WindowOf } from '../lib/placement/WindowOf'
 import { focusMap } from './map-focus'
 import { MapPicker } from './MapPicker'
 import { MAP_KEYS } from './map-keys'
@@ -15,6 +16,7 @@ export function MapTitle() {
   return (
     <>
       <span className="nm">{t('session-map.title')}</span>
+      <WindowOf />
       <span className="smap-period" data-tip={countedAt === undefined ? undefined : t('session-map.head.periodTip', { date: t.date(countedAt, { dateStyle: 'medium' }) })}>
         {t('session-map.head.period')}
       </span>

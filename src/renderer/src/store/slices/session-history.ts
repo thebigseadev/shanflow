@@ -79,7 +79,6 @@ function enterSession(set: StoreSet, get: StoreGet, id: string): void {
   const session = get().sessions.find((s) => s.id === id)
   if (session) {
     set({ selectedProjectId: session.projectId, playgroundPicked: false })
-    get().applyProjectDockPrefs(session.projectId)
     showDueBrowser(set, get, id)
   }
   api.resumeSession(id).catch(() => {})

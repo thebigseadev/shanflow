@@ -42,6 +42,7 @@
   "output.pull_request": "Pull request",
   "output.merge_request": "Merge request",
   "output.link": "Link",
+  "output.notFound": "Not found",
   "output.openCommit": "Open in Changes › History",
   "output.openBranch": "Open in Changes",
   "output.remove": "Remove from outputs",

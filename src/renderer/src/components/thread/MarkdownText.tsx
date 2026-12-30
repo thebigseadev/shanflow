@@ -13,36 +13,24 @@ import {
   useState
 } from 'react'
 import Markdown, { type Components, type Options } from 'react-markdown'
-import remarkGfm from 'remark-gfm'
 import { toLines, useHighlightReady } from '../../fileviewer/highlight'
 import { CodeCopyButton } from './prose/CopyButton'
+import { Formula } from './prose/Formula'
 import { HtmlSpecimen } from './prose/HtmlSpecimen'
 import { keepFileUrls } from './prose/fileLink'
 import { MdImage } from './prose/MdImage'
 import { MermaidBlock } from './prose/MermaidBlock'
 import { BoardRefContext, BoardRefLink, type BoardRefAttrs } from './prose/BoardRefLink'
-import { remarkBoardRefs } from './prose/remark-board-refs'
-import { remarkChatBreaks } from './prose/remark-chat-breaks'
+import { remarkPluginsFor } from './prose/reply-plugins'
 import { ThreadLink, type LeadAttrs } from './prose/ThreadLink'
 import { newSpawnState, rehypeStreamSpawn, SETTLE_LINGER_MS, syncSpawnMount } from './prose/stream-spawn'
 import { useRevealedText } from './prose/useRevealedText'
 import { useThrottledText } from './prose/useThrottledText'
 import { useReportDrain } from './prose/reveal-drain'
-import { closeOpenMarks, holdOpenAddress } from './prose/close-open-marks'
+import { closeOpenMarks, holdOpenAddress, holdOpenItem } from './prose/close-open-marks'
 import { threadShown } from './prose/thread-shown'
 import { useThreadSession } from './thread-scope'
 import { useT } from '../../i18n'
-
-export const REMARK_PLUGINS = [remarkGfm, remarkChatBreaks]
-const DOC_REMARK_PLUGINS = [remarkGfm]
-const REPLY_REMARK_PLUGINS: Options['remarkPlugins'] = [...REMARK_PLUGINS, remarkBoardRefs]
-const LIVE_REPLY_REMARK_PLUGINS: Options['remarkPlugins'] = [...REMARK_PLUGINS, [remarkBoardRefs, { live: true }]]
-
-function remarkPluginsFor(doc: boolean | undefined, reply: boolean, live: boolean): Options['remarkPlugins'] {
-  if (doc) return DOC_REMARK_PLUGINS
-  if (!reply) return REMARK_PLUGINS
-  return live ? LIVE_REPLY_REMARK_PLUGINS : REPLY_REMARK_PLUGINS
-}
 
 type SpawnAttrs = Pick<ComponentProps<'div'>, 'className' | 'style'> & { 'data-sa'?: string; 'data-dur'?: string }
 
@@ -152,8 +140,12 @@ function MarkdownLink({
   'data-sa': sa,
   'data-dur': dur,
   'data-board-item': item,
-  'data-board-topic': topic
-}: ComponentProps<'a'> & LeadAttrs & BoardRefAttrs) {
+  'data-board-topic': topic,
+  'data-footnote-ref': note,
+  'data-footnote-backref': noteBack
+}: ComponentProps<'a'> & LeadAttrs & BoardRefAttrs & { 'data-footnote-ref'?: true; 'data-footnote-backref'?: string }) {
+  if (note) return children
+  if (noteBack !== undefined) return <span hidden>{children}</span>
   const lead = { className, style, 'data-sa': sa, 'data-dur': dur }
   if (item !== undefined || topic !== undefined)
     return (
@@ -168,7 +160,7 @@ function MarkdownLink({
   )
 }
 
-export const MARKDOWN_COMPONENTS: Components = {
+export const MARKDOWN_COMPONENTS: Components & { 'x-formula': typeof Formula } = {
   pre: PreBlock,
   code: CodeText,
   span: ({ node: _node, ...props }) => <span ref={syncSpawnMount} {...props} />,
@@ -179,7 +171,8 @@ export const MARKDOWN_COMPONENTS: Components = {
     <div className="md-table">
       <table {...props} />
     </div>
-  )
+  ),
+  'x-formula': Formula
 }
 
 export const HUGE_TEXT = 50_000
@@ -200,7 +193,7 @@ function HugeText({ text }: { text: string }) {
 
 export { RENDER_THROTTLE_MS } from './prose/useThrottledText'
 
-const partialSource = (src: string, live: boolean): string => closeOpenMarks(live ? holdOpenAddress(src) : src)
+const partialSource = (src: string, live: boolean): string => closeOpenMarks(live ? holdOpenItem(holdOpenAddress(src)) : src)
 
 const liveMounted = new Set<string>()
 const FRESH_MAX = 200
@@ -220,6 +213,7 @@ export const MarkdownText = memo(function MarkdownText({
   text,
   streaming,
   doc,
+  formulas = true,
   hold,
   whole,
   revealKey
@@ -227,6 +221,7 @@ export const MarkdownText = memo(function MarkdownText({
   text: string
   streaming?: boolean | undefined
   doc?: boolean | undefined
+  formulas?: boolean
   hold?: boolean | undefined
   whole?: boolean | undefined
   revealKey?: string | undefined
@@ -262,10 +257,11 @@ export const MarkdownText = memo(function MarkdownText({
   }, [streaming, draining])
   useReportDrain(draining, revealKey)
   const throttled = useThrottledText(revealed, live && (!!streaming || draining))
-  const source = live || throttled.length < text.length ? partialSource(throttled, live) : throttled
+  const partial = live || throttled.length < text.length
+  const source = partial ? partialSource(throttled, live) : throttled
   const rehype = live || linger ? spawn.current : undefined
-  const reply = useContext(BoardRefContext) !== null
-  const remark = remarkPluginsFor(doc, reply, live)
+  const board = useContext(BoardRefContext) !== null
+  const remark = remarkPluginsFor({ doc, formulas, board, live: partial })
   const md = useMemo(
     () => (
       <StreamingCtx.Provider value={live || linger}>

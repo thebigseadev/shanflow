@@ -19,6 +19,7 @@ import {
   workflowAgentRowStatus,
   type AgentRowStatus
 } from '../../tasks/workflow-progress'
+import { taskSaid } from '../../tasks/task-said'
 import { isTaskLive } from '../../tasks/task-status'
 import { NODE, withNodes } from '../../i18n/rich'
 
@@ -104,14 +105,14 @@ function Returned({ head, children }: { head: string; children: ReactNode }) {
       <div className="bt-response-head">
         <span className="eyebrow">{head}</span>
       </div>
-      <div className="bt-response-body">{children}</div>
+      <div className="bt-response-body agent-detail-body">{children}</div>
     </div>
   )
 }
 
 function agentReading(run: ThreadItem[] | undefined, agent: WorkflowAgentProgress, st: AgentRowStatus) {
   const steps = transcriptItems(run)
-  const result = st === 'done' ? (returnedResult(run) ?? agent.resultPreview) : undefined
+  const result = st === 'done' ? (returnedResult(run) ?? (agent.resultPreview && taskSaid(agent.resultPreview))) : undefined
   const last = steps[steps.length - 1]
   const echoed = result !== undefined && returnedBy(last) === result
   return {

@@ -30,6 +30,7 @@ export interface ChangesSummary {
   deletions: number
   isGit: boolean
   unreadable?: boolean
+  gitElsewhere?: boolean
 }
 
 export interface BranchInfo {
@@ -191,11 +192,20 @@ export interface PrDraft {
 export interface ReviewChanges {
   sessionId: string
   projectName: string
+  sessionTitle: string
+  root: string
   summary: ChangesSummary
   vcs: VcsState
   turnRunning: boolean
   worktree?: SessionWorktree | undefined
   file?: string | undefined
+  carry?: CommitCarry | undefined
+}
+
+export interface CommitCarry {
+  message: string
+  excluded: string[]
+  open: boolean
 }
 
 export interface ChangesApi {
@@ -229,7 +239,7 @@ export interface VcsApi {
 }
 
 export interface ReviewApi {
-  openReviewWindow(sessionId: string, file?: string): Promise<void>
+  openReviewWindow(sessionId: string, file?: string, carry?: CommitCarry): Promise<void>
   reviewWindowReady(): Promise<void>
   readReviewFile(sessionId: string, relPath: string): Promise<FileContent>
   saveReviewViewPrefs(prefs: {

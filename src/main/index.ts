@@ -46,7 +46,7 @@ import { LocalHistoryCapture, defaultLocalHistoryGit } from './history/local-his
 import { emit, getMainWindow, hasLiveMainWindow, observeForPhone, pushPtyData, reopenMainWindow, shownSession, showSession, wireMainWindow } from './windows/main-window'
 import { sessionClosed } from './boot/session-closed'
 import { wireImages } from './boot/tool-images-wiring'
-import { ToolWindowRegistry } from './windows/tool-windows'
+import { scopeName, ToolWindowRegistry } from './windows/tool-windows'
 import { TOOL_WINDOW_SPECS } from './windows/tool-window-specs'
 import { wireSchedules } from './boot/schedule-wiring'
 import { wireProjectTools } from './boot/project-tools-wiring'
@@ -55,8 +55,9 @@ import { reviewFileReader } from './boot/review-file'
 import { electronTurnNotices } from './platform/turn-notices'
 import { followThemeOnTitleBars } from './windows/window-shared'
 import { installAppMenu, refreshAppMenu } from './menu/install-menu'
-import { onReviewSignal, wireReviewWindow } from './windows/review-window'
+import { onReviewSignal } from './windows/review-window'
 import { fenceViewers } from './windows/viewer-windows'
+import { wireViewerWindows } from './windows/wire-viewer-windows'
 import { ChangesWatchRegistry } from './changes/changes-watch-registry'
 import { TimelineConsumers } from './platform/push-consumers'
 import { QuitGate, registerAppLifecycle } from './boot/app-lifecycle'
@@ -84,7 +85,8 @@ const claudeSignedIn = claudeSignInCounter(analytics, signedIn, { login: claudeL
 const changesWatchers = new ChangesWatchers()
 const watchRegistry = new ChangesWatchRegistry(changesWatchers, { listSessions: () => manager.listSessions(), emit })
 const { terminalManager, terminalWindow } = wireTerminals(ports, { toMain: pushPtyData, runs: (projectId) => smartRuns.list(projectId) })
-const toolWindows = new ToolWindowRegistry({ ...toolWindowPorts(ports, { terminal: terminalWindow }), specs: TOOL_WINDOW_SPECS, emit, raiseMainWindow: () => reopenMainWindow('tool window'), usage: analytics })
+const toolPorts = toolWindowPorts(ports, { terminal: terminalWindow })
+const toolWindows = new ToolWindowRegistry({ ...toolPorts, specs: TOOL_WINDOW_SPECS, emit, raiseMainWindow: () => reopenMainWindow('tool window'), nameOf: scopeName(ports), usage: analytics })
 
 const timelineConsumers = new TimelineConsumers({
   sessionProjectId: (sessionId) => ports.sessionStore.getSession(sessionId)?.projectId,
@@ -156,8 +158,8 @@ wireMainWindow({
   holdClose: () => lifecycle.holdClose(),
   machineEnding: () => lifecycle.machineEnding()
 })
-wireReviewWindow({
-  manager: () => manager,
+wireViewerWindows({
+  frames: toolPorts.frames, manager: () => manager,
   sessionCwd: (sessionId) => watchRegistry.sessionCwd(sessionId),
   acquireWatch: (cwd, onDirty) => changesWatchers.acquire(cwd, onDirty),
   noteTurnSettled: (projectId) => localHistory.noteTurnSettled(projectId),
@@ -247,7 +249,7 @@ for (const engine of externalEngines(ports)) {
 }
 wireMcpRosterEvents(ports.mcpRosters, emit)
 const handlers = allHandlers(ctx)
-registerIpcChannels(handlers, (msg, senderId) => terminalWindow.input(msg, senderId), fenceViewers(toolWindows))
+registerIpcChannels(handlers, (msg, senderId) => terminalWindow.input(msg, senderId), fenceViewers(toolWindows), (id) => manager.projectAdmin.trust.sessionTrusted(id))
 manager.messages.restoreQueues()
 
 const checkUpdates =

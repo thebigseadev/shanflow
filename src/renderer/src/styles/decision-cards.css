@@ -67,7 +67,8 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.dc-well .p {
+.dc-well .p,
+.dc-well .sy-com {
   color: var(--text-2);
 }
 .dc-vals {
@@ -364,7 +365,7 @@
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
-  overflow: hidden;
+  overflow: clip;
 }
 .dc-more,
 .dc-link {

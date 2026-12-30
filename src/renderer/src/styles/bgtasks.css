@@ -905,7 +905,3 @@
   background: var(--surface-selected);
   border-color: var(--border-strong);
 }
-.tw-title .tw-sub {
-  color: var(--text-3);
-  font-weight: var(--fw-regular);
-}

@@ -9,7 +9,8 @@ import {
   CODEX_SIGN_IN_TITLE,
   NO_CREDITS_TITLE,
   PAST_DUE_TITLE,
-  subscriptionPastDue
+  subscriptionPastDue,
+  type CodexSignInKind
 } from '@shared/sign-in-title'
 import { useStore, type ThreadItem } from '../../store'
 import { userPrompt } from '../../store/composer-return'
@@ -21,8 +22,9 @@ import { ChevronRight } from '../icons'
 import { DcHead, DcRecord, DecisionCard, type DcKind } from './gates/DecisionCard'
 import { useThreadSession } from './thread-engine'
 import type { MessageKey } from '@shared/i18n'
-import { useT } from '../../i18n'
+import { getT, useT } from '../../i18n'
 import { Button } from '../controls'
+import { openClaudeCode } from '../signin/claude-terminal'
 
 interface SignInAction {
   label?: MessageKey
@@ -32,7 +34,7 @@ interface SignInAction {
 
 const signIn = (target: SignInTarget) => (s: State): void => s.openSignIn('thread', target)
 
-export const acceptTermsInClaudeCode = (s: State, sessionId: string): void => void s.createTerminal(sessionId, 'claude')
+export const acceptTermsInClaudeCode = (_: State, sessionId: string): void => void openClaudeCode(sessionId)
 
 const ACTION: Record<SignInCardKind, SignInAction> = {
   'claude': { label: 'thread.report.signIn', tip: 'thread.signIn.claudeTip', open: signIn({ engine: 'claude' }) },
@@ -45,12 +47,15 @@ const ACTION: Record<SignInCardKind, SignInAction> = {
   'agy-verify': { label: 'thread.signIn.verify', tip: 'thread.signIn.verifyTip', open: signIn({ engine: 'antigravity', verify: true }) }
 }
 
+const isCodex = (kind: SignInCardKind): kind is CodexSignInKind => kind in CODEX_SIGN_IN_TITLE
+
 function titleOf(kind: SignInCardKind): string {
+  if (isCodex(kind)) return getT()(CODEX_SIGN_IN_TITLE[kind])
   if (kind === 'claude') return CLAUDE_SIGNED_OUT_TITLE
   if (kind === 'claude-terms') return CLAUDE_TERMS_TITLE
   if (kind === 'claude-org') return CLAUDE_ORG_ENDED_TITLE
   if (kind === 'agy-verify') return AGY_VERIFY_TITLE
-  return kind === 'agy-google' ? AGY_SIGN_IN_TITLE : CODEX_SIGN_IN_TITLE[kind]
+  return AGY_SIGN_IN_TITLE
 }
 
 function stillOut(kind: SignInCardKind, s: State): boolean {
@@ -72,7 +77,7 @@ export function SignInCard({ id, kind, message }: { id: string; kind: SignInCard
   const act = ACTION[kind]
   return (
     <DecisionCard className="signin-card">
-      <EngineSaid message={message} kind={icon}>{title}</EngineSaid>
+      {isCodex(kind) ? <DcHead kind={icon}>{title}</DcHead> : <EngineSaid message={message} kind={icon}>{title}</EngineSaid>}
       <div className="dc-acts">
         {signedOut && (
           <Button variant="primary" data-tip={t(act.tip)} onClick={() => act.open(useStore.getState(), sessionId)}>

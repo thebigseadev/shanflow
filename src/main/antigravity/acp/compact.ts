@@ -82,7 +82,7 @@ export interface AcpCompactHost {
   emit(e: AgentEvent): void
   system(text: string): void
   divider(): void
-  consumeAutoInitiator?: (() => 'auto-ttl' | 'auto-fill' | undefined) | undefined
+  consumeAutoInitiator?: (() => 'auto-ttl' | undefined) | undefined
 }
 
 export class AcpCompaction {

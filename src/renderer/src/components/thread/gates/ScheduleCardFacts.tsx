@@ -3,7 +3,6 @@ import { Fragment, type ReactNode } from 'react'
 import type { AgentEngine, PermissionMode, ScheduleFacts, ScheduleProposal, SupportedModel } from '@shared/protocol'
 import { ENGINE_NAME } from '@shared/codex'
 import { presetOf } from '@shared/schedule-time'
-import { runMode } from '@shared/modes'
 import { modeWord } from '@shared/session-words'
 import { useStore } from '../../../store'
 import { ENGINE_MARK } from '../../icons'
@@ -84,13 +83,13 @@ function ModePick({
 }) {
   const t = useT()
   const { engine } = after
-  const options = modePicks(t, engine, { engine, mode: after.permissionMode })
+  const options = modePicks(engine)
     .filter((m) => m.value !== 'bypass' && (engine !== 'claude' || PICKABLE.includes(m.value) || m.value === after.permissionMode))
     .sort((a, b) => rank(a.value) - rank(b.value))
   return (
     <Pick
       label={t('thread.schedule.mode')}
-      value={runMode(engine, value)}
+      value={value}
       options={options}
       title={t('thread.schedule.mode')}
       onPick={(v) => onPick(v as PermissionMode)}

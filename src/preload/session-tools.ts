@@ -6,6 +6,7 @@ export const sessionToolCommands: { [K in keyof SessionToolsApi]: BridgeFn<K> } 
   addSessionDir: command('addSessionDir'),
   removeSessionDir: command('removeSessionDir'),
   pickFolder: command('pickFolder'),
+  askNewSessionFolder: command('askNewSessionFolder'),
   exportSession: command('exportSession'),
   listOutputStyles: command('listOutputStyles'),
   readSkillDoctor: command('readSkillDoctor')

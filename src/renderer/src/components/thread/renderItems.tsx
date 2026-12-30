@@ -13,6 +13,7 @@ import { Elicitation } from './gates/Elicitation'
 import { Denial } from './gates/Denial'
 import { SentRow, SendReceipt, BlockedCard } from './gates/Messaging'
 import { Disambiguation } from './gates/SessionPick'
+import type { SubAgentMeta } from '@shared/protocol'
 import { isBoardTool, isSessionMapTool, isSessionSend, isSessionStart } from '@shared/tool-kind'
 import { SendConfirm } from './gates/SendConfirm'
 import { StartCard } from './gates/StartCard'
@@ -186,6 +187,7 @@ function ThreadTaskCard({ item }: { item: ActionItem }) {
   const tasks = useStore((s) => s.tasks[sessionId])
   const task = findTask(tasks, item.card.id)
   const plan = useStore((s) => planFor(s.workflowPlans[sessionId], item.card.id, task))
+  const savedMs = useStore((s) => savedDuration(s.subAgentMeta[sessionId]?.[item.card.id]))
   const openAgent = useStore((s) => s.openAgent)
   const kind = taskKind(task, item.card.tool)
   const workflow = kind === 'workflow' && (plan !== undefined || task !== undefined)
@@ -203,7 +205,11 @@ function ThreadTaskCard({ item }: { item: ActionItem }) {
       />
     )
   }
-  return <BgTaskCard item={item} kind={kind} progress={progress} task={task} onOpen={() => openAgent(item.card.id)} />
+  return <BgTaskCard item={item} kind={kind} progress={progress} task={task} savedMs={savedMs} onOpen={() => openAgent(item.card.id)} />
+}
+
+function savedDuration(meta: SubAgentMeta | undefined): number | undefined {
+  return meta?.durationIsMessageSpan ? undefined : meta?.durationMs
 }
 
 function liveLine(items: ThreadItem[] | undefined, toolUseId: string, task: SessionTask): string | undefined {

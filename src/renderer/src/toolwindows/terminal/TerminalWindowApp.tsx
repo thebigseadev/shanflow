@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect } from 'react'
 import type { ToolScope } from '@shared/protocol'
+import { WindowOf } from '../../components/lib/placement/WindowOf'
 import { ToolWindowFrame } from '../ToolWindowFrame'
 import { useToolPush } from '../toolPush'
 import { pressed } from '../toolKeys'
@@ -15,7 +16,6 @@ import { useT } from '../../i18n'
 export function TerminalWindowApp({ scope }: { scope: ToolScope | null }): React.JSX.Element {
   const t = useT()
   useToolPush(applyTerminalPush)
-  const projectName = useTerminalWindow((s) => s.projectName)
   const sel = useTerminalWindow((s) => s.sel)
   const { stop, probe } = useLocalListSplit('terminal', true)
   const lt = useListToggle({
@@ -50,7 +50,7 @@ export function TerminalWindowApp({ scope }: { scope: ToolScope | null }): React
       title={
         <>
           {t('files.terminal.title')}
-          {projectName && <span className="tw-proj"> — {projectName}</span>}
+          <WindowOf />
         </>
       }
     >

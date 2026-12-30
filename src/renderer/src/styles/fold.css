@@ -173,11 +173,11 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.act-cmd .cmd-w {
+.cmd-w {
   display: inline-block;
   max-width: 100%;
 }
-.act-cmd .cmd-flag {
+.cmd-flag {
   color: var(--term-text-2);
 }
 .act-cmd:has(+ .term) {

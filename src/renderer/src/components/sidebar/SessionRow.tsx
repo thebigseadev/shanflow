@@ -139,7 +139,7 @@ export function SessionRow({
             data-tip={nameTip(project ? `${name} · ${project}` : name, session, iso, t)}
             onDoubleClick={(e) => { e.stopPropagation(); setEditing(true) }}
           >
-            {name}
+            <span className="s-name">{name}</span>
           </span>
           <FamilyMarks sessionId={session.id} nest={nest} />
           {inbox > 0 && <span className="inbox">{inbox}</span>}

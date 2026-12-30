@@ -1,9 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AgentEngine, PermissionMode } from '@shared/protocol'
 import { capsOf } from '@shared/engines'
-import { modeRetired, runMode, type EngineMode } from '@shared/modes'
-import { MODE_ORDER, modeLineKey, modeNameKey, modeWord } from '@shared/session-words'
-import type { T } from '../../i18n'
+import { runMode } from '@shared/modes'
+import { MODE_ORDER, modeLineKey, modeNameKey } from '@shared/session-words'
 import { withText } from '../../i18n/lazy'
 
 export interface ModeMarker {
@@ -38,13 +37,8 @@ export const modesFor = (engine: AgentEngine): ModeOption[] => ENGINE_MODES[engi
 
 export const currentMode = (engine: AgentEngine, mode: PermissionMode): ModeOption => modeOption(engine, runMode(engine, mode))
 
-export const noWayBack = (t: T, engine: AgentEngine, mode: PermissionMode): string | undefined =>
-  modeRetired(engine, mode) ? t('composer.mode.noWayBack', { mode: modeWord(t, mode, engine) }) : undefined
-
-export function modePicks(t: T, engine: AgentEngine, came: EngineMode): { value: PermissionMode; label: string }[] {
-  const kept = came.engine === engine ? runMode(engine, came.mode) : undefined
-  return MODE_ORDER.filter((m) => m === kept || capsOf(engine).modes.includes(m)).map((value) => ({ value, label: modeWord(t, value, engine) }))
-}
+export const modePicks = (engine: AgentEngine): { value: PermissionMode; label: string }[] =>
+  modesFor(engine).map(({ value, short }) => ({ value, label: short }))
 
 export function appliesNextTurn(engine: AgentEngine, from: PermissionMode, to: PermissionMode): boolean {
   return from !== to && !capsOf(engine).liveMode

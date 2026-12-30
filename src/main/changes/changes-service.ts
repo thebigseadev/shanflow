@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { BranchChanges, ChangesSummary, ChangeType, DiffIgnore, FileChange } from '@shared/protocol'
-import { git, clog, isGitRepo } from './git-exec'
+import { git, clog, gitElsewhere, isGitRepo } from './git-exec'
 import { classifyStatus, DIFF, fileChangeOf, MAX_DIFFED_FILES, OMITTED } from './diff-parse'
 import { binarySizeDelta, diffIgnoreFlags, fileDiff } from './file-size'
 
@@ -124,9 +124,11 @@ export function getChanges(cwd: string, ignore: DiffIgnore = 'none'): Promise<Ch
   return (current.next ??= current.done.then(() => startScan(key, run)))
 }
 
+const whereGitIs = async (cwd: string): Promise<Pick<ChangesSummary, 'gitElsewhere'>> => ((await gitElsewhere(cwd)) ? { gitElsewhere: true } : {})
+
 async function scanChanges(cwd: string, ignore: DiffIgnore): Promise<ChangesSummary> {
   if (!(await isGitRepo(cwd))) {
-    return { files: [], additions: 0, deletions: 0, isGit: false }
+    return { files: [], additions: 0, deletions: 0, isGit: false, ...(await whereGitIs(cwd)) }
   }
 
   let entries: ChangeEntry[] = []
@@ -140,7 +142,7 @@ async function scanChanges(cwd: string, ignore: DiffIgnore): Promise<ChangesSumm
     }))
   } catch (e) {
     clog.warn(`git status failed in ${cwd}: ${e instanceof Error ? e.message : e}`)
-    return { files: [], additions: 0, deletions: 0, isGit: true, unreadable: true }
+    return { files: [], additions: 0, deletions: 0, isGit: true, unreadable: true, ...(await whereGitIs(cwd)) }
   }
   return summarize(cwd, entries, entries.some((e) => !e.untracked) ? 'HEAD' : undefined, ignore)
 }
@@ -186,6 +188,6 @@ export async function getBranchChanges(
     return { summary, base, mergeBase }
   } catch (e) {
     clog.warn(`getBranchChanges failed in ${cwd} vs ${base}: ${e instanceof Error ? e.message : e}`)
-    return { summary: { ...empty, unreadable: true }, base, mergeBase }
+    return { summary: { ...empty, unreadable: true, ...(await whereGitIs(cwd)) }, base, mergeBase }
   }
 }

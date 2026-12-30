@@ -11,7 +11,7 @@ const CONTROL = /^(?:&&|\|\||;;|\|&|[|;&()])/
 const REDIRECT = /^(?:\d+|&)?(?:>>|>&|<&|>\||<>|>|<)(?:\d+|-)?/
 const HEREDOC = /^<<-?/
 const DELIMITER = /^(['"]?)([^\s'"|&;()<>]+)\1/
-const VARIABLE = /^\$(?:\{[^}]*\}|[A-Za-z_]\w*|[0-9@*#?$!-])/
+const VARIABLE = /^\$(?:[A-Za-z_]\w*|[0-9@*#?$!-])/
 const WORD_END = /[\s|&;()<>]/
 
 function quotedLength(s: string): number {
@@ -32,6 +32,8 @@ function closeAt(s: string, from: number, quote: string, escapes: boolean): numb
 class ShellScanner {
   private readonly out: Token[] = []
   private readonly heredocs: { delim: string; strip: boolean }[] = []
+  private nextDoc = 0
+  private brace = -1
   private i = 0
   private depth = 0
   private cmdPos = true
@@ -73,8 +75,19 @@ class ShellScanner {
     this.take(1)
     this.cmdPos = true
     this.redirTarget = false
-    const doc = this.heredocs.shift()
-    if (doc) this.heredocBody(doc)
+    const doc = this.heredocs[this.nextDoc]
+    if (!doc) return
+    this.nextDoc++
+    this.heredocBody(doc)
+  }
+
+  private variableLength(s: string): number {
+    if (!s.startsWith('${')) return VARIABLE.exec(s)?.[0].length ?? 0
+    if (this.brace < this.i) {
+      const at = this.src.indexOf('}', this.i)
+      this.brace = at < 0 ? Infinity : at
+    }
+    return this.brace === Infinity ? 0 : this.brace + 1 - this.i
   }
 
   private control(op: string): void {
@@ -132,8 +145,8 @@ class ShellScanner {
       const s = this.src.slice(this.i)
       if (WORD_END.test(s[0]!) || s.startsWith('$(')) break
       const q = quotedLength(s)
-      const v = q ? undefined : VARIABLE.exec(s)?.[0]
-      const n = q || v?.length || (s[0] === '\\' ? Math.min(2, s.length) : 1)
+      const v = q ? 0 : this.variableLength(s)
+      const n = q || v || (s[0] === '\\' ? Math.min(2, s.length) : 1)
       if (q || v) {
         flush()
         segs.push({ text: s.slice(0, n), cls: q ? 'sy-str' : 'sy-num' })
@@ -188,6 +201,8 @@ export function shellTokens(cmd: string): Token[] {
   return new ShellScanner(cmd).scan()
 }
 
+export const HIDDEN_INK = 'dc-hid'
+
 export function cmdWords(tokens: Token[]): Array<string | Token[]> {
   const out: Array<string | Token[]> = []
   let word: Token[] = []
@@ -196,7 +211,7 @@ export function cmdWords(tokens: Token[]): Array<string | Token[]> {
     word = []
   }
   for (const t of tokens)
-    for (const part of t.text.split(/(\s+)/)) {
+    for (const part of t.cls === HIDDEN_INK ? [t.text] : t.text.split(/(\s+)/)) {
       if (!part) continue
       if (/^\s/.test(part)) {
         flush()

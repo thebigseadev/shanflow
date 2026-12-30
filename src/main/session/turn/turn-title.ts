@@ -31,8 +31,8 @@ export class AutoTitleController {
     if (!run.generateSessionTitle) return
     const session = this.ports.sessionStore.getSession(sessionId)
     if (!session || session.customTitle) return
-    if (!isUntitled(session.title) && session.title !== placeholderTitle(prompt)) return
     const pursuit = this.pursuits.get(sessionId) ?? { prompt, attempts: 0 }
+    if (!isUntitled(session.title) && session.title !== placeholderTitle(pursuit.prompt)) return
     this.pursuits.set(sessionId, pursuit)
     this.request(sessionId, pursuit, run)
   }

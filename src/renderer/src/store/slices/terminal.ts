@@ -4,6 +4,7 @@ import { trace } from '../../components/lib/trace'
 import type { PlacementMode } from '../../components/lib/placement/mode'
 import { showQuietly } from '../../components/dock/terminal/termHosts'
 import { hiddenBySide, termDockShown, terminalOnScreen } from '../dock-visibility'
+import { keepOpen } from '../keep-open'
 import { type TermShown, refOf, selectionAfterRemoving, termShown } from '../term-items'
 import type { Slice, StoreGet, StoreSet } from './kit'
 import { usage } from '../../usage'
@@ -23,7 +24,7 @@ export interface TerminalSlice {
 
   loadTerminals(projectId: string): Promise<void>
   resyncTerminals(): Promise<void>
-  createTerminal(sessionId: string, command?: string): Promise<OpenTerminalFailure | null>
+  createTerminal(sessionId: string): Promise<OpenTerminalFailure | null>
   renameTerminal(projectId: string, terminalId: string, name: string): void
   applyTerminalState(terminalId: string, patch: Partial<Pick<TerminalInfo, 'busy' | 'exit' | 'tracked'>>): void
   addTerminal(info: TerminalInfo): void
@@ -39,7 +40,12 @@ export interface TerminalSlice {
   closeTerminalTool(): void
 }
 
-export const createTerminalSlice: Slice<TerminalSlice> = (set, get) => ({
+export const createTerminalSlice: Slice<TerminalSlice> = (set, get, store) => {
+  keepOpen(store, activeProject, { termSel: null }, ({ termSel }) => ({ termSel }))
+  return terminalSlice(set, get)
+}
+
+const terminalSlice = (set: StoreSet, get: StoreGet): TerminalSlice => ({
   terminals: {},
   termSel: null,
   keepTermShown: (item) => {
@@ -63,12 +69,11 @@ export const createTerminalSlice: Slice<TerminalSlice> = (set, get) => ({
     const { terminals, termSel } = get()
     if (termSel?.kind === 'shell' && !Object.values(terminals).some((l) => l.some((t) => t.terminalId === termSel.id))) set({ termSel: null })
   },
-  createTerminal: async (sessionId, command) => {
+  createTerminal: async (sessionId) => {
     log('createTerminal', { sessionId })
     const res = await api.openTerminal(sessionId, { cols: 80, rows: 24 }).catch(() => null)
     if (!res) return 'no-pty'
     if ('unavailable' in res) return res.reason
-    if (command) api.sendPtyInput({ terminalId: res.terminalId, kind: 'data', data: command + '\r' })
     const projectId = get().sessions.find((x) => x.id === sessionId)?.projectId
     if (projectId) await get().loadTerminals(projectId)
     get().enterTerminal(res.terminalId)

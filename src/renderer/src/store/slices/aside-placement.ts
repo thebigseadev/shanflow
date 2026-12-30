@@ -2,10 +2,10 @@
 import type { PlacementMode } from '../../components/lib/placement/mode'
 import type { AsideState } from '../types'
 import type { Slice, StoreGet, StoreSet } from './kit'
-import { floatedFacet, panelOpen, reviewDockShown } from '../dock-visibility'
+import { floatedFacet, reviewDockShown } from '../dock-visibility'
 import { putFloatAway } from '../side-slot'
 import { patchPanel } from '../aside-asks'
-import { asideOpen } from '../aside-selectors'
+import { asideAt, asideOpen } from '../aside-selectors'
 import { usage } from '../../usage'
 
 const STORAGE_KEY = 'aside-placement'
@@ -35,23 +35,25 @@ export interface AsidePlacementSlice {
   toggleAsides(): void
 }
 
-function setActiveOpen(set: StoreSet, get: StoreGet, change: (open: boolean) => boolean): void {
+function setActiveAt(set: StoreSet, get: StoreGet, at: AsideState['at']): void {
   const id = get().activeId
-  if (id) patchPanel(set, id, (st) => ({ open: change(st.open) }))
+  if (id) patchPanel(set, id, () => ({ at }))
 }
 
 const docked = (get: StoreGet): boolean => {
   const s = get()
-  return s.panelFacet === 'asides' && panelOpen(s) && !reviewDockShown(s)
+  return s.panelFacet === 'asides' && !s.dockCollapsed && !reviewDockShown(s)
 }
 
 function countOpening(get: StoreGet): void {
-  if (!asideOpen(get()) && !docked(get)) usage.count('panel.opened', { panel: 'side-chat' })
+  if (!asideOpen(get()) && (get().sideHidden || !docked(get))) usage.count('panel.opened', { panel: 'side-chat' })
 }
 
 export function showAsides(get: StoreGet): Partial<AsideState> {
   countOpening(get)
-  if (get().asidePlacement !== 'dock') return { open: true }
+  const { asidePlacement } = get()
+  if (asideOpen(get())) return {}
+  if (asidePlacement !== 'dock' && !docked(get)) return { at: asidePlacement }
   get().revealFacet('asides')
   return {}
 }
@@ -60,27 +62,25 @@ export const createAsidePlacementSlice: Slice<AsidePlacementSlice> = (set, get) 
   asidePlacement: readAsidePlacement(),
 
   setAsidePlacement: (p) => {
-    const from = get().asidePlacement
-    if (p === from) return
+    const from = asideAt(get()) ?? (docked(get) ? 'dock' : null)
+    if (p === (from ?? get().asidePlacement)) return
     saveAsidePlacement(p)
+    set({ asidePlacement: p })
     if (p === 'dock') {
-      setActiveOpen(set, get, () => false)
-      set({ asidePlacement: p })
+      setActiveAt(set, get, null)
       return get().revealFacet('asides')
     }
-    if (from === 'dock' && docked(get)) {
-      get().toggleDockCollapsed()
-      setActiveOpen(set, get, () => true)
-    }
-    set({ asidePlacement: p })
+    if (from === 'dock') get().toggleDockCollapsed()
+    if (from) setActiveAt(set, get, p)
   },
 
   toggleAsides: () => {
     countOpening(get)
     const s = get()
-    if (s.asidePlacement === 'dock') return s.showFacet('asides')
+    if (asideOpen(s)) return setActiveAt(set, get, null)
+    if (s.asidePlacement === 'dock' || docked(get)) return s.showFacet('asides')
     const floated = floatedFacet(s)
-    if (s.asidePlacement === 'float' && !asideOpen(s) && floated) putFloatAway(s, floated)
-    setActiveOpen(set, get, (open) => !open)
+    if (s.asidePlacement === 'float' && floated) putFloatAway(s, floated)
+    setActiveAt(set, get, s.asidePlacement)
   }
 })

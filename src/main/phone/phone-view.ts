@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { splitImageRefs } from '@shared/image-refs'
 import type { AgentEvent, HistoryItem } from '@shared/protocol'
 import type { DeviceStore } from './devices'
 import { isCard, phoneCard } from './phone-card'
@@ -28,10 +29,13 @@ export function withoutAttachments(e: AgentEvent): AgentEvent {
       const { attachments: _, ...rest } = e
       return rest
     }
+    case 'prompt.sent':
     case 'message.injected': {
       const { images: _, ...rest } = e
       return rest
     }
+    case 'sync.prompt':
+      return { ...e, item: counted(e.item) }
     case 'action.started':
       return { ...e, action: withoutImages(e.action) }
     case 'action.updated':
@@ -41,8 +45,14 @@ export function withoutAttachments(e: AgentEvent): AgentEvent {
   }
 }
 
+function counted(item: Extract<HistoryItem, { kind: 'user' }>): Extract<HistoryItem, { kind: 'user' }> {
+  const { paths, rest } = splitImageRefs(item.text)
+  const imageCount = Math.max(item.images?.length ?? 0, paths.length)
+  return imageCount ? { ...withoutImages(item), text: rest, imageCount } : item
+}
+
 export function withoutPictures(item: HistoryItem): HistoryItem {
-  if (item.kind === 'user') return withoutImages(item)
+  if (item.kind === 'user') return counted(item)
   return item.kind === 'action' ? { ...item, card: withoutImages(item.card) } : item
 }
 

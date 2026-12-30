@@ -261,7 +261,7 @@ export const ProjectRow = memo(function ProjectRow({ project, filter = '', movab
                 }}
               >
                 <span className="s-title" style={{ color: 'var(--text-3)' }}>
-                  {t('chrome.project.startSession')}
+                  <span className="s-name">{t('chrome.project.startSession')}</span>
                 </span>
               </div>
             )}

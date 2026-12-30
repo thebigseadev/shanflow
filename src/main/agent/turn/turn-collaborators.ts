@@ -5,6 +5,7 @@ import { loadRewindRoots } from '../../transcript/rewind-sidecar'
 import { readTranscript, seedPlanFromTranscript, transcriptPath } from '../../transcript'
 import { buildUserMessage, logImageTurn } from '../messages'
 import { createMessageBus } from '../message-bus'
+import { NotePause } from './note-pause'
 import { createBrowserServer } from '../browser-tools'
 import { createTerminalServer } from '../terminal-tools'
 import { createComputerServer } from '../computer-tools'
@@ -61,6 +62,7 @@ export interface TurnCollaborators {
   aside: AsideResponder
   settings: LiveSettings
   sendNow: SendNow
+  notePause: NotePause
   controls: LiveHandleControls
   options: Options
 }
@@ -125,8 +127,9 @@ export function buildTurnCollaborators(seed: CollaboratorSeed): TurnCollaborator
     isBusy: () => generations.hasPendingTurns() || seed.bgTasks.size > 0
   })
   const sendNow = new SendNow(seed.handle)
-  const options = buildOptions(seed, settings, router, sendNow)
-  return { usage, meter, generations, actions, checkpoints, router, aside, settings, sendNow, controls, options }
+  const notePause = new NotePause(generations, seed.bgTasks)
+  const options = buildOptions(seed, { settings, router, sendNow, notePause })
+  return { usage, meter, generations, actions, checkpoints, router, aside, settings, sendNow, notePause, controls, options }
 }
 
 export async function seedResumedPlan({ cwd, resume }: StartTurnParams, actions: ActionTracker): Promise<void> {
@@ -189,7 +192,9 @@ function buildRouter(seed: CollaboratorSeed, p: RouterParts): MessageRouter {
   })
 }
 
-function buildOptions(seed: CollaboratorSeed, settings: LiveSettings, router: MessageRouter, sendNow: SendNow): Options {
+type OptionParts = Pick<TurnCollaborators, 'settings' | 'router' | 'sendNow' | 'notePause'>
+
+function buildOptions(seed: CollaboratorSeed, { settings, router, sendNow, notePause }: OptionParts): Options {
   const { params } = seed
   const folders = new CommandFolders()
   return buildTurnOptions(params, {
@@ -198,7 +203,7 @@ function buildOptions(seed: CollaboratorSeed, settings: LiveSettings, router: Me
     canUseTool: sendNow.closingCards(createCanUseTool(params, () => settings.permissionMode(), (id) => folders.take(id))),
     commandFolders: folders.hook,
     reviewGuard: params.review && reviewGuard(params, seed.emit),
-    messageBus: createMessageBus(params.appTools, params.sessionId),
+    messageBus: createMessageBus(params.appTools, params.sessionId, params.compactNote && { rules: params.compactNote.rules, pause: notePause }),
     browser: createBrowserServer(params.appTools, params.sessionId),
     terminal: createTerminalServer(params.appTools, params.sessionId),
     computer: createComputerServer(params.appTools, params.sessionId),

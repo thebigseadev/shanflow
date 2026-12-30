@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { BoardItem, BoardNamed, BoardOutput, BoardOutputFound, GitCommit } from '@shared/protocol'
 import { boardItemOutputs } from '@shared/board/board-outputs'
+import { isSharePath } from '@shared/share-path'
 import type { ChangesService } from '../ports/changes-service'
 
 interface FoundPath {
@@ -8,11 +9,14 @@ interface FoundPath {
   readonly kind: 'file' | 'dir'
 }
 
-export interface BoardOutputPlaces {
+export interface BoardFilePlaces {
   readonly projectFolder: string
   sessionFolder(sessionId: string): string | undefined
   findPath(path: string, folder: string): FoundPath | null
   isInside(path: string, folder: string): boolean
+}
+
+export interface BoardOutputPlaces extends BoardFilePlaces {
   readonly git: Pick<ChangesService, 'listBranches' | 'commitsNamed'>
 }
 
@@ -20,7 +24,7 @@ type Found = Omit<BoardOutputFound, 'n'> | undefined
 
 type Accepts = (found: FoundPath, folder: string) => boolean
 
-function foundPath(places: BoardOutputPlaces, by: string | undefined, path: string | undefined, accepts: Accepts): Found {
+function foundPath(places: BoardFilePlaces, by: string | undefined, path: string | undefined, accepts: Accepts): Found {
   if (!path) return undefined
   const session = by === undefined ? undefined : places.sessionFolder(by)
   for (const folder of session ? [places.projectFolder, session] : [places.projectFolder]) {
@@ -30,10 +34,19 @@ function foundPath(places: BoardOutputPlaces, by: string | undefined, path: stri
   return undefined
 }
 
-const foundFile = (places: BoardOutputPlaces, by: string | undefined, path: string | undefined): Found =>
+const foundFile = (places: BoardFilePlaces, by: string | undefined, path: string | undefined): Found =>
   foundPath(places, by, path, (found, folder) => found.kind === 'file' && places.isInside(found.path, folder))
 
-const foundBuild = (places: BoardOutputPlaces, by: string | undefined, path: string | undefined): Found => foundPath(places, by, path, () => true)
+export const opensOnBoard = (places: BoardFilePlaces, by: string, path: string): boolean => !!foundFile(places, by, path)
+
+const foundAnywhere = (places: BoardFilePlaces, by: string | undefined, path: string | undefined): Found => foundPath(places, by, path, () => true)
+
+const inItsFolder = (found: Found): Found => found && { ...found, inFolder: true }
+
+const MISSING = { missing: true } as const
+
+const missingAt = ({ projectFolder }: BoardFilePlaces, path: string | undefined): Found =>
+  !path || isSharePath(path) || isSharePath(projectFolder) ? undefined : MISSING
 
 export async function findBoardNames(words: string[], places: BoardOutputPlaces): Promise<BoardNamed[]> {
   const commits = await places.git.commitsNamed(places.projectFolder, words)
@@ -50,21 +63,22 @@ export async function findBoardOutputs(item: BoardItem, places: BoardOutputPlace
   const hashes = outputs.flatMap((output) => (output.kind === 'commit' ? [output.sha] : []))
   const [commits, branches] = await Promise.all([
     hashes.length ? git.commitsNamed(projectFolder, hashes) : new Map<string, GitCommit>(),
-    outputs.some((output) => output.kind === 'branch') ? git.listBranches(projectFolder) : []
+    outputs.some((output) => output.kind === 'branch' || output.kind === 'commit') ? git.listBranches(projectFolder) : []
   ])
 
+  const missingInGit = branches.length > 0 ? MISSING : undefined
   const found = (output: BoardOutput): Found => {
     switch (output.kind) {
       case 'file':
-        return foundFile(places, output.by, output.path)
+        return foundFile(places, output.by, output.path) ?? inItsFolder(foundAnywhere(places, output.by, output.path)) ?? missingAt(places, output.path)
       case 'build':
-        return foundBuild(places, output.by, output.path)
+        return foundAnywhere(places, output.by, output.path) ?? missingAt(places, output.path)
       case 'tests':
         return foundFile(places, output.by, output.source)
       case 'commit':
-        return commits.has(output.sha) ? { commit: commits.get(output.sha) } : undefined
+        return commits.has(output.sha) ? { commit: commits.get(output.sha) } : missingInGit
       case 'branch':
-        return branches.some((branch) => branch.name === output.name) ? {} : undefined
+        return branches.some((branch) => branch.name === output.name) ? {} : missingInGit
       default:
         return undefined
     }

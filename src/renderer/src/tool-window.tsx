@@ -15,6 +15,7 @@ const tool = location.hash.slice(1) as HostedTool
 void applyToolWindowSettings()
 await initI18n()
 trace('app')('boot', { window: 'tool', tool })
+document.documentElement.dataset.platform = window.api.platform
 
 if (HOSTED_TOOLS.includes(tool))
   ReactDOM.createRoot(document.getElementById('root')!).render(

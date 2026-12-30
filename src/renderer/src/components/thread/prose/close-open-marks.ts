@@ -1,4 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { endsInOpenFormula, inLineEnd, isOpenInLine } from './formula-source'
+
 type Mark = { mark: '`' | '**' | '~~' | '[' | '('; at: number }
 
 const TICK_FENCE = /^\s*`{3,}/gm
@@ -32,7 +34,11 @@ function linkEnd(line: string, open: Mark[], i: number): number {
 
 function scanMark(line: string, open: Mark[], i: number): number {
   const ch = line[i]
-  if (ch === '\\') return i + 2
+  if (ch === '$' || ch === '\\') {
+    const end = isOpenInLine(line, i) ? line.length : inLineEnd(line, i)
+    if (end !== undefined) return end
+    if (ch === '\\') return i + 2
+  }
   if (ch === '`') {
     const end = line.indexOf('`', i + 1)
     if (end >= 0) return end + 1
@@ -58,7 +64,7 @@ function openMarks(line: string): Mark[] {
 export function closeOpenMarks(src: string): string {
   const body = src.trimEnd()
   const tail = src.slice(body.length)
-  if (tail.includes('\n') || inFence(body)) return src
+  if (tail.includes('\n') || inFence(body) || endsInOpenFormula(body)) return src
   const lineStart = body.lastIndexOf('\n') + 1
   let out = body
   for (const o of openMarks(body.slice(lineStart)).reverse()) {
@@ -80,4 +86,10 @@ export function holdOpenAddress(src: string): string {
   const line = src.slice(src.lastIndexOf('\n', at) + 1, at)
   if (line.endsWith('](') || (line.match(/`/g)?.length ?? 0) % 2 === 1) return src
   return src.slice(0, at)
+}
+
+const OPEN_ITEM = /\n[ \t>]*(?:[-*+]|\d+[.)])[ \t]*(?:\[(?:[ xX]\]?)?[ \t]*)?$/
+
+export function holdOpenItem(src: string): string {
+  return inFence(src) ? src : src.replace(OPEN_ITEM, '\n')
 }

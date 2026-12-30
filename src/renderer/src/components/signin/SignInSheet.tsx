@@ -24,10 +24,9 @@ function Sheet({ tab }: { tab: 'apiKey' | undefined }) {
   const [way, setWay] = useState<Way>(() => (tab === 'apiKey' ? 'key' : 'plan'))
   const flow = useConsoleSignIn()
   const plan = usePlanTerminal()
-  const installed = useStore((s) => s.claudeCodeInstalled)
   const onConsole = flow.step.at !== 'before'
   const t = useT()
-  const title = t(installed ? 'settings.signIn.claude.title' : 'settings.signIn.claude.setUpTitle')
+  const title = t('settings.signIn.claude.title')
   if (onConsole)
     return (
       <SheetFrame title={title} onClose={flow.cancel}>

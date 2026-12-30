@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 
-import { existsSync, rmSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
+import { asyncArrowStarts, markLoader } from './mark-async-arrows.mjs'
 
 const OUT_MAIN = join('out', 'main')
 const BUNDLE_JS = join(OUT_MAIN, '_index.cjs')
 const BYTECODE = join(OUT_MAIN, 'index.cjsc')
+const LOADER = join(OUT_MAIN, 'bytecode-loader.cjs')
 const COMPILER = join('scripts', 'bytecode-appmode-compiler.cjs')
 
 if (!existsSync(BYTECODE)) {
@@ -38,10 +40,13 @@ try {
   fail(`the app-mode compile failed\n${error.stderr || error.message}`)
 }
 
+const starts = asyncArrowStarts(readFileSync(BUNDLE_JS, 'utf8'))
+writeFileSync(LOADER, markLoader(readFileSync(LOADER, 'utf8'), starts))
+
 rmSync(BUNDLE_JS, { force: true })
 rmSync(`${BUNDLE_JS}.map`, { force: true })
 
-console.log(`✓ main bytecode recompiled in Electron app mode (${before} → ${written} bytes)`)
+console.log(`✓ main bytecode recompiled in Electron app mode (${before} → ${written} bytes), ${starts.length} async arrows marked`)
 
 function fail(message) {
   console.error(`\nBytecode recompile FAILED:\n  ✗ ${message}\n`)

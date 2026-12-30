@@ -11,6 +11,7 @@ import { BoardHeadGlyph } from './BoardGlyphs'
 import { BoardReviewCount } from './BoardReviewCount'
 import { BoardStatusDropdown } from './BoardStatusDropdown'
 import { BoardSearchButton } from './BoardSearch'
+import { WindowOf } from '../lib/placement/WindowOf'
 import { useBoard, useBoardHost } from './board-host'
 import { BoardItemName, BoardItemSteps } from './item/BoardItemHead'
 
@@ -42,17 +43,15 @@ function PickedStage({ board }: { board: Board }) {
   )
 }
 
-export function BoardTitle({ board, inWindow = false }: { board: Board | null | undefined; inWindow?: boolean }) {
+export function BoardTitle({ board }: { board: Board | null | undefined }) {
   const t = useT()
-  const host = useBoardHost()
-  const project = useBoard(() => host.projectName())
   const { columns, roomy } = useBoardLayout()
   const open = useBoard((s) => s.boardItemOpen)
   if (open !== null && !roomy && inUse(board)) return <BoardItemName itemNumber={open} />
   return (
     <div className="bd-headline">
       <span className="nm">{t('board.title')}</span>
-      {!inWindow && <span className="bd-proj">{project}</span>}
+      <WindowOf />
       {columns && inUse(board) && (
         <>
           <BoardStatusDropdown board={board} />

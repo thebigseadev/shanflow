@@ -28,6 +28,7 @@ export interface AgentTurns {
   folderGone?(cwd: string): boolean
   hasProjectSettings?(cwd: string): Promise<boolean>
   noteShippedSettings?(projectPath: string, listed: string[]): Promise<void>
+  trustedInClaudeCode?(folder: string): boolean
 }
 
 export interface AgentDrafts {

@@ -202,7 +202,7 @@ export class LiveNormalizer {
     if (this.suspended || !delta) return []
     const prior = this.streamed.get(itemId) ?? ''
     this.streamed.set(itemId, prior + delta)
-    return [this.assistantDelta(itemId, delta)]
+    return [this.assistantDelta(itemId, delta, prior.length)]
   }
 
   private finishAnswer(itemId: string, text: string): AgentEvent[] {
@@ -210,7 +210,7 @@ export class LiveNormalizer {
     if (this.streaming?.itemId === itemId) this.streaming = undefined
     this.streamed.delete(itemId)
     if (this.suspended || text.length <= streamed.length || !text.startsWith(streamed)) return []
-    return [this.assistantDelta(itemId, text.slice(streamed.length))]
+    return [this.assistantDelta(itemId, text.slice(streamed.length), streamed.length)]
   }
 
   private asked(item: AgentMessage): AgentEvent[] {
@@ -218,8 +218,8 @@ export class LiveNormalizer {
     return [asyncQuestionEvent(this.ctx.sessionId, item)]
   }
 
-  private assistantDelta(itemId: string, text: string): AgentEvent {
-    return { type: 'assistant.delta', sessionId: this.ctx.sessionId, turnId: this.ctx.turnId, text, itemId }
+  private assistantDelta(itemId: string, text: string, offset: number): AgentEvent {
+    return { type: 'assistant.delta', sessionId: this.ctx.sessionId, turnId: this.ctx.turnId, text, itemId, offset }
   }
 
   private thinkingDelta(itemId: string, text: string): AgentEvent[] {

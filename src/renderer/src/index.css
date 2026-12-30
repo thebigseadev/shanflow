@@ -12,6 +12,8 @@
 @import './styles/thread.css';
 @import './styles/thread-turn.css';
 @import './styles/thread-prose.css';
+@import './styles/reply-formats.css';
+@import './styles/formulas.css';
 @import './styles/thread-actions.css';
 @import './styles/thread-gates.css';
 @import './styles/decision-cards.css';

@@ -17,17 +17,8 @@ export class SessionsStore {
 
   public stampUnstamped(): void {
     const unstamped = this.data.sessions.filter((s) => STAMPED_OPTIONS.some((k) => s.options?.[k] === undefined))
-    for (const session of unstamped) {
-      this.keepOldMode(session)
-      this.stamp(session)
-    }
+    for (const session of unstamped) this.stamp(session)
     if (unstamped.length) this.persist.flush()
-  }
-
-  private keepOldMode(session: Session): void {
-    const project = this.data.projects.find((p) => p.id === session.projectId)
-    const permissionMode = session.options?.permissionMode ?? project?.settings?.permissionMode ?? this.appSettings?.().permissionMode
-    if (permissionMode) session.options = { ...session.options, permissionMode }
   }
 
   private stamp(session: Session): void {

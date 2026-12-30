@@ -107,12 +107,17 @@ async function uncommitted(dir: string): Promise<string[]> {
   return lines
 }
 
+async function otherRepos(dir: string): Promise<string[]> {
+  const others = (await git(dir, ['ls-files', '-z', '--others'])).split('\0')
+  return others.filter((path) => path.endsWith('/')).map((path) => path.slice(0, -1))
+}
+
 export async function worktreeFacts(
   wtPath: string,
   branch: string,
   base: string
 ): Promise<WorktreeFacts> {
-  const lines = await uncommitted(wtPath)
+  const [lines, repos] = await Promise.all([uncommitted(wtPath), otherRepos(wtPath)])
   const untrackedFiles = lines.filter((l) => l.startsWith('??')).length
   const uncommittedFiles = lines.length - untrackedFiles
 
@@ -141,7 +146,7 @@ export async function worktreeFacts(
   } catch (e) {
     wlog.debug(`merge-base diff failed vs ${base}: ${e instanceof Error ? e.message : e}`)
   }
-  return { uncommittedFiles, untrackedFiles, branchOnlyCommits, files, additions, deletions }
+  return { uncommittedFiles, untrackedFiles, branchOnlyCommits, files, additions, deletions, ...(repos.length && { otherRepos: repos }) }
 }
 
 export async function changedFileCount(projectPath: string): Promise<number> {

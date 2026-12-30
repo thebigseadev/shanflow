@@ -92,6 +92,8 @@ export function useQuitCompaction(say: (text: string) => void) {
     const id = row.sessionId
     const mark = (o: QuitOutcome): void => setOutcomes((m) => ({ ...m, [id]: o }))
     const store = useStore.getState()
+    const trusted = store.sessionTrusted(id)
+    if (trusted !== true && !(await trusted)) return
     if (row.live) {
       mark('stopping')
       await atMost(STOP_WAIT_MS, endWork(id))

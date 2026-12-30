@@ -22,6 +22,9 @@ const withRow = (s: State, sid: string, at: number, row: ThreadItem): Partial<St
   threads: { ...s.threads, [sid]: (s.threads[sid] ?? []).with(at, row) }
 })
 
+const addUnshown = (shown: string, piece: string, offset = shown.length): string =>
+  shown.length >= offset + piece.length ? shown : shown.slice(0, offset) + piece
+
 function openRibbon(s: State, sid: string, ribbon: Thinking): Partial<State> {
   const meta = s.runMeta[sid]
   const held = meta?.heldThinking?.itemId === ribbon.id ? meta.heldThinking : undefined
@@ -60,7 +63,7 @@ export const streamEvents: EventHandlers<
       const meta = s.runMeta[sid]
       return {
         ...(row?.role === 'assistant'
-          ? withRow(s, sid, at, { ...row, text: row.text + e.text })
+          ? withRow(s, sid, at, { ...row, text: addUnshown(row.text, e.text, e.offset) })
           : {
               threads: {
                 ...s.threads,

@@ -3,7 +3,7 @@ import { statSync } from 'fs'
 import type { TranscriptFrame } from '../history/transcript-frame'
 import { resumeTranscriptFramesSync, streamTranscriptFrames, type ScanCursor } from './stream'
 
-const CHAIN_KEYS = ['uuid', 'parentUuid', 'isSidechain', 'type', 'subtype', 'logicalParentUuid'] as const
+const CHAIN_KEYS = ['uuid', 'parentUuid', 'isSidechain', 'type', 'subtype', 'logicalParentUuid', 'copyOf'] as const
 
 export type ChainFrame = Pick<TranscriptFrame, (typeof CHAIN_KEYS)[number]>
 

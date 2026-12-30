@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useStore } from '../../store'
 import { turnRunning } from '../../store/session-status'
+import { onTrust } from '../../store/slices/folder-trust'
 import type { AgentEngine, ModelId, SupportedModel } from '@shared/protocol'
 import { ENGINE_NAME, isExternalEngine } from '@shared/engines'
 import { Check } from '../icons'
@@ -135,12 +136,14 @@ function ModelPill({
                 className="offer-act"
                 disabled={running}
                 data-tip={running ? t('composer.model.turnRunning') : undefined}
-                onClick={async () => {
+                onClick={() => {
                   log('model', { value: m.value, compactFirst: true })
                   setPillMenu(() => null)
-                  const { activeId, compact } = useStore.getState()
-                  if (activeId) await compact(activeId)
-                  setModel(m.value)
+                  const { activeId, compact, sessionTrusted } = useStore.getState()
+                  onTrust(sessionTrusted(activeId!), async () => {
+                    await compact(activeId!)
+                    setModel(m.value)
+                  })
                 }}
               >
                 {t('composer.model.compactSwitch')}

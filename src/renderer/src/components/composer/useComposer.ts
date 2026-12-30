@@ -281,7 +281,7 @@ export function useComposer(newSession?: NewSessionCtx) {
   }
 
   function emptySend(typed: string, intent: SendIntent): boolean {
-    if (typed.trim() || attachments.length > 0 || files.length > 0 || pageNotes) return false
+    if (typed.trim() || attachLive.current.length > 0 || fileLive.current.length > 0 || pageNotes) return false
     if (intent !== 'steer' && activeId) useStore.getState().enterExtensionAsk(activeId)
     return true
   }
@@ -293,13 +293,16 @@ export function useComposer(newSession?: NewSessionCtx) {
     const typed = value.text
     if (emptySend(typed, intent)) return
     if (interceptCommand(typed)) return
+    const { projectTrusted, sessionTrusted } = useStore.getState()
+    const trusted = newSession ? projectTrusted(newSession.projectId) : sessionTrusted(activeId!)
+    if (trusted !== true) return submitOnTrust(trusted, intent)
     const live = liveBlocks(typed)
     const { wire, images, files: stagedFiles, held, mention } = buildPayload(value, live)
     const doc: ComposerDoc = {
       segs: r.snapshot(),
       blocks: live,
-      images: attachments.map((a) => ({ mediaType: a.mediaType, data: a.data })),
-      files
+      images: attachLive.current.map((a) => ({ mediaType: a.mediaType, data: a.data })),
+      files: fileLive.current
     }
     log('submit', {
       sid: activeId,
@@ -333,6 +336,13 @@ export function useComposer(newSession?: NewSessionCtx) {
     history.reset()
   }
 
+  function submitOnTrust(trusted: Promise<boolean>, intent: SendIntent): void {
+    void trusted.then((yes) => {
+      if (yes && useStore.getState().activeId === activeId) submitPrompt(intent)
+      else rich.current?.focus()
+    })
+  }
+
   function liveBlocks(text: string): ComposerBlock[] {
     const ids = new Set(refIdsIn(text))
     return blocksLive.current.filter((b) => ids.has(b.id))
@@ -354,11 +364,12 @@ export function useComposer(newSession?: NewSessionCtx) {
 
   function buildPayload(value: RichValue, live: ComposerBlock[]): SendPayload {
     const byId = new Map(live.map((b) => [b.id, b]))
+    const files = fileLive.current
     const inline = refIdsIn(value.text)
       .map((id) => byId.get(id)?.media)
       .filter((m) => !!m)
     const images: PromptImage[] = [
-      ...attachments.map((a) => ({ mediaType: a.mediaType, data: a.data })),
+      ...attachLive.current.map((a) => ({ mediaType: a.mediaType, data: a.data })),
       ...inline.map((m) => ({ mediaType: m.mediaType, data: m.data }))
     ]
     const inlineFiles = inline.map((m) => m.file).filter((f) => !!f)

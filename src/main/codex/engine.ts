@@ -110,17 +110,17 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
       download: deps.downloads?.pkg
     })
     const access = { current: () => supervisor.current(), ensure: () => this.feedServer() }
-    this.phone = new EngineRemote({ access, account: this.feeds.account, store: deps.remoteIntent, upkeep: this.upkeep, loaded, router, feeds: this.feeds, processes: deps.processTable ?? psProcessTable })
+    this.phone = new EngineRemote({ access, folderTrusted: deps.folderTrusted, account: this.feeds.account, store: deps.remoteIntent, upkeep: this.upkeep, loaded, router, feeds: this.feeds, processes: deps.processTable ?? psProcessTable })
     const catalog = new CodexThreadCatalog((mayStart) => (mayStart ? this.rpc() : this.supervisor.current()?.rpc))
     this.transcripts = new CodexTranscripts(this, deps, deps.turnWork, catalog)
     this.appTools = new ThreadAppTools(deps.appTools)
     this.sideFork = new CodexSideFork({ rpc: () => this.rpc(), router: this.router, appTools: this.appTools })
-    this.crossAgents = new CodexCrossAgents({ server: () => this.server(), router, ledger, reaper })
+    this.crossAgents = new CodexCrossAgents({ server: () => this.server(), router, ledger, reaper, signInRejected: (provider) => { if (provider === 'openai' || this.feeds.auth.snapshot().account) this.feeds.account.invalidate(true) } })
     const titles = new CodexSessionTitles({ rpc: () => this.rpc(), router: this.router, catalog: this.catalog })
     const runDeps: CodexRunDeps = {
       server: () => this.server(),
       disposing: () => this.isDisposing,
-      folderGone: deps.folderGone ?? (() => false), hadMessages: (id) => this.transcripts.hadMessages(id),
+      folderGone: deps.folderGone ?? (() => false), folderTrusted: deps.folderTrusted, hadMessages: (id) => this.transcripts.hadMessages(id),
       router,
       loaded,
       instructions: new DeveloperInstructions(),

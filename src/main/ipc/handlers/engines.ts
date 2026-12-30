@@ -17,6 +17,7 @@ import { logger } from '../../platform/logger'
 import type { HandlerContext, HandlersFor } from '../handler-context'
 import { engineMcpHandlers, pluginHandlers, type EngineMcpCommand, type PluginCommand } from './plugins'
 import { agyMcpTerminalHandlers } from './agy-mcp-terminal'
+import { claudeTerminalHandlers } from './claude-terminals'
 import { mainT } from '../../i18n/main-translator'
 
 type EngineCommand =
@@ -30,7 +31,6 @@ type EngineCommand =
   | 'cancelClaudeSignIn'
   | 'startClaudeSignInTerminal'
   | 'signInTerminalLink'
-  | 'claudeCodeFound'
   | 'startCodexSignIn'
   | 'codexSignInEnd'
   | 'cancelCodexSignIn'
@@ -46,7 +46,6 @@ type EngineCommand =
   | 'getClaudeReleaseNotes'
 
 const elog = logger('ipc/engines')
-const SIGN_IN_TERMINAL = new RegExp(`^(${CLAUDE_SIGN_IN_TERMINAL}|${AGY_SIGN_IN_TERMINAL})-`)
 
 function rootThreadId(ctx: HandlerContext, sessionId: string): string | undefined {
   const session = ctx.sessionStore.getSession(sessionId)
@@ -86,11 +85,12 @@ async function agySignInTerminal(ctx: HandlerContext, grid: { cols: number; rows
   return res
 }
 
-export function engineHandlers(ctx: HandlerContext): HandlersFor<EngineCommand | PluginCommand | EngineMcpCommand | 'openAgyMcpTerminal'> {
+export function engineHandlers(ctx: HandlerContext): HandlersFor<EngineCommand | PluginCommand | EngineMcpCommand | 'openAgyMcpTerminal' | 'openClaudeTerminal' | 'openClaudeMcpTerminal'> {
   return {
     ...pluginHandlers(ctx),
     ...engineMcpHandlers(ctx),
     ...agyMcpTerminalHandlers(ctx),
+    ...claudeTerminalHandlers(ctx),
     getEngineAuth: (engine, recheck) => requireExternalEngine(ctx, engine).auth(recheck),
     getClaudeAuth: () => ctx.claudeAuth(),
     getClaudeSignIn: (recheck) => ctx.claudeSignIn.status(recheck),
@@ -105,14 +105,16 @@ export function engineHandlers(ctx: HandlerContext): HandlersFor<EngineCommand |
     cancelClaudeSignIn: async () => ctx.claudeSignIn.cancel(),
     startClaudeSignInTerminal: async (grid, projectId) =>
       ctx.terminalManager.runCommand(CLAUDE_SIGN_IN_TERMINAL, sheetFolder(ctx, projectId), grid, {
-        command: ctx.claudeSignIn.terminalCommand(),
+        command: ctx.claudeSignIn.terminalCommand('sign-in'),
         onEnd: (end) => {
           const why = ctx.claudeSignIn.terminalEnded(end)
           if (why) ctx.analytics.count('signIn.claudeCodeFailed', { why })
         }
       }),
-    signInTerminalLink: async (terminalId) => (SIGN_IN_TERMINAL.test(terminalId) ? ctx.terminalManager.lastLink(terminalId) : null),
-    claudeCodeFound: async () => ctx.claudeSignIn.claudeCodeFound(),
+    signInTerminalLink: async (terminalId) => {
+      if (terminalId.startsWith(`${CLAUDE_SIGN_IN_TERMINAL}-`)) return ctx.terminalManager.lastLink(terminalId, (url) => ctx.claudeSignIn.isSignInPage(url))
+      return terminalId.startsWith(`${AGY_SIGN_IN_TERMINAL}-`) ? ctx.terminalManager.lastLink(terminalId) : null
+    },
     startCodexSignIn: (start) => ctx.codexEngine.signIn.start(start),
     codexSignInEnd: () => ctx.codexEngine.signIn.ended(),
     cancelCodexSignIn: () => ctx.codexEngine.signIn.cancel(),

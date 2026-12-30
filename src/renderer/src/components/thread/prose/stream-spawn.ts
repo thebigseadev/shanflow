@@ -23,7 +23,7 @@ export interface HastNode {
   position?: { start?: { offset?: number } }
 }
 
-const ATOMIC_TAGS = new Set(['pre', 'code', 'hr'])
+const ATOMIC_TAGS = new Set(['pre', 'code', 'hr', 'x-formula'])
 
 const isBareAnchor = (n: HastNode): boolean => {
   const kid = n.children?.length === 1 ? n.children[0]! : undefined

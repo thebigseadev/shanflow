@@ -9,6 +9,6 @@ export interface TerminalItemRef {
 export type TerminalWindowRunEvent = Extract<SmartRunEvent, { type: 'smartrun.list' | 'smartrun.output' }>
 
 export type TerminalWindowPush =
-  | { tool: 'terminal'; kind: 'roster'; projectName: string; terminals: TerminalInfo[] }
+  | { tool: 'terminal'; kind: 'roster'; terminals: TerminalInfo[] }
   | { tool: 'terminal'; kind: 'pty'; msg: PtyData }
   | { tool: 'terminal'; kind: 'smartrun'; event: TerminalWindowRunEvent }

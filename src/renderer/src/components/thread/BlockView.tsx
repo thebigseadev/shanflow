@@ -9,7 +9,7 @@ import { RewindMark } from './turn/RewindMark'
 import { ReportTurn } from './turn/ReportTurn'
 import { UserTurn } from './turn/UserTurn'
 import { AnswerCard } from './gates/AnswerCard'
-import { UnaskedNote } from './gates/UnaskedNote'
+import { FolderNote, UnaskedNote } from './gates/UnaskedNote'
 import { RepeatFold } from './turn/ScheduledFrame'
 import { sameItems } from './units'
 import type { NextReply } from './turn/next-step'
@@ -78,11 +78,12 @@ export const BlockView = memo(function BlockView({
       </>
     )
   if (block.kind === 'user') {
-    const { commandsUnasked } = block.item
+    const { commandsUnasked, folderNotAdded } = block.item
     return (
       <>
         <PromptRow item={block.item} folded={folded} reply={reply} />
         {commandsUnasked && <UnaskedNote mode={commandsUnasked} />}
+        {folderNotAdded && <FolderNote />}
       </>
     )
   }

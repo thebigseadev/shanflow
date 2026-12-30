@@ -48,6 +48,7 @@ function ComposedText({ doc }: { doc: ComposerDoc }) {
 
 export function QueuedPromptText({ item, prompt }: { item: QueueItemView; prompt: QueuedPrompt | undefined }) {
   if (prompt?.doc) return <ComposedText doc={prompt.doc} />
+  if (!item.text && item.imageCount && !item.hasFiles) return <span className="qt-text">{getT()('thread.queue.images', { count: item.imageCount })}</span>
   return (
     <>
       <span className="qt-text">

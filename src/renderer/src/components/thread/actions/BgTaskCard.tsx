@@ -6,6 +6,7 @@ import { AgentEngineMark, AgentEngineWords } from '../../engines/AgentEngineMark
 import { useStore } from '../../../store'
 import { modelShortLabel } from '../../lib/model-label'
 import type { TaskKind } from '../../../tasks/task-kind'
+import { taskSaid } from '../../../tasks/task-said'
 import { taskEndState, type TaskEndState } from '../../../tasks/task-status'
 import type { ActionItem } from '../units'
 import type { SessionTask } from '../../../store'
@@ -20,12 +21,14 @@ export function BgTaskCard({
   kind,
   progress,
   task,
+  savedMs,
   onOpen
 }: {
   item: ActionItem
   kind: TaskKind
   progress?: string | undefined
   task?: SessionTask | undefined
+  savedMs?: number | undefined
   onOpen: () => void
 }) {
   const t = useT()
@@ -52,7 +55,7 @@ export function BgTaskCard({
         </span>
         <span className="st">
           <span className={running ? 'verb crest' : 'verb'}>
-            <Facts text={verbLine(state, monitor, progress, task)} />
+            <Facts text={running ? (progress ?? idleLine(monitor, task)) : endLine(state, monitor, task, savedMs)} />
           </span>
         </span>
       </span>
@@ -114,20 +117,14 @@ function cardState(item: ActionItem, task: SessionTask | undefined): CardState {
   return refusedStart(item) ? 'refused' : 'done'
 }
 
-function verbLine(
-  state: CardState,
-  monitor: boolean,
-  progress: string | undefined,
-  task: SessionTask | undefined
-): string {
-  if (state === 'running') return progress ?? idleLine(monitor, task)
+function endLine(state: CardState, monitor: boolean, task: SessionTask | undefined, savedMs: number | undefined): string {
   const t = getT()
-  if (state === 'fail') return task?.summary || task?.error || t('thread.bgCard.failLine')
+  if (state === 'fail') return taskSaid(task?.summary || task?.error || t('thread.bgCard.failLine'))
   if (state === 'stopped') return t('thread.notice.stopped')
   if (state === 'refused') return t('thread.start.notStarted')
-  const dur = taskDuration(task)
-  if (task?.summary) return dur ? `${task.summary} · ${dur}` : task.summary
-  return t(monitor ? 'thread.bgCard.watchEnded' : 'thread.bgCard.doneLine')
+  const line = task?.summary || t(monitor ? 'thread.bgCard.watchEnded' : 'thread.bgCard.doneLine')
+  const ms = task ? ranMs(task) : savedMs
+  return ms && ms >= 1000 ? `${line} · ${formatDuration(ms)}` : line
 }
 
 function idleLine(monitor: boolean, task: SessionTask | undefined): string {
@@ -135,11 +132,10 @@ function idleLine(monitor: boolean, task: SessionTask | undefined): string {
   return task?.isBackgrounded ? '' : getT()('thread.action.working')
 }
 
-function taskDuration(task: SessionTask | undefined): string | undefined {
+function ranMs(task: SessionTask): number | undefined {
   const wall =
-    task?.endTime !== undefined && task.startedAt !== undefined
+    task.endTime !== undefined && task.startedAt !== undefined
       ? task.endTime - task.startedAt - (task.totalPausedMs ?? 0)
       : undefined
-  const ms = task?.usage?.durationMs ?? wall
-  return ms && ms >= 1000 ? formatDuration(ms) : undefined
+  return task.usage?.durationMs ?? wall
 }

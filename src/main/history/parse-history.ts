@@ -19,6 +19,7 @@ import {
   TurnWorkTally,
   dedupeTranscriptFrames,
   frameAt as parseAt,
+  isKeptCopy,
   parseWorkflowMeta,
   pruneDeadBranches,
   stopPlanItem,
@@ -83,7 +84,7 @@ export function* replaySteps(frames: TranscriptFrame[], opts: ParseHistoryOpts):
     'queue-operation': (obj) => state.onQueueFrame(obj)
   }
   for (const obj of pruneDeadBranches(frames, opts.deadRoots ?? [])) {
-    if (!isEngineFiller(obj)) handlers[obj.type ?? '']?.(obj)
+    if (!isEngineFiller(obj) && !isKeptCopy(obj)) handlers[obj.type ?? '']?.(obj)
     yield
   }
   state.finish()

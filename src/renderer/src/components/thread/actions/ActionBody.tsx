@@ -112,7 +112,7 @@ function ActionPayload({ item, payload }: { item: ActionItem; payload: Payload }
     case 'doc':
       return (
         <div className="dc-doc plan-doc act-doc">
-          <MarkdownText text={item.output} />
+          <MarkdownText text={item.output} formulas={false} />
         </div>
       )
     case 'diff':

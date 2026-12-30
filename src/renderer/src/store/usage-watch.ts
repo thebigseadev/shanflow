@@ -39,9 +39,14 @@ function countPages(was: WatchState, now: WatchState): void {
 export function bindUsageWatch(store: { getState(): WatchState; subscribe(fn: (s: WatchState) => void): () => void }): void {
   let was = store.getState()
   usage.count('rail.mode', { show: was.railAuto ? 'hover' : 'always', labels: was.railFolded ? 'icons' : 'names' })
+  let switching = false
   store.subscribe((now) => {
     if (now === was) return
-    countPanel(was, now)
+    if (now.activeId !== was.activeId) {
+      switching = true
+      queueMicrotask(() => (switching = false))
+    }
+    if (!switching) countPanel(was, now)
     countPages(was, now)
     was = now
   })

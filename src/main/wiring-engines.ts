@@ -14,6 +14,8 @@ import {
   hasProjectSettings,
   keepShippedSettingsAt,
   noteShippedSettings,
+  readFolderTrustFrom,
+  trustedInClaudeCode,
   type PlanUsageMemory
 } from './agent-adapter'
 import {
@@ -44,6 +46,7 @@ import { recordSubAgentMessage, getSubAgentRuns, getSubAgentMeta, deleteSubAgent
 import { getInterruptedPartials } from './interrupted'
 import { getSettledEntries } from './answered-questions'
 import { electronUrlOpener } from './platform/external-url-opener'
+import { trustedFolders } from './session/trusted-folders'
 
 export interface EngineWiringDeps {
   stores: Stores
@@ -74,8 +77,11 @@ export function wireEngines(deps: EngineWiringDeps): { turns: AgentTurns; ports:
   const { stores, appTools, claudeTranscripts } = deps
   const claudeRuns = { planUsage: deps.planUsage }
   const folderGone = (cwd: string): boolean => !existsSync(cwd)
+  const folderTrusted = trustedFolders(stores.projects)
+  readFolderTrustFrom(folderTrusted)
   const codex = new CodexEngine({
     folderGone,
+    folderTrusted,
     clientInfo: { name: codexClientName(!app.isPackaged), title: app.getName(), version: app.getVersion() },
     remoteIntent: {
       get: () => stores.settings.getSettings().codexRemoteControl === true,
@@ -103,6 +109,7 @@ export function wireEngines(deps: EngineWiringDeps): { turns: AgentTurns; ports:
     packaged: app.isPackaged,
     appVersion: app.getVersion(),
     env: agyEnv,
+    folderTrusted,
     appTools,
     answeredQuestions: getSettledEntries,
     limitHistory: stores.engineLimitHistory
@@ -114,7 +121,8 @@ export function wireEngines(deps: EngineWiringDeps): { turns: AgentTurns; ports:
     openAsideFork: claudeOnlyAsideFork(openAsideFork),
     folderGone,
     hasProjectSettings,
-    noteShippedSettings
+    noteShippedSettings,
+    trustedInClaudeCode
   }
   const claudePlugins = new ClaudePlugins()
   const transcripts = new EngineTranscripts(claudeTranscripts, codex.transcripts, { antigravity: agy.transcripts })
@@ -144,7 +152,7 @@ export function wireEngines(deps: EngineWiringDeps): { turns: AgentTurns; ports:
       antigravity: agy.mcp
     },
     mcpConfigs: { codex: new CodexMcpServers(() => codex.rpc()), antigravity: agy.mcpConfig },
-    enginePalette: { codex: new CodexPalette(() => codex.rpc()), antigravity: agy.palette },
+    enginePalette: { codex: new CodexPalette(() => codex.rpc(), folderTrusted), antigravity: agy.palette },
     claudeSkills: new SavedClaudeSkills({
       file: join(app.getPath('userData'), 'claude-skills.json'),
       disk: skillNames,
@@ -152,7 +160,7 @@ export function wireEngines(deps: EngineWiringDeps): { turns: AgentTurns; ports:
     }),
     engineHooks: {
       claude: new ClaudeHooks((cwd, scope) => claudePlugins.config(cwd, scope)),
-      codex: new CodexHooks(() => codex.rpc())
+      codex: new CodexHooks(() => codex.rpc(), folderTrusted)
     },
     enginePlugins: {
       claude: claudePlugins,

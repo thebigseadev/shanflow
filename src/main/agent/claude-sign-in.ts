@@ -1,11 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'child_process'
-import { accessSync, constants } from 'fs'
-import { homedir } from 'os'
-import { delimiter, join } from 'path'
 import type { ClaudeSignIn, ClaudeSignInFailure, ClaudeSignInOutcome, UsageDimValue } from '@shared/protocol'
 import { logger } from '../platform/logger'
-import { endStep, signInCommand, signInEndLine } from './claude-code-terminal'
+import type { ClaudeTerminalRun, PtyCommand } from '../ports'
+import { claudeCommand, isClaudeSignInPage } from './claude-code-terminal'
 import { resolveClaudeBinary, sdkSpawnEnv } from './env'
 
 const log = logger('claude-sign-in')
@@ -16,7 +14,7 @@ export function readClaudeSignIn(): Promise<ClaudeSignIn | null> {
     execFile(resolveClaudeBinary(), ['auth', 'status', '--json'], { env: sdkSpawnEnv(), timeout: STATUS_TIMEOUT_MS, windowsHide: true }, (err, stdout) => {
       try {
         const s = JSON.parse(stdout) as { loggedIn?: boolean; email?: string }
-        resolve({ signedIn: s.loggedIn === true, claudeCode: claudeCodeInstalled(), ...(s.email ? { email: s.email } : {}) })
+        resolve({ signedIn: s.loggedIn === true, ...(s.email ? { email: s.email } : {}) })
       } catch {
         log.warn(`auth status unreadable (exit ${err?.code ?? 0})`)
         resolve(null)
@@ -32,26 +30,6 @@ function runLogout(): Promise<void> {
       resolve()
     })
   })
-}
-
-const CLI_NAMES = process.platform === 'win32' ? ['claude.exe', 'claude.cmd'] : ['claude']
-
-export function claudeCodePath(env: NodeJS.ProcessEnv = sdkSpawnEnv()): string | undefined {
-  const dirs = [...pathDirs(env), join(homedir(), '.local', 'bin'), join(homedir(), '.claude', 'local')]
-  return dirs.flatMap((dir) => CLI_NAMES.map((name) => join(dir, name))).find(runnable)
-}
-
-const pathDirs = (env: NodeJS.ProcessEnv): string[] => (env.PATH ?? env.Path ?? '').split(delimiter).filter(Boolean)
-
-export const claudeCodeInstalled = (env?: NodeJS.ProcessEnv): boolean => claudeCodePath(env) !== undefined
-
-function runnable(file: string): boolean {
-  try {
-    accessSync(file, constants.X_OK)
-    return true
-  } catch {
-    return false
-  }
 }
 
 const FAILURES: ReadonlyArray<[RegExp, ClaudeSignInFailure]> = [
@@ -137,7 +115,6 @@ type IdentityListener = (signedIn: boolean, email?: string) => void
 export class ClaudeSignInService {
   private readonly console = new ConsoleSignIn()
   private readonly listeners = new Set<IdentityListener>()
-  private installing = false
   private lastRead: boolean | undefined
 
   public constructor(
@@ -153,7 +130,7 @@ export class ClaudeSignInService {
 
   public async status(recheck?: 'read'): Promise<ClaudeSignIn | null> {
     const saved = this.saved()
-    if (recheck === 'read' && saved) return { signedIn: true, claudeCode: claudeCodeInstalled(), ...(saved.email ? { email: saved.email } : {}) }
+    if (recheck === 'read' && saved) return { signedIn: true, ...(saved.email ? { email: saved.email } : {}) }
     const s = await readClaudeSignIn()
     if (!s) return null
     this.seen(s.signedIn, s.email)
@@ -191,23 +168,25 @@ export class ClaudeSignInService {
     this.console.cancel()
   }
 
-  public terminalCommand(): { file: string; args: string[] } {
-    const found = claudeCodePath()
-    this.installing = found === undefined
-    return signInCommand(found)
+  public terminalCommand(run: ClaudeTerminalRun): PtyCommand {
+    return claudeCommand(run)
   }
 
-  public terminalEnded(end: { code: number | null; closed: boolean; text?: string }): UsageDimValue<'why'> | null {
-    const installed = claudeCodeInstalled()
-    if (end.code === 0 && !end.closed) this.signedIn()
-    const line = signInEndLine(end, this.installing, installed)
-    if (line) (end.closed ? log.info : log.warn)(line)
-    const failed = line !== undefined && !end.closed && endStep(end, this.installing, installed) === 'sign-in'
-    return failed ? signInWhy(end.text ?? '') : null
+  public isSignInPage(url: string): boolean {
+    return isClaudeSignInPage(url)
   }
 
-  public claudeCodeFound(): boolean {
-    return claudeCodeInstalled()
+  public terminalEnded({ code, closed, text }: { code: number | null; closed: boolean; text: () => string }): UsageDimValue<'why'> | null {
+    if (closed) {
+      log.info('sign-in terminal closed')
+      return null
+    }
+    if (code === 0) {
+      this.signedIn()
+      return null
+    }
+    log.warn(`sign-in terminal ended, exit ${code}`)
+    return signInWhy(text())
   }
 
   private seen(signedIn: boolean, email?: string): void {

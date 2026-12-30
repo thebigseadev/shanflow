@@ -4,6 +4,7 @@ import { useStore } from '../../store'
 import type { BranchInfo, IsolationSetup, WorktreeEntry, WorktreeSetupInfo } from '@shared/protocol'
 import { freeName, sanitizeBranch, sanitizeName, slugFromTask, stripWtPrefix } from '@shared/worktree-names'
 import { Check, ChevronDown, GitBranch, Plus } from '../icons'
+import { NoGitNote } from './NoGitNote'
 import { PlaceLabel } from './PlaceLabel'
 import { relAge } from './age'
 import { WorktreeList } from './WorktreeList'
@@ -180,12 +181,7 @@ export function SetupStrip({ projectId, projectName, projectPath, taskText, onIs
     return (
       <>
         {placeLabel}
-        <span className="wt-nogit">
-          <span className="msg">{initError ?? t('chrome.git.notRepo')}</span>
-          <button className="ghost init-git" disabled={initBusy} onClick={() => void initGit()}>
-            {t('chrome.setup.initGit')}
-          </button>
-        </span>
+        <NoGitNote elsewhere={!!setup.gitElsewhere} error={initError} busy={initBusy} onInit={() => void initGit()} />
       </>
     )
   }

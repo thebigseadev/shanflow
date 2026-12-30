@@ -5,6 +5,7 @@ import { sessionEngine } from '@shared/engines'
 import { useStore } from '../../store'
 import { moveHeld, turnHolds } from '../../store/worktree-move'
 import { Fork, IsoMark } from '../icons'
+import { noGitPhrase } from '../lib/noGit'
 import { trace } from '../lib/trace'
 import { useT } from '../../i18n'
 import { forkEngines } from './fork-engines'
@@ -14,7 +15,8 @@ const log = trace('sidebar')
 export function ForkToWorktreeItem({ session, alone, onClose }: { session: Session; alone?: boolean; onClose: () => void }) {
   const t = useT()
   const held = useStore((s) => turnHolds(s, session.id))
-  const noGit = useStore((s) => s.gitInfo[session.projectId]?.isGit === false)
+  const git = useStore((s) => s.gitInfo[session.projectId])
+  const noGit = git?.isGit === false
   const offered = useStore((s) => forkEngines(s, sessionEngine(session)).length > 0)
   const start = useStore((s) => s.startForkToWorktree)
   if (!offered) return null
@@ -24,7 +26,7 @@ export function ForkToWorktreeItem({ session, alone, onClose }: { session: Sessi
       <button
         disabled={noGit}
         aria-disabled={held ? true : undefined}
-        data-tip={noGit ? t('chrome.git.notRepo') : held ? t('chrome.move.waitsThis') : undefined}
+        data-tip={noGit ? noGitPhrase(git, t) : held ? t('chrome.move.waitsThis') : undefined}
         onClick={() => {
           if (held) return
           onClose()

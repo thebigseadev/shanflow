@@ -17,6 +17,8 @@ export function commandRun(s: State, sid: string, command: SendCommand): Partial
 }
 
 export async function compactImpl(set: StoreSet, get: StoreGet, id: string): Promise<void> {
+  const trusted = get().sessionTrusted(id)
+  if (trusted !== true && !(await trusted)) return
   const shown = !turnRunning(get(), id)
   log('compact', { sid: id, shown })
   if (shown) set((s) => commandRun(s, id, 'compact'))

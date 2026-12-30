@@ -26,6 +26,7 @@ export const mcpCommands: { [K in keyof (McpApi & PluginsApi & ElicitationApi)]:
   signInMcpServer: command('signInMcpServer'),
   signOutMcpServer: command('signOutMcpServer'),
   reconnectProjectMcpServer: command('reconnectProjectMcpServer'),
+  openClaudeMcpTerminal: command('openClaudeMcpTerminal'),
   answerElicitation: command('answerElicitation'),
   predictColdWrite: command('predictColdWrite'),
   testMcpServer: command('testMcpServer'),

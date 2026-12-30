@@ -93,7 +93,7 @@ export class SessionManager {
     private ports: Ports,
     private onReviewSignal?: (sessionId: string, phase: 'start' | 'recompute') => void,
     onTimelinePush?: (projectId: string, body: TimelinePushBody) => void,
-    private onSessionClosed?: (sessionId: string) => void
+    private onSessionClosed?: (sessionId: string, archived?: boolean) => void
   ) {
     const { emit } = this
     const c = buildSessionCollaborators(this, {
@@ -102,6 +102,7 @@ export class SessionManager {
       onReviewSignal,
       onTimelinePush,
       sweepSessionState: (id) => this.sweepSessionState(id),
+      onArchived: (id) => this.onSessionClosed?.(id, true),
       scheduleCore: this.scheduleCore,
       toolCores: this.toolCores
     })

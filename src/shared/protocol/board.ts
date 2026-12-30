@@ -23,10 +23,12 @@ export type BoardOutput = BoardOutputDraft & { n: number; by?: string | undefine
 export interface BoardOutputFound {
   n: number
   path?: string | undefined
+  inFolder?: true | undefined
+  missing?: true | undefined
   commit?: GitCommit | undefined
 }
 
-export interface BoardNamed extends Omit<BoardOutputFound, 'n'> {
+export interface BoardNamed extends Omit<BoardOutputFound, 'n' | 'inFolder' | 'missing'> {
   word: string
 }
 

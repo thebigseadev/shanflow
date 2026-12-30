@@ -97,7 +97,6 @@ export type AutoDenialApproval = 'recorded' | 'unavailable'
 
 export interface ClaudeSignIn {
   signedIn: boolean
-  claudeCode: boolean
   email?: string
 }
 
@@ -122,7 +121,6 @@ export type CodexSignInOutcome = { ok: true } | { ok: false; cancelled: true } |
 export type ClaudeLogin = ClaudeAuthWithoutConnectors | 'unread' | null
 
 export const CLAUDE_SIGN_IN_TERMINAL = 'claude-sign-in'
-export const CLAUDE_INSTALL_FAILED = 3
 export const AGY_SIGN_IN_TERMINAL = 'agy-sign-in'
 export const AGY_INSTALL_FAILED = 3
 export const isSignInTerminal = (terminalId: string): boolean =>
@@ -141,7 +139,6 @@ export interface EngineApi {
   cancelClaudeSignIn(): Promise<void>
   startClaudeSignInTerminal(grid: { cols: number; rows: number }, projectId?: string): Promise<OpenTerminalResult>
   signInTerminalLink(terminalId: string): Promise<string | null>
-  claudeCodeFound(): Promise<boolean>
   startCodexSignIn(start: CodexSignInStart): Promise<CodexSignInStep>
   codexSignInEnd(): Promise<CodexSignInOutcome>
   cancelCodexSignIn(): Promise<void>
@@ -152,6 +149,7 @@ export interface EngineApi {
   cancelEngineDownload(engine: ExternalEngine): Promise<void>
   startAgySignInTerminal(grid: { cols: number; rows: number }, run?: AgyTerminalRun, projectId?: string): Promise<OpenTerminalResult>
   openAgyMcpTerminal(scope: EngineScope): Promise<OpenTerminalResult>
+  openClaudeTerminal(sessionId: string): Promise<OpenTerminalResult>
   getEngineLimits(engine: ExternalEngine): Promise<EngineLimits | null>
   getEngineLimitHistory(engine: ExternalEngine): Promise<PlanUsageSample[]>
   approveAutoDenial(sessionId: string, denialId: string): Promise<AutoDenialApproval>

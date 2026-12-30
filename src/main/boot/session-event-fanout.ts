@@ -2,6 +2,7 @@
 import type { AgentEvent } from '@shared/protocol'
 import type { ChangesWatchRegistry } from '../changes/changes-watch-registry'
 import type { ToolWindowRegistry } from '../windows/tool-windows'
+import { sendReviewNames } from '../windows/review-window'
 import { pushToTasksWindow } from '../windows/tasks-window'
 import type { NearLimitWiring } from './near-limit-wiring'
 import type { UsageEventTap } from '../analytics/usage-event-tap'
@@ -14,14 +15,18 @@ export interface SessionEventTaps {
   emit: (e: AgentEvent) => void
   watchRegistry: Pick<ChangesWatchRegistry, 'repoint'>
   nearLimit: Pick<NearLimitWiring, 'tap'>
-  toolWindows: Pick<ToolWindowRegistry, 'pushTo' | 'getToolWindows' | 'placeTool'>
+  toolWindows: Pick<ToolWindowRegistry, 'pushTo' | 'getToolWindows' | 'placeTool' | 'sendNames'>
   usage?: Pick<UsageEventTap, 'tap'> | undefined
   requests?: Pick<RequestWiring, 'tap'> | undefined
 }
 
 export function fanOutSessionEvents(taps: SessionEventTaps): (e: AgentEvent) => void {
   return (e) => {
-    if (e.type === 'sessions.refreshed') taps.watchRegistry.repoint()
+    if (e.type === 'sessions.refreshed') {
+      taps.watchRegistry.repoint()
+      taps.toolWindows.sendNames()
+      sendReviewNames()
+    }
     if (e.type === 'turn.error') turnFailed(e)
     if (e.type !== 'rate.limit') taps.emit(e)
     taps.nearLimit.tap(e)

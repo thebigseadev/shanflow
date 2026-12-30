@@ -78,6 +78,7 @@ export type ThreadItem =
       board?: BoardReviewNote | undefined
       answer?: QuestionAnswer | undefined
       commandsUnasked?: PermissionMode | undefined
+      folderNotAdded?: true | undefined
     }
   | {
       id: string

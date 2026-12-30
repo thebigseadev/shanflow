@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { BranchChanges, BranchInfo, CreatedRequest, CreatedRequests, CreatePrResult, DiffIgnore, DiffLayout, DiffScope, MdView, PrDraft, PrParticipant, RecapMode, VcsState } from '@shared/protocol'
+import type { BranchChanges, BranchInfo, CommitCarry, CreatedRequest, CreatedRequests, CreatePrResult, DiffIgnore, DiffLayout, DiffScope, MdView, PrDraft, PrParticipant, RecapMode, VcsState } from '@shared/protocol'
 import type { Slice } from './kit'
 import { receiptLine, reconcileIncluded } from '../../components/review/reviewLogic'
 import { trace } from '../../components/lib/trace'
@@ -86,6 +86,7 @@ export interface ReviewVcsSlice {
   saveReviewRecapMode(mode: RecapMode): void
 
   claimReviewVcs(sessionId: string | null): void
+  takeCommitCarry(sessionId: string, carry: CommitCarry): void
   probeReviewVcs(sessionId: string): Promise<void>
   loadBranchChanges(sessionId: string, base: string, workingSig?: string, branch?: string): Promise<void>
   clearBranchChanges(): void
@@ -228,6 +229,14 @@ export const createReviewVcsSlice: Slice<ReviewVcsSlice> = (set, get) => {
 
     claimReviewVcs: (sid) => {
       if (get().reviewVcs.session !== sid) patch({ ...clearedReviewVcs(), session: sid })
+    },
+
+    takeCommitCarry: (sid, carry) => {
+      get().claimReviewVcs(sid)
+      patch({ message: carry.message, included: new Set(), knownPaths: new Set(carry.excluded) })
+      get().reconcileReviewIncluded(workingFiles(sid).map((f) => f.path))
+      if (carry.open) get().snapshotCommitBaseline(sid)
+      get().setReviewCommitOpen(carry.open)
     },
 
     probeReviewVcs: async (sid): Promise<void> => {

@@ -19,16 +19,15 @@ export interface Phase4HandlerDeps {
 }
 
 export function phase4Handlers(d: Phase4HandlerDeps): Pick<PhoneOnlyHandlers, 'getSessionChoices' | 'setSessionChoice'> {
-  const current = (s: Session) => ({ ...d.optionsOf(s), readOnly: s.readOnly })
   return {
     getSessionChoices: async (sessionId) => {
       const session = d.session(sessionId)!
-      return choicesFor(sessionEngine(session), current(session), await d.models(), d.t)
+      return choicesFor(sessionEngine(session), { ...d.optionsOf(session), readOnly: session.readOnly }, await d.models(), d.t)
     },
     setSessionChoice: async (sessionId, choice, phone) => {
       if ('mode' in choice) {
         const session = d.session(sessionId)!
-        if (!phoneMay(sessionEngine(session), current(session), choice.mode)) throw desktopOnly('this mode is set on the computer')
+        if (!phoneMay(sessionEngine(session), session, choice.mode)) throw desktopOnly('this mode is set on the computer')
         const applied = d.setMode(sessionId, choice.mode)
         d.emit({ type: 'sessions.refreshed' })
         const note = { id: `phone-mode:${randomUUID()}`, kind: 'mode' as const, mode: choice.mode, asked: choice.mode, refused: false, phone }

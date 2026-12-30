@@ -3,21 +3,19 @@ import { useRef, type MutableRefObject } from 'react'
 import { SurfaceHead } from '../lib/placement/SurfaceHead'
 import type { PlacementMode } from '../lib/placement/mode'
 import { FileActs, FileIdent } from '../../review/reader/ReaderBar'
-import { REVIEW_RUNGS, type ReaderPlacement } from './placement'
+import { REVIEW_RUNGS } from './placement'
 import { fileSteps } from '../../review/reader/fileSteps'
 import type { ReviewVM } from './reviewVm'
-import { useHistoryOn } from './HistoryReaderPane'
-import { UnlistedIdent } from './findings/FindingAlone'
+import { UnlistedIdent } from './findings/UnlistedIdent'
 import { useT } from '../../i18n'
 
-export function useFileHead(rx: ReviewVM): {
+export function useFileHead(rx: ReviewVM, historyOn: boolean): {
   title: React.ReactNode
   fileActs: React.ReactNode
   openRef: MutableRefObject<(() => void) | null>
 } {
   const t = useT()
   const openRef = useRef<(() => void) | null>(null)
-  const historyOn = useHistoryOn()
   const past = rx.tmOn || historyOn
   const f = past ? undefined : rx.selected
   const unlisted = past ? null : rx.unlisted
@@ -56,12 +54,12 @@ export function ReviewReaderHead({
   title: React.ReactNode
   fileActs?: React.ReactNode
   maximize?: React.ReactNode
-  placement: ReaderPlacement
+  placement: PlacementMode
   onPlacement: (m: PlacementMode) => void
   onBack?: (() => void) | undefined
   lead?: React.ReactNode
-  onClose: () => void
-  closeTitle: string
+  onClose?: () => void
+  closeTitle?: string
 }): React.JSX.Element {
   const t = useT()
   return (
@@ -76,8 +74,7 @@ export function ReviewReaderHead({
       allowedModes={REVIEW_RUNGS}
       onPlacement={onPlacement}
       switcherLabel={t('review.changes.placement')}
-      onClose={onClose}
-      closeTitle={closeTitle}
+      {...(onClose ? { onClose, closeTitle } : {})}
     />
   )
 }

@@ -124,7 +124,10 @@ function metaOf(groups: Map<string, SubAgentGroup>): Record<string, SubAgentMeta
     if (a.model) meta.model = a.model
     if (a.tokens) meta.tokens = a.tokens
     if (a.ran !== undefined) meta.durationMs = a.ran
-    else if (a.first != null && a.last != null && a.last > a.first) meta.durationMs = a.last - a.first
+    else if (a.first != null && a.last != null && a.last > a.first) {
+      meta.durationMs = a.last - a.first
+      meta.durationIsMessageSpan = true
+    }
     out[pid] = meta
   }
   return out

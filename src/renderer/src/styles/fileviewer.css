@@ -111,6 +111,10 @@
   overflow: auto;
   position: relative;
 }
+.glance-frame .glance-body,
+.glance-body:has(.fv-pic) {
+  scrollbar-color: var(--border-strong) transparent;
+}
 .glance-find-pin {
   position: sticky;
   top: 0;

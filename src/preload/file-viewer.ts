@@ -4,7 +4,8 @@ import {
   type FileChanged,
   type FileOpenRequest,
   type FileViewerApi,
-  type FindResult
+  type FindResult,
+  type ViewerGit
 } from '@shared/protocol'
 import { command, listen } from './command'
 
@@ -26,5 +27,6 @@ export const fileViewerBridge: FileViewerApi = {
   onFileOpen: listen<FileOpenRequest>(CHANNELS.fileOpen),
   onFindResult: listen<FindResult>(CHANNELS.findResult),
   onFileChanged: listen<FileChanged>(CHANNELS.fileChanged),
+  onViewerGit: listen<ViewerGit>(CHANNELS.viewerGit),
   onDemoBlocked: listen<number>(CHANNELS.demoBlocked)
 }

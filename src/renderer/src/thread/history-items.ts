@@ -25,7 +25,8 @@ const userItem = (h: Extract<HistoryItem, { kind: 'user' }>, id: string): Thread
   ...(h.nest ? { nest: h.nest } : {}),
   ...(h.board ? { board: h.board } : {}),
   ...(h.answer ? { answer: h.answer } : {}),
-  ...(h.commandsUnasked ? { commandsUnasked: h.commandsUnasked } : {})
+  ...(h.commandsUnasked ? { commandsUnasked: h.commandsUnasked } : {}),
+  ...(h.folderNotAdded ? { folderNotAdded: true } : {})
 })
 
 function questionItem(h: Extract<HistoryItem, { kind: 'question' }>): ThreadItem {

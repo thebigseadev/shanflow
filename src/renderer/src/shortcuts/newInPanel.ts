@@ -40,7 +40,7 @@ export function installPanelMemory(): () => void {
 const SHOWN: Record<Panel, (s: State) => boolean> = {
   terminal: terminalOnScreen,
   browser: browserOnScreen,
-  asides: (s) => asideOpen(s) || (s.asidePlacement === 'dock' && s.panelFacet === 'asides' && panelOpen(s)),
+  asides: (s) => asideOpen(s) || (s.panelFacet === 'asides' && panelOpen(s)),
   board: boardOnScreen
 }
 

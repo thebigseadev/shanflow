@@ -3,6 +3,7 @@ import { execFile } from 'child_process'
 import { existsSync, realpathSync } from 'fs'
 import { dirname, join } from 'path'
 import { promisify } from 'util'
+import { GitElsewhereError } from '../platform/checkout-roots'
 import { leadsAway } from '../platform/other-computer'
 import { programPath } from '../platform/program-path'
 import { assertGit } from './git-available'
@@ -12,6 +13,7 @@ const exec = promisify(execFile)
 const MAX_BUFFER = 64 * 1024 * 1024
 const MAX_CONFIG = 1024 * 1024
 const NONE_FOUND = 1
+const UNKNOWN_OPTION = 129
 
 export interface GitOpts {
   env?: NodeJS.ProcessEnv | undefined
@@ -66,11 +68,17 @@ export async function pointsToOtherComputer(cwd: string): Promise<boolean> {
   return process.platform === 'win32' && checkPlaces(cwd, true, asks(process.env)).then(() => false, () => true)
 }
 
+export async function gitElsewhere(cwd: string): Promise<boolean> {
+  return process.platform === 'win32' && checkPlaces(cwd, true, asks(process.env)).then(() => false, (e: unknown) => e instanceof GitElsewhereError)
+}
+
 interface FilterSetting {
   scope: string
   key: string
   value: string
 }
+
+const withoutScopes = new Set<string>()
 
 async function filterSettings(cwd: string, env: NodeJS.ProcessEnv): Promise<FilterSetting[]> {
   const list = async (...flags: string[]): Promise<string[]> => {
@@ -85,12 +93,16 @@ async function filterSettings(cwd: string, env: NodeJS.ProcessEnv): Promise<Filt
     const nl = text.indexOf('\n')
     return nl < 0 ? { scope, key: text, value: 'true' } : { scope, key: text.slice(0, nl), value: text.slice(nl + 1) }
   }
+  const git = `${programPath('git', env)}\0${env.PATH}`
   try {
-    const fields = await list('--show-scope')
-    return fields.flatMap((text, i) => (i % 2 ? [pair(fields[i - 1]!, text)] : []))
-  } catch {
-    return (await list()).map((text) => pair('local', text))
+    if (!withoutScopes.has(git)) {
+      const fields = await list('--show-scope')
+      return fields.flatMap((text, i) => (i % 2 ? [pair(fields[i - 1]!, text)] : []))
+    }
+  } catch (e) {
+    if ((e as { code?: unknown }).code === UNKNOWN_OPTION) withoutScopes.add(git)
   }
+  return (await list()).map((text) => pair('local', text))
 }
 
 async function withoutProjectFilters(cwd: string, env: NodeJS.ProcessEnv): Promise<string[]> {

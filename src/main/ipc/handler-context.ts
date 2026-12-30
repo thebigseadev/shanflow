@@ -38,7 +38,7 @@ import type {
   ConversationLimitsService
 } from '../ports'
 import type { TerminalManager } from '../terminal/terminal-manager'
-import type { PtyCommand } from '../ports'
+import type { ClaudeTerminalRun, PtyCommand } from '../ports'
 import type { ChangesService } from '../ports/changes-service'
 import type { SmartRunManager } from '../smart-run/smart-run-manager'
 import type { AppUpdates } from '../boot/update-wiring'
@@ -136,7 +136,7 @@ export interface ClaudeSignInPort {
   link(): string | null
   submitCode(code: string): void
   cancel(): void
-  terminalCommand(): PtyCommand
-  terminalEnded(end: { code: number | null; closed: boolean; text?: string }): UsageDimValue<'why'> | null
-  claudeCodeFound(): boolean
+  terminalCommand(run: ClaudeTerminalRun): PtyCommand
+  isSignInPage(url: string): boolean
+  terminalEnded(end: { code: number | null; closed: boolean; text: () => string }): UsageDimValue<'why'> | null
 }

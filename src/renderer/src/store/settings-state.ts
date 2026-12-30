@@ -24,6 +24,7 @@ export function settingsState(settings: AppSettings): Partial<State> {
     outputStyle: settings.outputStyle ?? '',
     newSessionEngine: settings.newSessionEngine ?? 'claude',
     autoCompactIdle: settings.autoCompactIdle,
+    autoCompactBackground: settings.autoCompactBackground,
     autoCompactCeiling: settings.autoCompactCeiling,
     suggestNextSteps: settings.suggestNextSteps ?? true,
     autoContinueAtReset: settings.autoContinueAtReset ?? true,

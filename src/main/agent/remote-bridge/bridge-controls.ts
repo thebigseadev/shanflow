@@ -7,6 +7,7 @@ import type {
 import type { AttachBridgeSessionOptions } from '@anthropic-ai/claude-agent-sdk/bridge'
 import { randomUUID } from 'crypto'
 import { DEFAULT_MODEL, type ModelId, type PermissionDecision } from '@shared/protocol'
+import { opensAsSummary, type TranscriptFrame } from '../../transcript'
 import type { BridgeClose, BridgeInboundSink, BridgePermissionMirror } from '../../ports'
 
 const CLOSE_VERDICTS: Readonly<Record<number, BridgeClose>> = {
@@ -97,12 +98,14 @@ export function permissionFrame(req: BridgePermissionMirror): SDKControlRequest 
 interface FrameReadShape {
   type?: string
   isReplay?: boolean
+  isSynthetic?: boolean
   parent_tool_use_id?: string | null
 }
 
 export function mirrorable(frame: unknown): boolean {
   const f = frame as FrameReadShape
-  return !f.isReplay && f.type !== 'result' && f.parent_tool_use_id == null
+  const isOurNote = !f.isSynthetic && opensAsSummary(frame as TranscriptFrame)
+  return !f.isReplay && f.type !== 'result' && f.parent_tool_use_id == null && !isOurNote
 }
 
 export function userPromptFrame(text: string): SDKMessage {

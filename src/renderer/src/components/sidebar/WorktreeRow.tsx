@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { ProjectWorktree, Session, WorktreeFacts } from '@shared/protocol'
 import { useStore } from '../../store'
 import { ChevronRight, IsoMark } from '../icons'
-import { RemoveWorktreeSheet, worktreeSessions, wtFacts } from '../worktree/RemoveWorktreeSheet'
+import { RemoveWorktreeSheet, worktreeSessions } from '../worktree/RemoveWorktreeSheet'
 import { RailMenu, type MenuPos } from './RailMenu'
 import { HeaderAdd, MoveItems, NewSessionItem } from './GroupRow'
 import { FolderItems } from './ProjectMenu'
@@ -12,6 +12,7 @@ import type { GroupDnd } from './useSessionDnD'
 import { RowMore, rowKeys } from './row-keys'
 import { trace } from '../lib/trace'
 import { branchNamesWorktree } from '@shared/worktree-names'
+import { holdsWork } from '@shared/worktree-work'
 import { useT } from '../../i18n'
 
 const log = trace('sidebar')
@@ -57,7 +58,7 @@ function useRemove(worktree: ProjectWorktree): {
     if (worktree.outside) return setAsk(NOTHING_LOST)
     const facts = await window.api.getWorktreeFacts(worktree.projectId, worktree.path).catch(fail)
     if (!facts) return
-    if (worktreeSessions(useStore.getState(), worktree).sessions > 0 || wtFacts(facts).length > 0) return setAsk(facts)
+    if (worktreeSessions(useStore.getState(), worktree).sessions > 0 || holdsWork(facts)) return setAsk(facts)
     log('worktree-remove', { sessions: 0, elsewhere: 0, running: 0 })
     await removeWorktree(worktree.projectId, worktree.path).catch(fail)
   }

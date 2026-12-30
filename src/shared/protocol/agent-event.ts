@@ -27,7 +27,7 @@ import type { PhoneEvent } from './phone'
 import type { RemoteSyncEvent, RemoteSyncStatus } from './remote-sync'
 import type { RequestsEvent } from './requests'
 import type { SessionMapEvent } from './session-map'
-import type { SteerTraits } from './session-options'
+import type { PromptImage, SteerTraits } from './session-options'
 import type { ProviderStatus } from './settings'
 import type { SmartRunEvent } from './terminal'
 import type { TimelineEvent } from './time-machine'
@@ -35,8 +35,8 @@ import type { ToolWindowsEvent } from './tool-windows'
 import type { WorktreeEvent } from './worktree-api'
 
 export type SessionEvent =
-  | (BaseEvent & { type: 'turn.started'; turnId: string; wake?: WakeTask[]; steerTraits?: SteerTraits; commandsUnasked?: PermissionMode; startedAt?: number })
-  | (BaseEvent & { type: 'assistant.delta'; turnId: string; text: string; itemId?: string })
+  | (BaseEvent & { type: 'turn.started'; turnId: string; wake?: WakeTask[]; steerTraits?: SteerTraits; commandsUnasked?: PermissionMode; folderNotAdded?: true; startedAt?: number })
+  | (BaseEvent & { type: 'assistant.delta'; turnId: string; text: string; itemId?: string; offset?: number })
   | (BaseEvent & { type: 'assistant.partial'; turnId: string; text: string; itemId: string })
   | (BaseEvent & {
       type: 'thinking'
@@ -62,7 +62,7 @@ export type SessionEvent =
   | (BaseEvent & { type: 'turn.unsend'; turnId: string; unsent: boolean })
   | (BaseEvent & { type: 'steer.folded'; clientMsgId: string; promptId?: string })
   | (BaseEvent & { type: 'steer.returned'; clientMsgId: string })
-  | (BaseEvent & { type: 'prompt.sent'; clientMsgId: string; text: string; receipt: 'started' | 'steered' | 'queued' })
+  | (BaseEvent & { type: 'prompt.sent'; clientMsgId: string; text: string; receipt: 'started' | 'steered' | 'queued'; imageCount?: number; images?: PromptImage[] | undefined })
   | (BaseEvent & {
       type: 'turn.error'
       turnId: string
@@ -86,7 +86,7 @@ export type SessionEvent =
     })
   | (BaseEvent & { type: 'attention.open' })
   | (BaseEvent & { type: 'settings.ignored'; settings: IgnoredSetting[] })
-  | (BaseEvent & { type: 'turn.notice'; failed: boolean; text: string })
+  | (BaseEvent & { type: 'turn.notice'; failed: boolean; text: string; about?: 'images' })
   | (BaseEvent & {
       type: 'usage'
       contextTokens?: number

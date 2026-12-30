@@ -37,6 +37,7 @@ export interface QueueItemView {
   title?: string
   mention?: SendMention
   hasImages?: boolean
+  imageCount?: number
   hasFiles?: boolean
   hasNotes?: boolean
 }
@@ -143,6 +144,7 @@ export type MessagingEvent =
       steer?: boolean
       command?: SendCommand
       answer?: QuestionAnswer
+      imageCount?: number
       attachments?: PromptAttachments
     })
   | (BaseEvent & {

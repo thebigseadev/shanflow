@@ -27,7 +27,8 @@ export function wireAnalytics(ports: AnalyticsPorts): AnalyticsService {
   app.once('browser-window-created', (_e, window) =>
     window.once('ready-to-show', () => service.sample('app.open', process.uptime() * 1000))
   )
-  void app.whenReady().then(() => service.start())
+  const openedByUpdate = process.argv.includes('--updated')
+  void app.whenReady().then(() => service.start(openedByUpdate))
   return service
 }
 

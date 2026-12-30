@@ -16,6 +16,7 @@ import { asProjectId, ownsWorktree, sessionRoot } from '@shared/protocol'
 import type { Ports, WorktreeTake } from '../ports'
 import { listedWorktree, relisted, type PersistedWorktree } from '../store/worktrees-meta'
 import { worktreeBranch } from '@shared/worktree-names'
+import { holdsWork } from '@shared/worktree-work'
 import { requireProject, requireSession } from './session-lookup'
 import { logger } from '../platform/logger'
 import { reconcileWithGit } from './worktree-git-sync'
@@ -165,7 +166,7 @@ export class WorktreeCoordinator {
       this.ports.changes.listBranches(project.path)
     ])
     const isGit = currentBranch != null || branches.length > 0
-    if (!isGit) return { isGit, currentBranch: null, branches: [], worktrees: [] }
+    if (!isGit) return { isGit, gitElsewhere: await this.ports.changes.gitElsewhere(project.path), currentBranch: null, branches: [], worktrees: [] }
     return { isGit, currentBranch, branches, worktrees: await offeredWorktrees(this.ports, project) }
   }
 
@@ -212,8 +213,7 @@ export class WorktreeCoordinator {
     if (this.isOutside(wt.path)) return
     let ruling: 'keep' | 'remove' = action === 'remove' ? 'remove' : 'keep'
     if (action === 'auto') {
-      const f = await this.factsFor(wt)
-      ruling = f.uncommittedFiles === 0 && f.untrackedFiles === 0 && f.branchOnlyCommits === 0 ? 'remove' : 'keep'
+      ruling = holdsWork(await this.factsFor(wt)) ? 'keep' : 'remove'
     }
     if (ruling === 'keep') {
       this.markKept(project.id, wt)

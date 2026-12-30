@@ -16,6 +16,7 @@ export type NewPlace =
 
 export interface GitInfo {
   isGit: boolean
+  gitElsewhere?: boolean | undefined
   branch: string | null
   branches: BranchInfo[]
 }
@@ -58,7 +59,7 @@ export const createWorktreeSlice: Slice<WorktreeSlice> = (set, get) => ({
   async loadGitInfo(projectId) {
     const info = await quietly(() => api().getWorktreeSetup(projectId))
     if (info) {
-      const git: GitInfo = { isGit: info.isGit, branch: info.currentBranch, branches: info.branches }
+      const git: GitInfo = { isGit: info.isGit, gitElsewhere: info.gitElsewhere, branch: info.currentBranch, branches: info.branches }
       set((s) => ({ gitInfo: { ...s.gitInfo, [projectId]: git } }))
     }
   },

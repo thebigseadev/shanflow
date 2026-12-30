@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useLayoutEffect } from 'react'
 import { useStore } from '../store'
-import { asideOpen } from '../store/aside-selectors'
+import { asideAt } from '../store/aside-selectors'
 import { docZoom, layoutRect } from '../fontScale'
 import { AsidesPanel } from './asides/AsidesPanel'
 import { useT } from '../i18n'
@@ -31,11 +31,10 @@ function useComposerCorner(on: boolean): void {
 
 export function AsidesView() {
   const activeId = useStore((s) => s.activeId)
-  const placement = useStore((s) => s.asidePlacement)
-  const open = useStore(asideOpen)
-  useComposerCorner(open && placement === 'popover')
-  if (!open || !activeId) return null
-  return <AsidesPanel key={activeId} sessionId={activeId} placement={placement} />
+  const at = useStore(asideAt)
+  useComposerCorner(at === 'popover')
+  if (!at || !activeId) return null
+  return <AsidesPanel key={activeId} sessionId={activeId} placement={at} />
 }
 
 export function AsidesDock() {

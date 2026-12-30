@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { isTurnChromeTool } from '@shared/tool-kind'
-import { isInterruptNotice } from '../transcript'
+import { isCompactSummary, isInterruptNotice } from '../transcript'
 import { streamTranscriptFrames } from '../transcript/stream'
 import { importerMessage, tokensOf } from './carry-estimate'
 import type { FrameContentBlock, TranscriptFrame } from './transcript-frame'
@@ -119,7 +119,7 @@ export class CarryWindow {
 
   private keep(frame: TranscriptFrame): void {
     const message = importerMessage(frame)
-    if (message?.user) this.turns.push({ frames: [], sizes: [], bytes: 0, summary: frame.isCompactSummary === true, cut: false })
+    if (message?.user) this.turns.push({ frames: [], sizes: [], bytes: 0, summary: isCompactSummary(frame), cut: false })
     const turn = this.turns.at(-1)
     if (!turn) {
       this.head.push(frame)

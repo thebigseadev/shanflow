@@ -72,7 +72,8 @@ const HTTP_ARMS: ReadonlySet<string> = new Set([
   'responseTooManyFailedAttempts'
 ])
 
-function httpStatusOf(info: Exclude<CodexErrorInfo, string>): number | undefined {
+export function httpStatusOf(info: CodexErrorInfo | null): number | undefined {
+  if (typeof info !== 'object' || info === null) return undefined
   const [key, arm] = Object.entries<unknown>(info)[0] ?? []
   if (key === undefined || !HTTP_ARMS.has(key) || !isRecord(arm)) return undefined
   return typeof arm.httpStatusCode === 'number' ? arm.httpStatusCode : undefined

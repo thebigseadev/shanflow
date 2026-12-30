@@ -40,10 +40,10 @@ export function useUsageEngines(planOpen: boolean): UsageEngines {
     age: readingAge(plan?.readAt, now)
   }
   const codex: UsageEngine = codexShown
-    ? { engine: 'codex', rows: limitRows(codexLimits, now), note: reachedNote(codexLimits, now) }
+    ? { engine: 'codex', rows: limitRows(codexLimits, now), note: reachedNote(codexLimits, now), age: readingAge(codexLimits?.at, now) }
     : { engine: 'codex', rows: [] }
   const antigravity: UsageEngine = agyShown
-    ? { engine: 'antigravity', rows: limitRows(agyLimits, now), note: reachedNote(agyLimits, now) }
+    ? { engine: 'antigravity', rows: limitRows(agyLimits, now), note: reachedNote(agyLimits, now), age: readingAge(agyLimits?.at, now) }
     : { engine: 'antigravity', rows: [] }
   const engines = [claude, codex, antigravity].filter((e) => e.rows.length > 0)
   return { engines, selected, multi: engines.length > 1 }

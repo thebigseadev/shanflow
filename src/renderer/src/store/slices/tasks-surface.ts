@@ -2,6 +2,7 @@
 import type { InAppPlacement, ToolWindowState } from '@shared/protocol'
 import { tasksDocked, tasksOnScreen } from '../dock-visibility'
 import { toolInWindow, windowHolds } from '../tool-scope'
+import { keepOpen } from '../keep-open'
 import { registerToolSlot } from '../tool-slot'
 import type { State } from '../types'
 import { trace } from '../../components/lib/trace'
@@ -57,7 +58,8 @@ export function seedTasksWindow(s: State, w: ToolWindowState): void {
   void api.seedTasksWindow(sessionId, seed).catch(() => {})
 }
 
-export const createTasksSurfaceSlice: Slice<TasksSurfaceSlice> = (set, get) => {
+export const createTasksSurfaceSlice: Slice<TasksSurfaceSlice> = (set, get, store) => {
+  keepOpen(store, (s) => s.activeId, { agentStack: [] }, ({ agentStack }) => ({ agentStack }))
   const summon = (): void => {
     const s = get()
     if (!tasksOnScreen(s)) s.summonTool('tasks')

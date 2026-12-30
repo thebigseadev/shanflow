@@ -2,7 +2,8 @@
 import { useEffect, useRef } from 'react'
 import type { ToolPush, ToolScope } from '@shared/protocol'
 
-type Listener = (push: ToolPush) => void
+export type AppPush = Exclude<ToolPush, { kind: 'named' }>
+type Listener = (push: AppPush) => void
 
 const listeners = new Set<Listener>()
 
@@ -16,8 +17,9 @@ export function useToolPush(handler: Listener): void {
   }, [])
 }
 
-export function startToolPush(onBound: (scope: ToolScope) => void): () => void {
+export function startToolPush(onBound: (scope: ToolScope) => void, onNamed?: (name: string) => void): () => void {
   const off = window.api.onToolPush((p) => {
+    if (p.kind === 'named') return onNamed?.(p.name)
     if (p.kind === 'bound') onBound(p.scope)
     for (const l of listeners) l(p)
   })

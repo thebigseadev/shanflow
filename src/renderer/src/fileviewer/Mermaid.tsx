@@ -6,6 +6,7 @@ import { trace } from '../components/lib/trace'
 import { Plus, Minus } from '../components/icons'
 import { docZoom } from '../fontScale'
 import { useT } from '../i18n'
+import { useShownTheme, type ShownTheme } from './useShownTheme'
 
 const log = trace('fileviewer')
 
@@ -14,54 +15,91 @@ const MMD_MAX = 4
 const MMD_STEP = 1.25
 const PILL_MS = 900
 
-let mermaidPromise: Promise<typeof import('mermaid').default> | null = null
-function loadMermaid(): Promise<typeof import('mermaid').default> {
+type MermaidLib = typeof import('mermaid').default
+let mermaidPromise: Promise<MermaidLib> | null = null
+function loadMermaid(): Promise<MermaidLib> {
   if (!mermaidPromise) mermaidPromise = import('mermaid').then((m) => m.default)
   return mermaidPromise
 }
 
+const FORMULA = /\$\$.*?\$\$/
+let lastDrawing: Promise<unknown> = Promise.resolve()
+
+const isUnfinished = (drawing: Element): boolean =>
+  [...drawing.querySelectorAll('.actor-top, .actor-bottom')].some((el) => !el.closest('g')!.querySelector('text'))
+
+async function renderFormulas(mermaid: MermaidLib, id: string, chart: string, holder: HTMLElement): Promise<string> {
+  await document.fonts.load("1em 'Latin Modern Math'")
+  holder.style.zoom = 'calc(1 / var(--doc-zoom, 1))'
+  const rendering = mermaid.render(id, chart, holder)
+  const drawing = holder.querySelector('svg')!
+  const { svg } = await rendering
+  if (!isUnfinished(drawing)) return svg
+  for (let i = 0; i < 100 && isUnfinished(drawing); i++) await new Promise((resolve) => setTimeout(resolve))
+  return drawing.outerHTML
+}
+
 let idSeq = 0
+
+async function drawDiagram(chart: string, theme: ShownTheme, formulas: boolean): Promise<string> {
+  const mermaid = await loadMermaid()
+  const id = `fv-mmd-${++idSeq}`
+  mermaid.initialize({
+    startOnLoad: false,
+    theme: theme === 'dark' ? 'dark' : 'default',
+    securityLevel: 'strict',
+    suppressErrorRendering: true,
+    htmlLabels: formulas,
+    flowchart: { htmlLabels: formulas }
+  })
+  const svg = await drawApart(id, async (holder) =>
+    formulas ? renderFormulas(mermaid, id, chart, holder) : (await mermaid.render(id, chart, holder)).svg
+  )
+  return sanitizeDiagram(svg, id, formulas)
+}
+
+async function drawWithFormulas(chart: string, theme: ShownTheme): Promise<string> {
+  try {
+    return await drawDiagram(chart, theme, true)
+  } catch (err) {
+    log('mermaid-formula', { err: String(err) })
+    return drawDiagram(chart.replaceAll('$$', '$\u200b$'), theme, false)
+  }
+}
+
+function drawInTurn(chart: string, theme: ShownTheme): Promise<string> {
+  const drawing = lastDrawing.then(() => (FORMULA.test(chart) ? drawWithFormulas(chart, theme) : drawDiagram(chart, theme, false)))
+  lastDrawing = drawing.catch(() => {})
+  return drawing
+}
 
 export interface MermaidSvg {
   svg: string | null
   error: boolean
 }
 
+const NOT_DRAWN: MermaidSvg = { svg: null, error: false }
+
 export function useMermaidSvg(chart: string): MermaidSvg {
-  const [svg, setSvg] = useState<string | null>(null)
-  const [error, setError] = useState(false)
-  const idRef = useRef(`fv-mmd-${++idSeq}`)
+  const theme = useShownTheme()
+  const [result, setResult] = useState<MermaidSvg & { chart: string }>()
 
   useEffect(() => {
     let cancelled = false
-    setSvg(null)
-    setError(false)
-    loadMermaid()
-      .then((mermaid) => {
-        const dark = document.documentElement.dataset.theme === 'dark'
-        mermaid.initialize({
-          startOnLoad: false,
-          theme: dark ? 'dark' : 'default',
-          securityLevel: 'strict',
-          suppressErrorRendering: true,
-          htmlLabels: false,
-          flowchart: { htmlLabels: false }
-        })
-        return drawApart(idRef.current, (holder) => mermaid.render(idRef.current, chart, holder))
-      })
-      .then(({ svg }) => {
-        if (!cancelled) setSvg(sanitizeDiagram(svg, idRef.current))
+    drawInTurn(chart, theme)
+      .then((svg) => {
+        if (!cancelled) setResult({ chart, svg, error: false })
       })
       .catch((err) => {
         log.error('mermaid-parse', { err: String(err) })
-        if (!cancelled) setError(true)
+        if (!cancelled) setResult({ chart, svg: null, error: true })
       })
     return () => {
       cancelled = true
     }
-  }, [chart])
+  }, [chart, theme])
 
-  return { svg, error }
+  return result?.chart === chart ? result : NOT_DRAWN
 }
 
 export interface MermaidZoom {

@@ -2,6 +2,8 @@
 !include FileFunc.nsh
 !include LogicLib.nsh
 
+!define REOPENED_KEY "Software\ShanFlow Update"
+
 ; B-139: electron-builder's own check for a running app starts powershell.exe, which Sophos and others stop as malicious.
 ; These two macros replace it and start no program. Like the original, they look at every program in the install folder,
 ; not only ShanFlow.exe: a claude.exe or codex.exe left running there would keep its file in use.
@@ -44,9 +46,19 @@
       ${AndIf} $4 <> $7
         IntOp $R0 $R0 + 1
         !if ${_END} == 1
-          ; PROCESS_TERMINATE | SYNCHRONIZE
-          System::Call 'kernel32::OpenProcess(i 0x100001, i 0, i r4) p .r5'
+          ; PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE
+          System::Call 'kernel32::OpenProcess(i 0x101001, i 0, i r4) p .r5'
           ${If} $5 <> 0
+            ${If} $8 == "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+            ${AndIf} ${isUpdated}
+              ; for customInstall: when the last-started ShanFlow that an update ended had started
+              System::Call 'kernel32::GetProcessTimes(p r5, *l .r8, *l 0, *l 0, *l 0)'
+              ReadRegStr $9 HKCU "${REOPENED_KEY}" "started"
+              ${If} $8 L> $9
+                WriteRegStr HKCU "${REOPENED_KEY}" "started" $8
+              ${EndIf}
+              ClearErrors
+            ${EndIf}
             System::Call 'kernel32::TerminateProcess(p r5, i 1)'
             System::Call 'kernel32::WaitForSingleObject(p r5, i 5000)'
             System::Call 'kernel32::CloseHandle(p r5)'
@@ -96,6 +108,36 @@
       ${EndIf}
       Sleep 1000
     ${Loop}
+  ${EndIf}
+!macroend
+
+; #441: an update installed as ShanFlow was closed leaves it closed. If the user opens it again meanwhile, this installer
+; ends it, or the old version's uninstaller does, and the new version opens in its place. Two things show that it was
+; opened again: the app's log, which ShanFlow writes to as it starts and the one that quit wrote to last before it started
+; this installer; and the note both programs leave when they end one (#447), as it may not have written to its log yet.
+; $1 is how long after the installer's own start, in 100 ns; the first half second is left to the app that quit.
+!macro customInstall
+  ReadRegStr $6 HKCU "${REOPENED_KEY}" "started"
+  DeleteRegKey HKCU "${REOPENED_KEY}"
+  ${If} ${isUpdated}
+  ${AndIf} ${Silent}
+  ${AndIfNot} ${isForceRun}
+    StrCpy $1 0
+    ClearErrors
+    FileOpen $0 "$APPDATA\ShanFlow\logs\main.log" r
+    ${IfNot} ${Errors}
+      System::Call 'kernel32::GetFileTime(p r0, p 0, p 0, *l .r1)'
+      FileClose $0
+    ${EndIf}
+    ${If} $6 L> $1
+      StrCpy $1 $6
+    ${EndIf}
+    System::Call 'kernel32::GetProcessTimes(p -1, *l .r2, *l .r3, *l .r4, *l .r5)'
+    System::Int64Op $1 - $2
+    Pop $1
+    ${If} $1 L> 5000000
+      ${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" "--updated"
+    ${EndIf}
   ${EndIf}
 !macroend
 

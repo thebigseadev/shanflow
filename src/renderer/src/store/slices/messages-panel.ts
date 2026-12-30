@@ -22,7 +22,7 @@ function readPlacement(): MessagesPlacement {
 
 export interface MessagesPanelSlice {
   messagesPlacement: MessagesPlacement
-  messagesOut: boolean
+  messagesAt: Exclude<MessagesPlacement, 'dock'> | null
   messagesPeer: Record<string, string>
   toggleMessages(): void
   openMessages(): void
@@ -33,7 +33,7 @@ export interface MessagesPanelSlice {
 
 export const createMessagesPanelSlice: Slice<MessagesPanelSlice> = (set, get) => ({
   messagesPlacement: readPlacement(),
-  messagesOut: false,
+  messagesAt: null,
   messagesPeer: {},
 
   toggleMessages: () => {
@@ -44,20 +44,22 @@ export const createMessagesPanelSlice: Slice<MessagesPanelSlice> = (set, get) =>
   openMessages: () => {
     const s = get()
     s.showSide()
-    if (s.messagesOut) return
+    if (s.messagesAt || messagesDocked(get())) return
     log('messages.open', { at: s.messagesPlacement })
     if (s.messagesPlacement === 'dock') return s.revealFacet('messages')
     const floated = s.messagesPlacement === 'float' ? floatedFacet(s) : null
     if (floated) putFloatAway(s, floated)
-    set({ messagesOut: true })
+    set({ messagesAt: s.messagesPlacement })
   },
   closeMessages: () => {
     log('messages.close')
     if (messagesDocked(get())) get().toggleDockCollapsed()
-    set({ messagesOut: false })
+    set({ messagesAt: null })
   },
   placeMessages: (p) => {
-    if (!isMode(p) || p === get().messagesPlacement) return
+    const s = get()
+    const at = s.messagesAt ?? (messagesDocked(s) ? 'dock' : s.messagesPlacement)
+    if (!isMode(p) || p === at) return
     localStorage.setItem(STORAGE_KEY, p)
     get().closeMessages()
     set({ messagesPlacement: p })

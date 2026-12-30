@@ -2,6 +2,7 @@
 import { readdirSync } from 'fs'
 import { join } from 'path'
 import type { FrameContentBlock } from '../history/transcript-frame'
+import { isKeptCopy } from '../transcript'
 import { streamTranscriptFrames, yieldToEventLoop } from '../transcript/stream'
 import { createsRequest, isConnectorCreate, requestLinks, type Made } from './created-links'
 
@@ -27,8 +28,9 @@ async function createsIn(file: string): Promise<Made[]> {
   }
   await streamTranscriptFrames(
     file,
-    ({ message, forkedFrom, timestamp }) => {
-      if (forkedFrom || !Array.isArray(message?.content)) return
+    (frame) => {
+      const { message, forkedFrom, timestamp } = frame
+      if (forkedFrom || isKeptCopy(frame) || !Array.isArray(message?.content)) return
       if (typeof timestamp === 'string') clock = Date.parse(timestamp)
       for (const block of message.content) {
         if (block.type === 'tool_use' && creates(block)) calls.set(block.id!, clock)

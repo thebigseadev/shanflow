@@ -6,12 +6,13 @@ import { RailMenu, type MenuPos } from '../components/sidebar/RailMenu'
 import { leafName } from '../components/lib/uniqueSuffix'
 import { FileBody, paneOwnsZoom } from './FileBody'
 import { FileFindBar } from '../components/FileFindBar'
-import { isActualSize, useContentZoom } from './useContentZoom'
+import { isActualSize, useContentZoom, type ContentZoom } from './useContentZoom'
 import { ZoomBadge } from './ZoomBadge'
 import { ZoomPill } from './ImageTools'
 import type { ImageZoom } from './useImageZoom'
 import { readerFindKey, type FileReader } from './useFileReader'
 import { useGitLines } from './useGitLines'
+import { useWrapPlace } from './wrapPlace'
 import { GitWord, gitClass, gitMarkOf, gitPathTip } from '../components/lib/gitStatus'
 import { useGitFiles } from '../components/lib/useGitFiles'
 import { FacesPair } from './FacesPair'
@@ -43,23 +44,30 @@ export function ReaderFaces({ reader, rule = true }: { reader: FileReader; rule?
   return <FacesPair rendered={showsRendered(reader)} onShow={show} rule={rule} />
 }
 
-export function ReaderBody({
-  reader,
-  image,
-  imageTools,
-  onBrowse
-}: {
-  reader: FileReader
+interface BodyProps {
+  reader: PageReader
   image: ImageZoom
   imageTools?: boolean | undefined
   onBrowse?: ((path: string) => void) | undefined
+}
+
+export type PageReader = Omit<FileReader, 'setRaw' | 'setPreview' | 'isHtml' | 'isCode'>
+
+export function ReaderBody(props: BodyProps): React.JSX.Element {
+  const { content, path, raw, preview, rk, bodyRef } = props.reader
+  const zoom = useContentZoom(bodyRef, path, !paneOwnsZoom(content, rk, raw, preview))
+  return <ReaderPage {...props} zoom={zoom} />
+}
+
+export function ReaderPage({ reader, image, imageTools, onBrowse, zoom: { zoom, reset: resetZoom, style: zoomStyle }, pageFind }: BodyProps & {
+  zoom: ContentZoom
+  pageFind?: React.ReactNode
 }): React.JSX.Element {
-  const { content, path, raw, preview, rk, bodyRef, find, canFind, lineFind, wrap, toggleWrap, canWrap, stale } = reader
+  const { content, path, raw, preview, bodyRef, find, canFind, lineFind, wrap, toggleWrap, canWrap, stale } = reader
   const t = useT()
   const [menu, setMenu] = useState<MenuPos | null>(null)
   const git = useGitLines(path, stale ? undefined : content)
-  const zoomOff = paneOwnsZoom(content, rk, raw, preview)
-  const { zoom, reset: resetZoom, style: zoomStyle } = useContentZoom(bodyRef, path, !zoomOff)
+  const holdPlace = useWrapPlace(bodyRef, wrap)
   const picture = content?.kind === 'image'
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>): void => {
@@ -95,16 +103,18 @@ export function ReaderBody({
           setMenu({ x: e.clientX, y: e.clientY })
         }}
       >
-        {find.open && (
+        {(find.open || pageFind) && (
           <div className="glance-find-pin">
-            <FileFindBar
-              query={find.query}
-              count={find.count}
-              onQuery={find.setQuery}
-              onNext={find.next}
-              onPrev={find.prev}
-              onClose={find.close}
-            />
+            {pageFind || (
+              <FileFindBar
+                query={find.query}
+                count={find.count}
+                onQuery={find.setQuery}
+                onNext={find.next}
+                onPrev={find.prev}
+                onClose={find.close}
+              />
+            )}
           </div>
         )}
         <div className="glance-zoom" style={zoomStyle}>
@@ -130,6 +140,7 @@ export function ReaderBody({
               aria-checked={wrap}
               onClick={() => {
                 log('glance-wrap', { path, wrap: !wrap })
+                holdPlace()
                 toggleWrap()
               }}
             >

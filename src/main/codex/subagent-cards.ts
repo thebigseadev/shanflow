@@ -1,13 +1,15 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { firstSentence } from '@shared/codex'
 import type { ActionCard } from '@shared/protocol'
 import { classify, label } from '../tool-format'
 import type { ItemCompletion } from './cards'
-import { turnErrorMessage } from './errors'
+import { turnErrorCopy } from './errors'
 import type { SpawnItem } from './features'
 import type { CollabAgentState } from './server/protocol/v2/CollabAgentState'
 import type { CollabAgentTool } from './server/protocol/v2/CollabAgentTool'
 import type { ThreadItem } from './server/protocol/v2/ThreadItem'
 import type { Turn } from './server/protocol/v2/Turn'
+import type { TurnError } from './server/protocol/v2/TurnError'
 
 const FALLBACK_TITLE = 'Sub-agent'
 const MAX_TITLE = 80
@@ -76,12 +78,17 @@ function itemOutcomes(item: ThreadItem): ItemCompletion[] {
   })
 }
 
+function failureLabel(error: TurnError): string {
+  const { text, failure } = turnErrorCopy(error)
+  return failure === 'auth' ? firstSentence(text) : text
+}
+
 export function childTurnOutcome(childThreadId: string, last: Turn | undefined): ItemCompletion | undefined {
   switch (last?.status) {
     case 'completed':
       return done(childThreadId)
     case 'failed':
-      return failed(childThreadId, last.error ? turnErrorMessage(last.error) : 'failed')
+      return failed(childThreadId, last.error ? failureLabel(last.error) : 'failed')
     case 'interrupted':
       return interrupted(childThreadId)
     default:

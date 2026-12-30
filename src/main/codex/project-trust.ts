@@ -4,8 +4,9 @@ import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { AgentEvent } from '@shared/protocol'
 import { logger } from '../platform/logger'
+import type { FolderTrusted } from '../ports'
 import { errorCode, errorText } from './errors'
-import { trustRoots } from './options'
+import { trustConfig, trustRoots } from './options'
 import type { ConfigLayer } from './server/protocol/v2/ConfigLayer'
 import type { RpcConnection } from './server/rpc'
 
@@ -74,3 +75,8 @@ export async function configLayers(rpc: RpcConnection, cwd: string): Promise<Con
 }
 
 export const helperTrust = async (rpc: RpcConnection, cwd: string): Promise<TrustLevel> => projectTrust(cwd, await configLayers(rpc, cwd), false)
+
+export async function reopenConfig(rpc: RpcConnection, threadId: string, folderTrusted: FolderTrusted): Promise<{ config: ReturnType<typeof trustConfig> }> {
+  const { cwd } = (await rpc.request('thread/read', { threadId })).thread
+  return { config: trustConfig(cwd, folderTrusted(cwd) ? 'trusted' : await helperTrust(rpc, cwd)) }
+}

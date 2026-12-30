@@ -26,6 +26,7 @@
 .mag-content :not(pre) > code {
   border-radius: 0.28em;
   padding: 0.06em 0.3em;
+  overflow-wrap: break-word;
 }
 
 .assist pre,
@@ -49,7 +50,9 @@
 
 .mag-content pre {
   padding: 0.85em 1em;
-  font-size: calc(1em * 12 / 13);
+}
+.mag-content :is(:not(pre) > code, pre) {
+  font-size: max(calc(1em * 12 / 13), var(--fs-code));
 }
 
 .assist pre code,

@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { AgentSummary, ConfigEntry, ConfigOrigin } from '@shared/protocol'
+import type { FolderTrusted } from '../../ports'
 import type { RpcConnection } from '../server/rpc'
 import type { ConfigLayer } from '../server/protocol/v2/ConfigLayer'
 
@@ -59,7 +60,10 @@ function field(toml: string, key: string): string | undefined {
 }
 
 export class CodexAgentRoles {
-  public constructor(private readonly rpc: () => Promise<RpcConnection>) {}
+  public constructor(
+    private readonly rpc: () => Promise<RpcConnection>,
+    private readonly folderTrusted: FolderTrusted
+  ) {}
 
   public async list(cwd: string): Promise<AgentSummary[]> {
     const seen = new Set<string>()
@@ -72,8 +76,9 @@ export class CodexAgentRoles {
 
   public async custom(cwd: string): Promise<Role[]> {
     const { layers } = await (await this.rpc()).request('config/read', { cwd, includeLayers: true })
+    const trusted = this.folderTrusted(cwd)
     return (layers ?? []).flatMap((layer) => {
-      if (layer.disabledReason) return []
+      if (layer.disabledReason && !(trusted && layer.name.type === 'project')) return []
       const folder = folderOf(layer)
       return [...configRoles(layer), ...(folder ? roleFiles(folder, originOf(layer)) : [])]
     })

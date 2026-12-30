@@ -212,6 +212,8 @@ async function fire(set: StoreSet, get: StoreGet, sent: Sent): Promise<void> {
 export async function sendPrompt(set: StoreSet, get: StoreGet, typed: SendPayload): Promise<void> {
   const { sessionId: id, text, images, files, mention, force } = typed
   if (hasNothingToSend(typed) && !hasMarks(get, id)) return
+  const trusted = get().sessionTrusted(id)
+  if (trusted !== true && !(await trusted)) return
   log('send', {
     sid: id,
     force,
