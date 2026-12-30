@@ -29,6 +29,7 @@ export type CommandName = Exclude<
   | 'onTimeline'
   | 'platform'
   | 'homeDir'
+  | 'folderQuestion'
   | 'pathForFile'
   | 'onPtyData'
   | 'sendPtyInput'

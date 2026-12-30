@@ -17,8 +17,8 @@ import { goToWaiting, lastSession, renameActive, revealSession, stepWorkspace } 
 import { canStepPlace, stepPlace } from './place-nav'
 import { cmdWBlocked, overlayAbove, topCmdWSurface } from './store/surface-ladder'
 import type { PaletteScope } from './store/slices/shell'
-import { findAside, waitingLookup } from './store/aside-model'
-import { asideOpen } from './store/aside-selectors'
+import { asideEsc } from './store/aside-esc'
+import { openPopover } from './store/popover'
 import { KeyRouter, commandFor, type Binding, type Bindings } from './shortcuts/router'
 import { regionBindings } from './shortcuts/regions'
 import { findBindings } from './shortcuts/find'
@@ -49,13 +49,8 @@ export const escLadder: Array<(s: AppState, e: KeyboardEvent) => boolean> = [
   (s, e) => !!s.magnify && closed(e, 'closeMagnify', s.closeMagnify),
   (s, e) => s.settingsOpen && closed(e, 'closeSettings', s.closeSettings),
   (s, e) => {
-    const sid = s.activeId
-    const st = sid ? s.asides[sid] : undefined
-    if (!sid || !st || !asideOpen(s)) return false
-    const card = st.page.at === 'aside' ? waitingLookup(findAside(st, st.page.id)) : undefined
-    if (card) return closed(e, 'declineAsideLookup', () => s.answerAsideLookup(sid, card.id, 'deny'))
-    if (st.page.at === 'new' && !st.draft.trim() && st.list.length) return closed(e, 'leaveNewAside', s.leaveNewAside)
-    return closed(e, 'toggleAsides', s.toggleAsides)
+    const step = asideEsc(s)
+    return !!step && closed(e, step.action, step.run)
   },
   (s, e) => !!s.rowSel && closed(e, 'clearRowSel', () => s.setRowSel(null)),
   (s, e) => s.agentStack.length > 0 && closed(e, 'popAgent', () => s.popAgentTo(s.agentStack.length - 2)),
@@ -197,7 +192,7 @@ export function dispatchKey(e: KeyboardEvent, s: AppState): void {
 
 function disarmOnLeave(s: AppState): void {
   const id = s.escStopFor
-  if (id && (s.activeId !== id || !turnRunning(s, id))) s.disarmEscStop()
+  if (id && (s.activeId !== id || !turnRunning(s, id) || openPopover(s))) s.disarmEscStop()
 }
 
 export function useGlobalShortcuts(): void {

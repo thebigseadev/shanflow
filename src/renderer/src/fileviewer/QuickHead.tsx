@@ -9,6 +9,7 @@ export function QuickHead({
   title,
   actions,
   copyText,
+  write,
   copyPath,
   toFiles,
   onOpen,
@@ -17,6 +18,7 @@ export function QuickHead({
   title: ReactNode
   actions?: ReactNode | undefined
   copyText?: (() => string) | undefined
+  write?: ((text: string) => Promise<boolean>) | undefined
   copyPath?: string | undefined
   toFiles: boolean
   onOpen: () => void
@@ -28,7 +30,7 @@ export function QuickHead({
       {title}
       <span className="qv-acts">
         {actions}
-        {copyText && <CopyIcon key={`text:${copyPath}`} name={t('files.quick.copy')} get={copyText} icon={<Copy />} />}
+        {copyText && <CopyIcon key={`text:${copyPath}`} name={t('files.quick.copy')} get={copyText} write={write} icon={<Copy />} />}
         {copyPath && <CopyIcon key={`path:${copyPath}`} name={t('files.quick.copyPath')} get={() => copyPath} icon={<CopyPath />} />}
         <button
           className="qv-ico"
@@ -49,9 +51,16 @@ export function QuickHead({
   )
 }
 
-function CopyIcon({ name, get, icon }: { name: string; get: () => string; icon: ReactNode }): React.JSX.Element {
+interface CopyIconProps {
+  name: string
+  get: () => string
+  write?: ((text: string) => Promise<boolean>) | undefined
+  icon: ReactNode
+}
+
+function CopyIcon({ name, get, write, icon }: CopyIconProps): React.JSX.Element {
   const t = useT()
-  const { copied, copy } = useCopyFeedback(get)
+  const { copied, copy } = useCopyFeedback(get, undefined, write)
   const tip = copied ? t('common.copied') : name
   return (
     <button className="qv-ico" data-tip={tip} aria-label={tip} onClick={copy}>

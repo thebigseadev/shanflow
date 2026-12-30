@@ -20,6 +20,8 @@ const has = (roots: Iterable<string> | undefined, root: string): boolean => [...
 
 const isPlayground = (path: string): boolean => samePath(path, nativeRealpathOr(playgroundPath(homedir(), process.platform)))
 
+export type FolderTrustRules = Pick<FolderTrust, keyof FolderTrust>
+
 export class FolderTrust {
   private readonly asked = new Map<string, OnYes>()
   private readonly newSessionRoots = new Set<string>()

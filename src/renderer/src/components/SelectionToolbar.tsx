@@ -11,7 +11,7 @@ import { Copy, QuoteMark, AskAside } from './icons'
 import { trace } from './lib/trace'
 import { selectedText } from './thread/prose/webCopy'
 import { copySelection, selectionFormats, type CopyFormat } from './thread/prose/selection-copy'
-import { codeAlone } from './thread/prose/selection-model'
+import { codeAlone, inEnlargedReply } from './thread/prose/selection-model'
 import { CopyAs } from './thread/prose/CopyAs'
 import { endInAnswer, followSelectAll, noteCaret, selectWhole } from './thread/prose/select-turn'
 import type { MessageKey } from '@shared/i18n'
@@ -19,9 +19,9 @@ import { useT } from '../i18n'
 
 const log = trace('app')
 
-type SelSurface = 'thread' | 'file' | 'changes' | 'aside'
+type SelSurface = 'thread' | 'file' | 'changes' | 'aside' | 'enlarged'
 type Verb = 'copy' | 'quote' | 'ask'
-type Sel = { text: string; range: Range; rich: boolean; rect: DOMRect; surface: SelSurface; done?: Verb; message?: AsideMessageRef }
+type Sel = { text: string; range: Range; spoken: boolean; rich: boolean; rect: DOMRect; surface: SelSurface; done?: Verb; message?: AsideMessageRef }
 
 const DONE: Record<Verb, MessageKey> = { copy: 'common.copied', quote: 'chrome.sel.quoted', ask: 'chrome.sel.opened' }
 
@@ -30,7 +30,12 @@ function selectionSurface(anchor: Element, focus: Element): SelSurface | null {
   if (anchor.closest('.thread .col') && focus.closest('.thread .col')) return 'thread'
   if (anchor.closest('.glance-body') && focus.closest('.glance-body')) return 'file'
   if (anchor.closest('.review-diff') && focus.closest('.review-diff')) return 'changes'
+  if (anchor.closest('.mag-content[data-reply]') && focus.closest('.mag-content')) return 'enlarged'
   return null
+}
+
+function inMessage(surface: SelSurface, range: Range): boolean {
+  return surface === 'file' ? inEnlargedReply(range) : surface !== 'changes'
 }
 
 function turnMessage(turnEl: HTMLElement | null): AsideMessageRef | undefined {
@@ -60,14 +65,21 @@ export function threadSelection(): Sel | null {
   const turnEl = surface === 'thread' ? a.closest<HTMLElement>('.turn') : null
   const message = turnMessage(turnEl)
   const range = sel.getRangeAt(0).cloneRange()
+  const spoken = inMessage(surface, range)
   return {
     text,
     range,
-    rich: (surface === 'thread' || surface === 'aside') && !codeAlone(range),
+    spoken,
+    rich: spoken && !codeAlone(range),
     rect: range.getBoundingClientRect(),
     surface,
     ...(message ? { message } : {})
   }
+}
+
+function barSelection(): Sel | null {
+  const s = threadSelection()
+  return s?.surface === 'enlarged' ? null : s
 }
 
 const copySel = (s: Sel, format: CopyFormat): Promise<boolean> =>
@@ -75,10 +87,8 @@ const copySel = (s: Sel, format: CopyFormat): Promise<boolean> =>
 
 function onCopyEvent(e: ClipboardEvent): void {
   const s = threadSelection()
-  if (!s || !e.clipboardData || (s.surface !== 'thread' && s.surface !== 'aside')) return
-  const f = s.rich ? selectionFormats(s.range) : null
-  e.clipboardData.setData('text/plain', f ? f.markdown : s.text)
-  if (f) e.clipboardData.setData('text/html', f.html)
+  if (!s?.spoken || !e.clipboardData) return
+  e.clipboardData.setData('text/plain', (s.rich && selectionFormats(s.range)?.plain) || s.text)
   e.preventDefault()
 }
 
@@ -127,7 +137,7 @@ export function SelectionToolbar() {
   }, [sel])
 
   useEffect(() => {
-    const reposition = () => setSel((cur) => (cur && !held.current ? threadSelection() : cur))
+    const reposition = () => setSel((cur) => (cur && !held.current ? barSelection() : cur))
     const inMenu = (e: MouseEvent): boolean =>
       e.target instanceof Element && !!e.target.closest('.sel-menu, .sel-formats')
     let pressed = false
@@ -139,7 +149,7 @@ export function SelectionToolbar() {
       endInAnswer()
       noteCaret(true)
       if (inMenu(e)) return
-      setTimeout(() => setSel(threadSelection()), 0)
+      setTimeout(() => setSel(barSelection()), 0)
     }
     const onMouseDown = (e: MouseEvent) => {
       pressed = true
@@ -147,10 +157,10 @@ export function SelectionToolbar() {
     }
     const onSelChange = () => {
       if (followSelectAll(pressed)) {
-        setSel(threadSelection())
+        setSel(barSelection())
         return
       }
-      setSel((cur) => (cur && !held.current && !threadSelection() ? null : cur))
+      setSel((cur) => (cur && !held.current && !barSelection() ? null : cur))
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || isComposing(e)) return
@@ -166,13 +176,13 @@ export function SelectionToolbar() {
         const s = threadSelection()
         if (s) {
           e.preventDefault()
-          void copySel(s, 'formatted')
+          void copySel(s, 'plain')
           setSel(null)
         }
       }
       if (keyLetter(e) === 'a' && selectWhole(e.target)) {
         e.preventDefault()
-        setSel(threadSelection())
+        setSel(barSelection())
       }
     }
     document.addEventListener('mouseup', onMouseUp)
@@ -227,12 +237,12 @@ export function SelectionToolbar() {
         className={cls('copy')}
         data-tip={t('common.copy')}
         data-key={keyText({ code: 'KeyC', accel: true })}
-        onClick={verb('copy', () => void copySel(sel, 'formatted'))}
+        onClick={verb('copy', () => void copySel(sel, 'plain'))}
       >
         <Copy />
         {label('copy', t('common.copy'))}
       </button>
-      {sel.rich && !sel.done && <CopyAs pick={(format) => verb('copy', () => void copySel(sel, format))()} />}
+      {sel.rich && sel.surface !== 'file' && !sel.done && <CopyAs pick={(format) => verb('copy', () => void copySel(sel, format))()} />}
       <button
         type="button"
         className={cls('quote')}

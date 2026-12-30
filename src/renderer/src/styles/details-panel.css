@@ -313,7 +313,7 @@ button.dtl-row[aria-expanded='true'] {
 }
 
 .ladder-popover.dtl-surface {
-  width: 360px;
+  --pop-w: 360px;
 }
 .ladder-dock.full.dtl-surface .dtl-body {
   width: 100%;

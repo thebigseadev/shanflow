@@ -8,6 +8,7 @@ import { trace } from '../lib/trace'
 import { heldTip } from './heldTip'
 import { browserFocused } from './browserFocus'
 import { stepPlace } from '../../place-nav'
+import { closePopover, openPopover } from '../../store/popover'
 import { overlayAbove } from '../../store/surface-ladder'
 
 const log = trace('app')
@@ -64,11 +65,11 @@ function pageEsc(s: AppState): void {
 }
 
 function leaveOverlay(s: AppState): boolean {
-  const popped = s.browserPop && s.activeId
-  if (s.browserFull) s.setBrowserFull(false)
+  const popover = openPopover(s)
+  if (popover) closePopover(s, popover)
+  else if (s.browserFull) s.setBrowserFull(false)
   else if (s.browserFloat) s.closeBrowser()
-  else if (popped) s.showBrowserPage(popped, null)
-  return s.browserFull || s.browserFloat || !!popped
+  return s.browserFull || s.browserFloat || !!popover
 }
 
 export const browserBindings: Bindings<AppState> = {

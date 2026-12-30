@@ -50,9 +50,9 @@ export function CopyAs({ pick }: { pick: (format: CopyFormat) => void }) {
       </button>
       {pos && (
         <RailMenu pos={pos} onClose={close} className="ctx-menu sel-formats" alsoInside={[ref]}>
-          {row('formatted', t('chrome.sel.copyFormatted'), keyText({ code: 'KeyC', accel: true }))}
+          {row('plain', t('chrome.sel.copyPlain'), keyText({ code: 'KeyC', accel: true }))}
+          {row('formatted', t('chrome.sel.copyFormatted'))}
           {row('markdown', t('chrome.sel.copyMarkdown'))}
-          {row('plain', t('chrome.sel.copyPlain'))}
         </RailMenu>
       )}
     </>

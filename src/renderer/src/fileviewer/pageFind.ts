@@ -42,7 +42,7 @@ export function usePageFind(root: RefObject<HTMLElement | null>, text: string | 
   useEffect(() => {
     const el = root.current
     const rescan = (): void => {
-      ranges.current = el && open && query ? findRanges(el, query, BAR) : []
+      ranges.current = el && open && query ? findRanges(el, query, `${BAR}, .katex-mathml`) : []
       setTotal(ranges.current.length)
       paint(Math.min(at.current, ranges.current.length - 1))
     }

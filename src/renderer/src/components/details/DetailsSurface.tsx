@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useStore } from '../../store'
-import { overlayAbove } from '../../store/surface-ladder'
+import { escYields } from '../../store/surface-ladder'
 import { PlacementShell } from '../lib/placement/PlacementShell'
 import type { InWindowPlacement, PlacementMode } from '../lib/placement/mode'
 import { DetailsPanel } from './DetailsPanel'
@@ -8,7 +8,7 @@ import { useT } from '../../i18n'
 
 const MODES: PlacementMode[] = ['popover', 'float', 'dock', 'full']
 
-const aboveDetails = (): boolean => overlayAbove(useStore.getState()) || !!document.querySelector('.dtl-beside')
+const aboveDetails = (at: PlacementMode): boolean => escYields(useStore.getState(), at) || !!document.querySelector('.dtl-beside')
 
 export function DetailsSurface({ placement }: { placement: InWindowPlacement }): React.JSX.Element {
   const sessionId = useStore((s) => s.activeId)
@@ -30,7 +30,7 @@ export function DetailsSurface({ placement }: { placement: InWindowPlacement }):
       closeInDock
       onClose={close}
       closeTitle={t('common.close')}
-      overlayAbove={aboveDetails}
+      overlayAbove={() => aboveDetails(placement)}
     >
       {sessionId ? (
         <DetailsPanel sessionId={sessionId} />

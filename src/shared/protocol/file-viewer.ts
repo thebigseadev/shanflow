@@ -7,6 +7,7 @@ export interface InlineDoc {
   id: string
   text?: string | undefined
   dataUrl?: string | undefined
+  reply?: boolean | undefined
 }
 
 export interface ViewerProject {
@@ -51,6 +52,7 @@ export interface FileContent {
   dataUrl?: string
   lang?: string
   line?: number
+  reply?: boolean | undefined
 }
 
 export interface FindInPageOptions {

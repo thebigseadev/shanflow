@@ -94,10 +94,6 @@ function addFormula(context: CompileContext, token: Token, own: Record<string, s
 }
 
 function formulaInLine(this: CompileContext, token: Token): void {
-  addFormula(this, token, {})
-}
-
-function formulaInScroller(this: CompileContext, token: Token): void {
   const stack = this.stack as MdastNode[]
   const at = stack.findLastIndex((n) => n.type === 'paragraph' || n.type === 'heading')
   const inItem = stack[at - 1]?.type === 'listItem' && stack[at]!.type === 'paragraph'
@@ -121,14 +117,13 @@ function formulaOpenOwnLine(this: CompileContext, token: Token): void {
 }
 
 const TREE = { exit: { formulaInLine, formulaOwnLine, formulaOpenInLine, formulaOpenOwnLine } } as FromMarkdown
-const SCROLLING_TREE = { exit: { ...TREE.exit, formulaInLine: formulaInScroller } } as FromMarkdown
 
 interface Processor {
   data: () => { micromarkExtensions?: Extension[]; fromMarkdownExtensions?: FromMarkdown[] }
   parser: (text: string, file: unknown) => unknown
 }
 
-export function remarkFormulas(this: unknown, { live = false, copy = false }: { live?: boolean; copy?: boolean } = {}): void {
+export function remarkFormulas(this: unknown, { live = false }: { live?: boolean } = {}): void {
   const processor = this as Processor
   const parse = processor.parser
   let source = ''
@@ -138,5 +133,5 @@ export function remarkFormulas(this: unknown, { live = false, copy = false }: { 
   }
   const data = processor.data()
   ;(data.micromarkExtensions ??= []).push(syntax(() => source, live))
-  ;(data.fromMarkdownExtensions ??= []).push(copy ? TREE : SCROLLING_TREE)
+  ;(data.fromMarkdownExtensions ??= []).push(TREE)
 }

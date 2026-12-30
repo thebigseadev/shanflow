@@ -1,8 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { PlacementMode } from '../components/lib/placement/mode'
 import type { State } from './types'
-import { asideOpen } from './aside-selectors'
+import { asideAt } from './aside-selectors'
 import { filesFileDocked, messagesShown, tasksOnScreen } from './dock-visibility'
 import { lastTouched } from './last-touched'
+import { closePopover, openPopover } from './popover'
 
 export type SurfaceId =
   | 'quitSheet'
@@ -11,6 +13,8 @@ export type SurfaceId =
   | 'smartRunPopup'
   | 'commandPalette'
   | 'glance'
+  | 'popoverItem'
+  | 'popover'
   | 'item'
   | 'review'
   | 'filesFile'
@@ -47,14 +51,16 @@ export const SURFACE_LADDER: readonly SurfaceRung[] = [
   { id: 'worktreeForm', isOpen: (s) => s.wtNaming != null, overlay: true, close: (s) => s.endWorktreeName() },
   { id: 'commandPalette', isOpen: (s) => s.commandPalette, overlay: true, close: (s) => s.closeCommandPalette() },
   { id: 'glance', isOpen: (s) => s.glance != null, overlay: true, close: (s) => s.closeGlance() },
+  { id: 'magnify', isOpen: (s) => s.magnify != null, overlay: true, close: (s) => s.closeMagnify() },
+  { id: 'settings', isOpen: (s) => s.settingsOpen, overlay: true, close: (s) => s.closeSettings() },
+  { id: 'popoverItem', isOpen: (s) => itemInPopover(s) != null, overlay: false, close: (s) => itemInPopover(s)!() },
+  { id: 'popover', isOpen: (s) => openPopover(s) != null, overlay: false, close: (s) => closePopover(s, openPopover(s)!) },
   { id: 'item', isOpen: (s) => itemCloser(s) != null, overlay: false, close: (s) => itemCloser(s)!() },
   { id: 'review', isOpen: onSide((s) => s.reviewDocked), overlay: false, close: (s) => s.hideChanges() },
   { id: 'filesFile', isOpen: filesFileDocked, overlay: false, close: (s) => s.hideFiles() },
   { id: 'browser', isOpen: (s) => s.browserFull || s.browserFloat, overlay: false, close: (s) => s.closeBrowser() },
-  { id: 'magnify', isOpen: (s) => s.magnify != null, overlay: true, close: (s) => s.closeMagnify() },
-  { id: 'settings', isOpen: (s) => s.settingsOpen, overlay: true, close: (s) => s.closeSettings() },
-  { id: 'asides', isOpen: asideOpen, overlay: true, close: (s) => s.toggleAsides() },
-  { id: 'agent', isOpen: (s) => s.agentStack.length > 0 && tasksOnScreen(s), overlay: true, close: (s) => s.closeTasks() },
+  { id: 'asides', isOpen: (s) => asideAt(s) === 'float', overlay: true, close: (s) => s.toggleAsides() },
+  { id: 'agent', isOpen: (s) => s.agentStack.length > 0 && tasksOnScreen(s) && s.tasksAt !== 'popover', overlay: true, close: (s) => s.closeTasks() },
   { id: 'changesOut', isOpen: (s) => s.reviewFull || s.reviewFloat, overlay: false, close: (s) => s.hideChanges() },
   { id: 'filesOut', isOpen: (s) => s.filesAt != null, overlay: false, close: (s) => s.hideFiles() },
   { id: 'terminalOut', isOpen: (s) => s.termAt === 'float' || s.termAt === 'full', overlay: false, close: (s) => s.closeTerminalTool() },
@@ -84,6 +90,8 @@ function itemCloser(s: State): (() => void) | null {
   return (tool && ITEM_CLOSERS[tool]?.(s)) || null
 }
 
+const itemInPopover = (s: State): (() => void) | null => (lastTouched()?.closest('.ladder-popover') ? itemCloser(s) : null)
+
 export function topCmdWSurface(s: State): { id: SurfaceId; close(): void } | null {
   const rung = SURFACE_LADDER.find((r) => r.close && r.isOpen(s))
   return rung ? { id: rung.id, close: () => rung.close!(s) } : null
@@ -97,3 +105,7 @@ export function overlayAbove(s: State, below?: SurfaceId): boolean {
   const end = below ? SURFACE_LADDER.findIndex((r) => r.id === below) : SURFACE_LADDER.length
   return SURFACE_LADDER.slice(0, end).some((r) => r.overlay && r.isOpen(s))
 }
+
+export const sheetOverPopover = (s: State): boolean => overlayAbove(s, 'popover') || s.smartRunPopup != null
+
+export const escYields = (s: State, at: PlacementMode): boolean => (at === 'popover' ? s.sideHidden || sheetOverPopover(s) : overlayAbove(s))

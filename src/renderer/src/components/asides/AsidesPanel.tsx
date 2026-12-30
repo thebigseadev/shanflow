@@ -3,6 +3,8 @@ import { useEffect, type ReactNode } from 'react'
 import { useStore } from '../../store'
 import type { AsidePage, AsideState } from '../../store/types'
 import { CLOSED_ASIDES, findAside } from '../../store/aside-model'
+import { asideEsc } from '../../store/aside-esc'
+import { sheetOverPopover } from '../../store/surface-ladder'
 import { trace } from '../lib/trace'
 import { PlacementShell } from '../lib/placement/PlacementShell'
 import type { PlacementMode } from '../lib/placement/mode'
@@ -48,7 +50,12 @@ function useAsidesLifecycle(sessionId: string): void {
   }, [sessionId])
 }
 
-const escInKeymap = (): boolean => true
+const escHeld = (at: AsidePlacement): boolean => at !== 'popover' || sheetOverPopover(useStore.getState())
+const popoverEsc = (inside: boolean): void => {
+  const s = useStore.getState()
+  if (inside) asideEsc(s)!.run()
+  else s.toggleAsides()
+}
 
 function AsidesBody({ sessionId, st, page, stop, slide }: { sessionId: string; st: AsideState; page: AsidePage; stop: ListStop; slide: ReactNode }) {
   const aside = page.at === 'aside' ? findAside(st, page.id) : undefined
@@ -117,7 +124,8 @@ export function AsidesPanel({ sessionId, placement }: { sessionId: string; place
       closeInDock
       onClose={toggleAsides}
       closeTitle={t('common.close')}
-      overlayAbove={escInKeymap}
+      overlayAbove={() => escHeld(placement)}
+      onPopoverEscape={popoverEsc}
     >
       <AsidesBody sessionId={sessionId} st={st} page={page} stop={stop} slide={lt.slide} />
       {probe}

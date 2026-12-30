@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import type { Project } from '@shared/protocol'
 import { playgroundPath } from '@shared/playground'
 import { logger } from '../../platform/logger'
-import type { FolderTrust } from '../../session/folder-trust'
+import type { FolderTrustRules } from '../../session/folder-trust'
 import type { HandlerContext, HandlersFor } from '../handler-context'
 import { closeFileViewerOf, renameFilesProject } from '../../windows/file-viewer-window'
 import { sendReviewNames } from '../../windows/review-window'
@@ -86,7 +86,7 @@ export function projectHandlers(
   | 'listProjectLinks'
   | 'setProjectLinks'
 > {
-  const trust = (): FolderTrust => ctx.manager.projectAdmin.trust
+  const trust = (): FolderTrustRules => ctx.manager.projectAdmin.trust
   const list = (path: string, root?: string): Promise<Project> => listProject(ctx, path, root)
   return {
     listProjects: () => ctx.manager.projectAdmin.listProjects(),

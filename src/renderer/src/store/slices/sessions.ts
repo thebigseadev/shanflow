@@ -14,6 +14,7 @@ import type {
 import type { ComposerDoc, HeldFile, State, ThreadItem, View } from '../types'
 import type { StoreApi } from 'zustand'
 import type { HistoryGap } from '../thread-reconcile'
+import { returnToComposer } from '../composer-return'
 import { forgetSessions } from '../forget-sessions'
 import { draftsOf } from '../saved-drafts'
 import { keptIds } from '../kept-ids'
@@ -167,6 +168,7 @@ export const createSessionsSlice: Slice<SessionsSlice> = (set, get, store) => ({
   addSessionDir: async (id, path) => {
     const added = await api.addSessionDir(id, path)
     if (added && (!added.ask || (await answered(get, added.ask)))) setExtraDirs(set, id, added.dirs)
+    else if (added && path) returnToComposer(get, id, { text: `/add-dir ${path}` })
   },
   removeSessionDir: async (id, dir) => setExtraDirs(set, id, await api.removeSessionDir(id, dir)),
   addNewDir: async () => {

@@ -9,6 +9,8 @@ import { MAGNIFY_SIZES } from '../../../store/types'
 import { Close } from '../../icons'
 import { MarkdownText } from '../MarkdownText'
 import { OpenImageContext } from './MdImage'
+import { plainReply } from './copyReply'
+import { plainSelection } from './selection-copy'
 import { selectedText } from './webCopy'
 import { threadImages } from '../../lib/threadImages'
 import { magnifiableMessages, magnifyStep } from '../hooks/useMagnify'
@@ -116,6 +118,11 @@ function Sheet({ sessionId, who, text, id }: Magnified) {
     }
   }
 
+  const copyPlain = async (): Promise<void> => {
+    const sel = va.selection()
+    await copyText(va.withSource(sel ? plainSelection(sel) : await plainReply(text)))
+  }
+
   const toAside = (put: (text: string) => void) => (text: string): void => {
     put(text)
     closeMagnify()
@@ -154,7 +161,7 @@ function Sheet({ sessionId, who, text, id }: Magnified) {
           <ViewActionBar
             va={va}
             verbs={[
-              { verb: 'copy', title: t('common.copy'), run: copyText },
+              { verb: 'copy', title: t('common.copy'), run: who === 'user' ? copyText : () => void copyPlain() },
               { verb: 'quote', title: t('thread.magnify.quote'), run: who === 'aside' ? toAside(quoteInAside) : quoteToComposer },
               {
                 verb: 'aside',
@@ -209,7 +216,7 @@ function Sheet({ sessionId, who, text, id }: Magnified) {
           </button>
         </div>
         <div className="mag-scroll" ref={scrollRef}>
-          <div className="mag-content" style={{ fontSize: MAGNIFY_SIZES[sizeIdx] }}>
+          <div className="mag-content" data-reply={who === 'user' ? undefined : ''} style={{ fontSize: MAGNIFY_SIZES[sizeIdx] }}>
             <OpenImageContext.Provider value={threadImages}>
               <MarkdownText text={text} formulas={who !== 'user'} />
             </OpenImageContext.Provider>

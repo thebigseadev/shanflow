@@ -49,6 +49,7 @@ export type Platform = 'darwin' | 'win32' | 'linux'
 export interface CoreApi {
   readonly platform: Platform
   readonly homeDir: string
+  readonly folderQuestion: boolean
   pathForFile(file: File): string
 
   rendererReady(): Promise<void>

@@ -3,7 +3,7 @@ import type { RequestScope, Session } from '@shared/protocol'
 import { yieldToEventLoop } from '../transcript/stream'
 import type { Made } from './created-links'
 
-const COUNTING_RULES = 1
+const COUNTING_RULES = 2
 const ENOUGH = 20
 
 export interface Ledger {

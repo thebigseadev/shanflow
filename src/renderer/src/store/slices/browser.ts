@@ -3,6 +3,7 @@ import { bySession } from '../../components/browser/state/pages'
 import type { ChromeExtensionStatus, InAppPlacement } from '@shared/protocol'
 import type { State } from '../types'
 import { browserOnScreen, browserShownId, panelOpen } from '../dock-visibility'
+import { popoverHeld } from '../popover'
 import { browserSlot } from '../../components/browser/browserSlot'
 import type { EventHandlers, EventOf, Slice, StoreGet, StoreSet } from './kit'
 import { createExtensionAskSlice, extensionAskEvents, type ExtensionAskSlice } from './extension-ask'
@@ -149,7 +150,7 @@ function revealPage(set: StoreSet, s: State, e: EventOf<'browser.reveal'>): void
     if (s.activeId === sessionId && browserOnScreen(s)) s.showBrowserPage(sessionId, pageId)
     return
   }
-  if (s.activeId === sessionId && s.view === 'session') return showAgentPage(s, sessionId, pageId)
+  if (s.activeId === sessionId && s.view === 'session') return showAgentPage(set, s, e)
   set({ browserDue: { ...s.browserDue, [sessionId]: pageId } })
 }
 
@@ -158,11 +159,12 @@ export function showDueBrowser(set: StoreSet, get: StoreGet, sessionId: string):
   if (!pageId) return
   set({ browserDue })
   const held = get().browserPages[sessionId]?.some((p) => p.id === pageId && p.control === 'agent')
-  if (held) showAgentPage(get(), sessionId, pageId)
+  if (held) showAgentPage(set, get(), { sessionId, pageId })
 }
 
-function showAgentPage(s: State, sessionId: string, pageId: string): void {
+function showAgentPage(set: StoreSet, s: State, { sessionId, pageId }: { sessionId: string; pageId: string }): void {
   if (inWindow(s, sessionId) || browserOnScreen(s)) return
+  if (popoverHeld(s)) return set({ browserDue: { ...s.browserDue, [sessionId]: pageId } })
   if (s.sideHidden) s.showSide()
   if (!s.browserPop) s.showBrowserPage(sessionId, pageId)
   if (s.placements.browser === 'dock' && !s.browserPop) revealBrowser(s)

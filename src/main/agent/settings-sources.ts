@@ -56,7 +56,7 @@ export async function readSandboxSources(cwd: string): Promise<SandboxSources> {
     ({ source, settings }) => (source === 'managed' || source === 'flag') && PINNABLE.some((k) => settings.sandbox?.[k] !== undefined)
   )
   const held = await settingsUntilTrusted(cwd)
-  return { effective: held ? await sandboxOnlyTightened(cwd, held) : effective.sandbox, pinned }
+  return { effective: held ? await sandboxOnlyTightened(cwd, held.kept) : effective.sandbox, pinned }
 }
 
 export async function readRuleSources(cwd: string, withProject: boolean): Promise<RuleSource[]> {

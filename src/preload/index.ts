@@ -8,6 +8,7 @@ import {
   type PreloadNonCommand,
   type Platform
 } from '@shared/protocol'
+import { folderQuestionOn } from '@shared/folder-question'
 import { allBrowserCommands } from './browser'
 import { boardCommands } from './board'
 import { sessionMapCommands } from './session-map'
@@ -43,6 +44,7 @@ const platform: Platform =
 const api: { [K in CommandName]: BridgeFn<K> } & PreloadNonCommand = {
   platform,
   homeDir: process.env.HOME ?? process.env.USERPROFILE ?? '',
+  folderQuestion: folderQuestionOn(process.env),
   pathForFile: (file: File) => webUtils.getPathForFile(file),
   rendererReady: command('rendererReady'),
   confirmQuit: command('confirmQuit'),

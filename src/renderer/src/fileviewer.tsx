@@ -8,6 +8,7 @@ import { initI18n } from './i18n'
 import { loadKeyboardLayout } from './components/lib/chords'
 import { runMenuCommands } from './shortcuts/window-bindings'
 import { restoreToolWidths } from './components/lib/placement/widths'
+import { bindWebLinkCopy } from './components/thread/prose/webCopy'
 import '@fontsource-variable/instrument-sans'
 import '@fontsource-variable/jetbrains-mono'
 import './index.css'
@@ -22,6 +23,7 @@ restoreToolWidths()
 trace('app')('boot', { window: 'fileviewer' })
 loadKeyboardLayout()
 runMenuCommands()
+bindWebLinkCopy()
 document.documentElement.dataset.platform = window.api.platform
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

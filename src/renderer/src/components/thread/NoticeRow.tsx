@@ -116,9 +116,26 @@ function AuthNotice({ id, message, engine, reason }: { reason: AuthReason | unde
   return kind ? <SignInCard id={id} kind={kind} message={message} /> : <ContextNotice {...ownHead(message)} />
 }
 
+const READABLE: Partial<Record<string, MessageKey>> = {
+  'permissions.allow': 'thread.notice.ignoredAllowRules',
+  hooks: 'thread.notice.ignoredHooks',
+  sandbox: 'thread.notice.ignoredSandbox',
+  skillShellLines: 'thread.notice.ignoredShellLines',
+  enableAllProjectMcpServers: 'thread.notice.ignoredAllServers'
+}
+
+function ignoredName(t: ReturnType<typeof useT>, { name, server }: IgnoredSetting): string {
+  const key = READABLE[name]
+  if (key) return t(key)
+  return server ? `${name} (${server})` : name
+}
+
+const namesOneThing = ({ name }: IgnoredSetting): boolean => !READABLE[name] || name === 'enableAllProjectMcpServers'
+
 export function ignoredDetail(t: ReturnType<typeof useT>, settings: IgnoredSetting[]): string {
-  const names = settings.map(({ name, server }) => (server ? `${name} (${server})` : name)).join(', ')
-  return t('thread.notice.settingsIgnoredDetail', { names })
+  const names = settings.map((s) => ignoredName(t, s)).join(', ')
+  if (!settings[0]?.untrusted) return t('thread.notice.settingsIgnoredDetail', { names })
+  return t('thread.notice.settingsUntrustedDetail', { names, count: settings.length === 1 && namesOneThing(settings[0]) ? 1 : 2 })
 }
 
 export function NoticeRow({ id, notice }: { id: string; notice: ThreadNotice }) {

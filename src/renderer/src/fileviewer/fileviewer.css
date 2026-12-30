@@ -754,6 +754,9 @@
 .fv-md > :is(ul, ol) > li:last-child > :last-child > li:last-child {
   margin-bottom: 0;
 }
+.fv-md.of-reply :is([data-footnotes] > h2, [data-footnote-backref]) {
+  display: none;
+}
 .fv-md pre {
   margin: 0 0 12px;
 }

@@ -2,7 +2,7 @@
 import { useEffect } from 'react'
 import { useStore } from '../../store'
 import { messagesOnScreen } from '../../store/dock-visibility'
-import { overlayAbove } from '../../store/surface-ladder'
+import { escYields } from '../../store/surface-ladder'
 import { MESSAGES_MODES, type MessagesPlacement } from '../../store/slices/messages-panel'
 import { useT } from '../../i18n'
 import { IconButton } from '../controls'
@@ -85,7 +85,7 @@ function SessionMessages({ sessionId, placement }: { sessionId: string; placemen
       closeInDock
       onClose={closeMessages}
       closeTitle={t('common.close')}
-      overlayAbove={() => overlayAbove(useStore.getState())}
+      overlayAbove={() => escYields(useStore.getState(), placement)}
     >
       {conversations?.length === 0 && !peerId ? (
         <NoMessages />

@@ -2,6 +2,8 @@
 import type { StoreApi } from 'zustand'
 import type { PanelFacet, State } from './types'
 import { dockedFacet, floatedFacet, fullFacets, reviewDockShown } from './dock-visibility'
+import { memoryDecides, openPanel } from './panel-places'
+import { closePopover, popoversShown } from './popover'
 import { TOOL_IDS, type ToolId } from './tool-slot'
 
 const isTool = (f: string): f is ToolId => (TOOL_IDS as readonly string[]).includes(f)
@@ -35,10 +37,21 @@ function fullGivesWay(s: State, prev: State): void {
   if (float && !newFloat && float !== came) putFloatAway(s, float)
 }
 
+function popoverGivesWay(s: State, prev: State): void {
+  const over = popoversShown(s)
+  if (!over.length) return
+  const was = popoversShown(prev)
+  const panel = openPanel(s)
+  const opened = panel?.tool !== openPanel(prev)?.tool ? panel?.tool : s.termBottom && !prev.termBottom ? 'terminal' : null
+  const newest = over.find((t) => !was.includes(t)) ?? opened
+  if (newest) for (const t of over) if (t !== newest) closePopover(s, t)
+}
+
 export function bindSideSlot(store: Pick<StoreApi<State>, 'subscribe'>): void {
   store.subscribe((s, prev) => {
-    if (s.activeId !== prev.activeId) return
+    if (s.activeId !== prev.activeId || memoryDecides()) return
     fullGivesWay(s, prev)
+    popoverGivesWay(s, prev)
     const float = floatedFacet(s)
     const dock = dockedFacet(s)
     if (!float || !dock) return

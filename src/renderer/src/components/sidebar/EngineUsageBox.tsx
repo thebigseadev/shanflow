@@ -70,7 +70,7 @@ export function EngineUsageBox(): React.JSX.Element | null {
 
   const line = lineMeters(shown.rows)
   const folded = hotNames(engines, multi, line)[0]
-  const row = <LimitLine meters={line} note={shown.note} engine={shown.engine} named={multi} age={shown.age} />
+  const row = <LimitLine meters={line} note={shown.note} engine={shown.engine} named={multi} />
 
   const onAreaClick = (e: React.MouseEvent): void => {
     const target = e.target as Element
@@ -224,7 +224,6 @@ function UsageFull({ shown, others, raised, onOpen }: FullProps): React.JSX.Elem
             ))}
           </Fragment>
         ))}
-        {shown.age && <span className="limits-age">{shown.age}</span>}
       </div>
       {others.length > 0 && (
         <div className="eng-list">

@@ -76,7 +76,7 @@
 .srun-overlay {
   position: fixed;
   inset: 0;
-  z-index: 90;
+  z-index: 93;
   background: var(--scrim);
   display: grid;
   place-items: center;

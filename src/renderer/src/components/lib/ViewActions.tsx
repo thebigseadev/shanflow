@@ -30,6 +30,8 @@ export interface ViewActions {
   surface: string
   src: boolean
   flash: VaVerb | null
+  selection: () => Selection | null
+  withSource: (text: string) => string
   payload: () => string
   flashVerb: (v: VaVerb) => void
   toggleSrc: () => void
@@ -47,18 +49,18 @@ export function useViewActions({ surface, selectionRoot, base, envelope, readSel
   const [src, setSrc] = useState(() => loadVaSrc(surface))
   const [flash, setFlash] = useState<VaVerb | null>(null)
 
-  const selectionWithin = (): string => {
+  const selection = (): Selection | null => {
     const sel = window.getSelection()
-    if (sel && !sel.isCollapsed && selectionRoot.current && sel.anchorNode && selectionRoot.current.contains(sel.anchorNode)) {
-      const t = readSelection(sel)
-      if (t.trim()) return t
-    }
-    return ''
+    const within = sel && !sel.isCollapsed && selectionRoot.current && sel.anchorNode && selectionRoot.current.contains(sel.anchorNode)
+    return within && readSelection(sel).trim() ? sel : null
   }
-  const payload = (): string => {
-    const text = selectionWithin() || base()
+  const withSource = (text: string): string => {
     if (!src) return text
     return text ? `${envelope()}\n${text}` : envelope()
+  }
+  const payload = (): string => {
+    const sel = selection()
+    return withSource(sel ? readSelection(sel) : base())
   }
   const flashVerb = (v: VaVerb): void => {
     setFlash(v)
@@ -69,7 +71,7 @@ export function useViewActions({ surface, selectionRoot, base, envelope, readSel
     setSrc(v)
     saveVaSrc(surface, v)
   }
-  return { surface, src, flash, payload, flashVerb, toggleSrc }
+  return { surface, src, flash, selection, withSource, payload, flashVerb, toggleSrc }
 }
 
 export interface ViewVerb {

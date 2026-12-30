@@ -34,6 +34,7 @@ interface FrameProps {
   onClose?: (() => void) | undefined
   overlayAbove?: (() => boolean) | undefined
   onWalk?: ((dir: 1 | -1) => void) | undefined
+  copyReply?: ((markdown: string) => Promise<boolean>) | undefined
 }
 
 const WALK_KEYS: Record<string, 1 | -1> = { ArrowLeft: -1, ArrowRight: 1 }
@@ -79,6 +80,7 @@ function FileGlance({
   return (
     <GlanceFrame
       {...frame}
+      copyReply={showsRendered(reader) ? frame.copyReply : undefined}
       onOpenFiles={onOpenFiles && (() => onOpenFiles(reader.rk ? showsRendered(reader) : undefined))}
       actions={quick ? quickActions : <ReaderFaces reader={reader} rule={wide} />}
       keys={content?.kind === 'image' ? image.key : reader.canFind ? (e) => findOnType(e, reader.find) : undefined}
@@ -123,6 +125,7 @@ function GlanceFrame({
   onClose,
   overlayAbove,
   onWalk,
+  copyReply,
   actions,
   keys,
   copyText,
@@ -162,13 +165,23 @@ function GlanceFrame({
 
   if (!onPlacement) {
     const head = (
-      <QuickHead title={title} actions={actions} copyText={copyText} copyPath={copyPath} toFiles={!!onOpenFiles} onOpen={promote} onClose={onClose} />
+      <QuickHead
+        title={title}
+        actions={actions}
+        copyText={copyText}
+        write={copyReply}
+        copyPath={copyPath}
+        toFiles={!!onOpenFiles}
+        onOpen={promote}
+        onClose={onClose}
+      />
     )
     return (
-      <div className="glance-frame" ref={frameRef} onKeyDown={onFrameKey}>
+      <div className="glance-frame" data-reply={copyReply ? '' : undefined} ref={frameRef} onKeyDown={onFrameKey}>
         <PlacementShell
           overlayAbove={overlayAbove}
           placement="popover"
+          modal
           draggable
           resizable
           allowedModes={[]}

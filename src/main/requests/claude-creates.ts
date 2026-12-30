@@ -4,9 +4,9 @@ import { join } from 'path'
 import type { FrameContentBlock } from '../history/transcript-frame'
 import { isKeptCopy } from '../transcript'
 import { streamTranscriptFrames, yieldToEventLoop } from '../transcript/stream'
-import { createsRequest, isConnectorCreate, requestLinks, type Made } from './created-links'
+import { createsRequest, isConnectorCreate, requestLinks, scriptsRun, type Made } from './created-links'
 
-const CREATE_WORDS = ['merge_request', 'pull', ' pr', ' mr']
+const CREATE_WORDS = ['.sh', 'merge_request', 'pull', ' pr', ' mr']
 const LINK_WORDS = ['merge_requests/', '/pull/']
 
 const mentions = (line: Buffer, words: string[]): boolean => words.some((word) => line.includes(word))
@@ -14,11 +14,23 @@ const mentions = (line: Buffer, words: string[]): boolean => words.some((word) =
 const mayMatter = (line: Buffer): boolean =>
   line.includes('"tool_use"') ? mentions(line, CREATE_WORDS) : line.includes('"tool_result"') && mentions(line, LINK_WORDS)
 
-const creates = ({ name, input }: FrameContentBlock): boolean =>
-  typeof input?.command === 'string' ? createsRequest(input.command) : isConnectorCreate(name ?? '')
+const textOf = (value: unknown): string => (typeof value === 'string' ? value : '')
+
+function createCheck(): (block: FrameContentBlock) => boolean {
+  const written: string[] = []
+  return ({ name, input }) => {
+    const command = textOf(input?.command)
+    const viaScript = scriptsRun(command).some((path) => written.some((text) => text.includes(path)))
+    const itself = createsRequest(command)
+    const file = textOf(input?.file_path)
+    if (itself || (file.endsWith('.sh') && createsRequest(textOf(input?.content)))) written.push(`${file}\n${command}`)
+    return itself || viaScript || isConnectorCreate(name ?? '')
+  }
+}
 
 async function createsIn(file: string): Promise<Made[]> {
   const calls = new Map<string, number | undefined>()
+  const creates = createCheck()
   let clock: number | undefined
   const made: Made[] = []
   const settle = (block: FrameContentBlock): void => {

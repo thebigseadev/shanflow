@@ -65,7 +65,7 @@ export const createGlanceSlice: Slice<GlanceSlice> = (set, get) => ({
   },
   glanceMessages: (list, at) => {
     const m = list[at]!
-    set({ glance: { path: m.label, inline: messageDoc(m.id, m.text), messages: { list, at } } })
+    set({ glance: { path: m.label, inline: messageDoc(m.id, m.text, m.reply), messages: { list, at } } })
   },
   glanceStep: (dir) => {
     const { walk, messages } = get().glance ?? {}

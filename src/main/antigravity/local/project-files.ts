@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { access } from 'node:fs/promises'
 import { join } from 'node:path'
+import { folderQuestionOn } from '@shared/folder-question'
 import { searchedFolders } from '../acp/workspace-skills'
 
 const CUSTOM_DIRS = ['.agents', '.agent', '_agents', '_agent']
@@ -15,7 +16,9 @@ export async function runsOwnCommands(folders: readonly string[]): Promise<boole
   return found.includes(true)
 }
 
+export const waitsForYes = (trusted: boolean): boolean => folderQuestionOn(process.env) && !trusted
+
 export async function unlessOwnCommands<T>(folders: readonly string[], open: () => Promise<T>): Promise<T> {
-  if (await runsOwnCommands(folders)) throw new Error('left to the Send, as an added folder has files that can run commands')
+  if (await runsOwnCommands(folders)) throw new Error('left to the Send, as a folder of the session has files that can run commands')
   return open()
 }

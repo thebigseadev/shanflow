@@ -40,13 +40,24 @@ const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.m
 
 const room = (): { w: number; h: number } => ({ w: innerWidth / docZoom(), h: innerHeight / docZoom() })
 
-function place(el: HTMLElement, key: string, b: Box): void {
+function draw(el: HTMLElement, b: Box): void {
   el.classList.add('placed')
   el.style.left = `${b.left}px`
   el.style.top = `${b.top}px`
   el.style.width = `${b.width}px`
   el.style.height = `${b.height}px`
+}
+
+function place(el: HTMLElement, key: string, b: Box): void {
+  draw(el, b)
   kept.set(key, b)
+}
+
+function wholeInWindow(b: Box): Box {
+  const { w, h } = room()
+  const width = Math.min(b.width, w)
+  const height = Math.min(b.height, h - TOP)
+  return { width, height, left: clamp(b.left, 0, w - width), top: clamp(b.top, TOP, h - height) }
 }
 
 function unplace(el: HTMLElement, key: string): void {
@@ -101,12 +112,14 @@ export function usePopoverMotion(
 ): { props: React.HTMLAttributes<HTMLElement>; grips: ReactNode } {
   const on = draggable || resizable
   useLayoutEffect(() => {
-    const b = kept.get(key)
-    if (!on || !b || !ref.current) return
-    const { w, h } = room()
-    const width = Math.min(b.width, w)
-    const height = Math.min(b.height, h - TOP)
-    place(ref.current, key, { width, height, left: clamp(b.left, 0, w - width), top: clamp(b.top, TOP, h - height) })
+    if (!on) return
+    const fit = (): void => {
+      const b = kept.get(key)
+      if (b && ref.current) draw(ref.current, wholeInWindow(b))
+    }
+    fit()
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
   }, [ref, key, on])
   if (!on) return { props: {}, grips: null }
 

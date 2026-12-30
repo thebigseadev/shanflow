@@ -17,17 +17,16 @@ interface LineProps {
   note: string[] | undefined
   engine: AgentEngine
   named: boolean
-  age: string | undefined
 }
 
-export function LimitLine({ meters, note, engine, named, age }: LineProps): React.JSX.Element {
+export function LimitLine({ meters, note, engine, named }: LineProps): React.JSX.Element {
   const Mark = ENGINE_MARK[engine]
   const title = note?.join(' · ') ?? lineTitle(meters)
   return (
     <div
       className="limits-line"
       role={note ? 'status' : undefined}
-      data-tip={`${named ? `${ENGINE_NAME[engine]} · ` : ''}${title}${age ? ` · ${age}` : ''}`}
+      data-tip={`${named ? `${ENGINE_NAME[engine]} · ` : ''}${title}`}
     >
       <Mark className="em" aria-hidden="true" />
       {note ? (

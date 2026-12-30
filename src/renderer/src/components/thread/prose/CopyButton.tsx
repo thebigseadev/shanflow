@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { copyText, useCopyFeedback } from '../../lib/clipboard'
-import { copyMarkdown } from './richCopy'
+import { copyReply } from './copyReply'
 import { Check, Copy } from '../../icons'
 import { useT } from '../../../i18n'
 
@@ -35,7 +35,7 @@ export function IconCopyButton({
   getText: () => string
   markdown?: boolean | undefined
 }) {
-  const { copied, copy } = useCopyFeedback(getText, undefined, markdown ? copyMarkdown : copyText)
+  const { copied, copy } = useCopyFeedback(getText, undefined, markdown ? copyReply : copyText)
   return (
     <button
       className={`${className}${copied ? ' flash' : ''}`}

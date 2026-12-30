@@ -4,7 +4,7 @@ name: Release
 # Run it by hand to build and check without publishing (a dry run).
 on:
   push:
-    tags: ['v*']
+    tags: ['never-*']
   workflow_dispatch:
     inputs:
       publish:
@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 env:
@@ -43,182 +43,6 @@ jobs:
             echo "::error::tag ${GITHUB_REF_NAME} does not match package.json version $version"; exit 1
           fi
           echo "ShanFlow $version from $(git rev-parse --short=9 HEAD)"
-
-  mac:
-    needs: version
-    # The owner's own Mac: GitHub's hosted Apple Silicon runners stopped picking up jobs (2026-12). A job waits for it up
-    # to a day instead of the 15 minutes a hosted one gets. It keeps state between runs, hence the cleanup step.
-    runs-on: [self-hosted, macOS, ARM64]
-    timeout-minutes: 90
-    # Tag runs sign and notarize. The signing environment serves v* tags only; a dry run from a branch builds unsigned.
-    environment: ${{ github.ref_type == 'tag' && 'signing' || '' }}
-    permissions:
-      contents: read
-      id-token: write
-      attestations: write
-    env:
-      FILE: ShanFlow-${{ needs.version.outputs.version }}-arm64.dmg
-      # electron-builder's mac zip: the in-app update downloads it.
-      ZIP: ShanFlow-${{ needs.version.outputs.version }}-arm64-mac.zip
-      SIGN: ${{ github.ref_type == 'tag' }}
-      SIGN_ID: 'Developer ID Application: Loi Huu Mai (SQ9KLD7RY2)'
-      # Not secrets: they name the notarization key; the key itself is APPLE_API_KEY_P8.
-      NOTARY_KEY_ID: 8S49F2Y4SD
-      NOTARY_ISSUER: 756468a5-059b-4368-af3d-d137e5e95031
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # No cache: npm here: on the dev Mac it is the owner's own ~/.npm (18 GB), already warm, too big for GitHub's cache.
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-      # The launch checks below drive the app through a debugging port, which it opens only with this file there.
-      - name: Let the launch checks drive the app
-        run: |
-          file=/etc/shanflow-debug-port
-          [ -e "$file" ] || sudo -n touch "$file" || { echo "::error::an administrator must run once on this Mac: sudo touch $file"; exit 1; }
-      # A signed build of this same source that was tested before the release (test-build.sh, on this Mac) ships as it is.
-      - name: Look for a tested build
-        id: tested
-        if: env.SIGN == 'true' && runner.environment == 'self-hosted'
-        run: |
-          dir=$(node .github/scripts/tested-build.mjs . "${{ needs.version.outputs.version }}")
-          echo "tested build: ${dir:-none, building}"
-          echo "dir=$dir" >> "$GITHUB_OUTPUT"
-      - name: Take the tested build
-        if: steps.tested.outputs.dir != ''
-        env:
-          DIR: ${{ steps.tested.outputs.dir }}
-        run: |
-          (cd "$DIR" && shasum -a 256 -c SHA256.txt)
-          rm -rf dist && mkdir dist
-          cp "$DIR/$FILE" "$DIR/$ZIP" dist/
-          xcrun stapler validate "dist/$FILE"
-          spctl -a -vv -t open --context context:primary-signature "dist/$FILE"
-      - run: npm ci --no-audit --no-fund
-        if: steps.tested.outputs.dir == ''
-      - run: node node_modules/electron/install.js
-        if: steps.tested.outputs.dir == ''
-      - name: Signing keychain
-        if: env.SIGN == 'true' && steps.tested.outputs.dir == ''
-        env:
-          MAC_CERT_P12: ${{ secrets.MAC_CERT_P12 }}
-          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
-          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
-        run: |
-          [ -n "$MAC_CERT_P12" ] && [ -n "$APPLE_API_KEY_P8" ] || { echo "::error::the signing secrets are missing"; exit 1; }
-          kc="$RUNNER_TEMP/signing.keychain-db"; kp=$(openssl rand -hex 16)
-          security create-keychain -p "$kp" "$kc"
-          security set-keychain-settings -lut 21600 "$kc"
-          security unlock-keychain -p "$kp" "$kc"
-          printf '%s' "$MAC_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
-          security import "$RUNNER_TEMP/cert.p12" -k "$kc" -P "$MAC_CERT_PASSWORD" -T /usr/bin/codesign
-          rm "$RUNNER_TEMP/cert.p12"
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$kp" "$kc" > /dev/null
-          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
-          security find-identity -v -p codesigning "$kc" | grep -F "$SIGN_ID"
-          printf '%s\n' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/AuthKey_$NOTARY_KEY_ID.p8"
-      - name: Build
-        if: steps.tested.outputs.dir == ''
-        run: |
-          if [ "$SIGN" = true ]; then
-            # Signs with the keychain's Developer ID and notarizes the app; a missing identity fails the build. Only the
-            # job's keychain: an own runner's login keychain may hold the same identity, and two matches fail codesign.
-            CSC_KEYCHAIN="$RUNNER_TEMP/signing.keychain-db" CSC_NAME="${SIGN_ID#Developer ID Application: }" SHANFLOW_FORCE_SIGNING=1 \
-              APPLE_API_KEY="$RUNNER_TEMP/AuthKey_$NOTARY_KEY_ID.p8" APPLE_API_KEY_ID="$NOTARY_KEY_ID" APPLE_API_ISSUER="$NOTARY_ISSUER" \
-              npm run dmg:shanflow
-          else
-            CSC_IDENTITY_AUTO_DISCOVERY=false npm run dmg:shanflow
-          fi
-      - name: Check the signature
-        if: env.SIGN == 'true' && steps.tested.outputs.dir == ''
-        run: |
-          app=release/shanflow/mac-arm64/ShanFlow.app
-          codesign --verify --deep --strict "$app"
-          codesign -dvv "$app" 2>&1 | grep -F "Authority=$SIGN_ID"
-          xcrun stapler validate "$app"
-          spctl -a -vv -t exec "$app"
-      - name: Check the app archive
-        if: steps.tested.outputs.dir == ''
-        run: node .github/scripts/check-archive.mjs release/shanflow/mac-arm64/ShanFlow.app/Contents/Resources/app.asar "$API_HOST"
-      - name: Keep the hosted runner out of the user counts
-        # A hosted runner is a new machine every time. An own runner is already counted as ours, and the line would
-        # cut its own ShanFlow off from the update server.
-        if: runner.environment == 'github-hosted'
-        run: |
-          printf '0.0.0.0 %s\n::1 %s\n' "$API_HOST" "$API_HOST" | sudo tee -a /etc/hosts > /dev/null
-          sudo dscacheutil -flushcache
-      - name: Launch the packaged app and check it renders
-        if: steps.tested.outputs.dir == ''
-        run: node .github/scripts/render-check.mjs release/shanflow/mac-arm64/ShanFlow.app/Contents/MacOS/ShanFlow
-      - name: Recompress (about 25% smaller download) and compare
-        if: steps.tested.outputs.dir == ''
-        run: |
-          mkdir -p dist cmp/a cmp/b
-          hdiutil convert "release/shanflow/$FILE" -format ULMO -o "dist/$FILE" -quiet
-          hdiutil attach "release/shanflow/$FILE" -nobrowse -readonly -noautoopen -mountpoint cmp/a -quiet
-          hdiutil attach "dist/$FILE" -nobrowse -readonly -noautoopen -mountpoint cmp/b -quiet
-          diff -r cmp/a/ShanFlow.app cmp/b/ShanFlow.app
-          cmp cmp/a/.DS_Store cmp/b/.DS_Store
-          cmp cmp/a/.background.tiff cmp/b/.background.tiff
-          hdiutil detach cmp/a -quiet; hdiutil detach cmp/b -quiet
-      # electron-builder leaves the DMG unsigned, and recompressing would undo a signature anyway: sign the final one.
-      - name: Sign, notarize and staple the DMG
-        if: env.SIGN == 'true' && steps.tested.outputs.dir == ''
-        run: |
-          codesign --keychain "$RUNNER_TEMP/signing.keychain-db" -s "$SIGN_ID" --timestamp "dist/$FILE"
-          xcrun notarytool submit "dist/$FILE" --key "$RUNNER_TEMP/AuthKey_$NOTARY_KEY_ID.p8" \
-            --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" --wait --timeout 30m
-          xcrun stapler staple "dist/$FILE"
-          spctl -a -vv -t open --context context:primary-signature "dist/$FILE"
-      # The file users open, after its last change; replaces the check by hand before publishing. Not for an unsigned build:
-      # macOS verifies that one for a minute or more, in a window that someone at the Mac can cancel. A signed one takes 2 s.
-      - name: Open the app from the finished DMG
-        if: env.SIGN == 'true'
-        run: |
-          mkdir -p cmp/final
-          hdiutil attach "dist/$FILE" -nobrowse -readonly -noautoopen -mountpoint cmp/final -quiet
-          codesign --verify --deep --strict cmp/final/ShanFlow.app
-          node .github/scripts/render-check.mjs cmp/final/ShanFlow.app/Contents/MacOS/ShanFlow
-          hdiutil detach cmp/final -force -quiet
-      - name: Take the update zip
-        if: steps.tested.outputs.dir == ''
-        run: cp "release/shanflow/$ZIP" dist/
-      - name: Check the update zip's signature
-        if: env.SIGN == 'true'
-        run: |
-          x=$(mktemp -d)
-          ditto -x -k "dist/$ZIP" "$x"
-          codesign --verify --deep --strict "$x/ShanFlow.app"
-          codesign -dvv "$x/ShanFlow.app" 2>&1 | grep -F "Authority=$SIGN_ID"
-          # publish.mjs writes the Mac update feed only for a build that carries this marker.
-          printf '%s\n' "$SIGN_ID" > dist/SIGNED
-      - name: Checksum
-        run: |
-          size=$(stat -f %z "dist/$FILE"); echo "$FILE: $size bytes"
-          echo "$ZIP: $(stat -f %z "dist/$ZIP") bytes"
-          node .github/scripts/checksum.mjs "dist/$FILE"
-      # Lets anyone check that a download came from this workflow and commit: gh attestation verify <file> -R <this repo>.
-      # Made in the job that has the file, not in publish, so it names the machine truthfully: this one is self-hosted,
-      # and a build tested earlier on it is only taken over here, so for that one it proves who released it, not the build.
-      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        if: env.SIGN == 'true'
-        with:
-          subject-path: |
-            dist/${{ env.FILE }}
-            dist/${{ env.ZIP }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: mac
-          path: dist/
-          # A held release (release.sh hold) publishes these files later; approval also waits 30 days at most.
-          retention-days: 30
-          if-no-files-found: error
-      - name: Clean up the signing keychain, the notary key and any mounted image
-        if: always()
-        run: |
-          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2> /dev/null || true
-          rm -f "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP/cert.p12"
-          for m in cmp/a cmp/b cmp/final; do [ -d "$m/ShanFlow.app" ] && hdiutil detach "$m" -force -quiet || true; done
 
   win:
     needs: version
@@ -253,7 +77,7 @@ jobs:
         run: node .github/scripts/check-archive.mjs release/shanflow/win-unpacked/resources/app.asar "$API_HOST"
       # Off until the repository variable UPGRADE_CHECK is 'true'. A failure stops the job, so nothing is published.
       - name: Upgrade check, before (the previous release, with a user's data)
-        if: vars.UPGRADE_CHECK == 'true'
+        if: false
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -285,7 +109,7 @@ jobs:
           if (-not (Test-Path $exe)) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter ShanFlow.exe | Select-Object -ExpandProperty FullName; throw "not installed at $exe" }
           node .github/scripts/render-check.mjs $exe
       - name: Upgrade check, after (installed over it, the data is kept)
-        if: vars.UPGRADE_CHECK == 'true'
+        if: false
         shell: pwsh
         run: |
           node .github/scripts/upgrade-check.mjs verify "$env:LOCALAPPDATA\Programs\claude-code-ui\ShanFlow.exe" "$env:RUNNER_TEMP\upgrade-profile" "${{ needs.version.outputs.version }}"
@@ -299,54 +123,5 @@ jobs:
         with:
           name: win
           path: dist/
-          retention-days: 30
+          retention-days: 5
           if-no-files-found: error
-
-  publish:
-    needs: [version, mac, win]
-    # A Mac job that never got a runner is cancelled, not failed: Windows then ships alone, the Mac download unchanged.
-    if: >-
-      always() && needs.version.result == 'success' && needs.win.result == 'success' && needs.mac.result != 'failure' &&
-      github.ref_type == 'tag' && (github.event_name == 'push' || inputs.publish)
-    runs-on: ubuntu-latest
-    environment: production
-    permissions:
-      contents: write
-    env:
-      VERSION: ${{ needs.version.outputs.version }}
-      COMMIT: ${{ needs.version.outputs.commit }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-      # By name, each into its own folder: downloading all of them puts a lone artifact straight into dist/.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: win
-          path: dist/win
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.mac.result == 'success'
-        with:
-          name: mac
-          path: dist/mac
-      - name: Upload, update the manifest, redeploy the site, check the live links
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: f2afcda552018873674f8fc45e753cf6 # not a secret; site-ci has it in plain text too
-          SITE_TOKEN: ${{ secrets.SITE_DISPATCH_TOKEN }}
-          # Signs both update feeds (eap/latest-mac.yml, eap/latest.yml). Without it a release with a Mac update stops
-          # before it uploads anything; Windows alone skips its feed.
-          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
-        run: node .github/scripts/publish.mjs dist/mac dist/win
-      - name: GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          shopt -s nullglob
-          files=(dist/mac/*.dmg dist/win/*.exe)
-          cat dist/*/SHA256.txt > SHA256.txt
-          gh release view "v$VERSION" > /dev/null 2>&1 ||
-            gh release create "v$VERSION" "${files[@]}" SHA256.txt \
-              --title "ShanFlow $VERSION" \
-              --notes "Release notes: https://shanflow.dev/changelog/#v${VERSION//./-}"

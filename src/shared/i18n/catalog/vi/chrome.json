@@ -531,7 +531,6 @@
   "limits.resets": "đặt lại sau {reset}",
   "limits.resetting": "đang đặt lại",
   "limits.now": "đặt lại",
-  "limits.asOf": "cập nhật {time} trước",
   "limits.resetsIn": "đặt lại sau {reset}",
   "row.moreActions": "Thêm thao tác",
   "repeat.at": "lúc {when}",

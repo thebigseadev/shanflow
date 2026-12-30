@@ -17,6 +17,9 @@
   min-height: 0;
   min-width: 0;
 }
+.dock-right:has(> .srun-overlay) {
+  z-index: 93;
+}
 .window.side-hidden {
   --dock-rail-w: 0px;
 }

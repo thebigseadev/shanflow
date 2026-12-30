@@ -1,29 +1,6 @@
 /* Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0. */
-.ladder-popover.asides-panel:not(.placed) {
-  top: auto;
-  left: auto;
-  right: var(--aside-right, calc(var(--dock-track, 0px) + var(--sp-4)));
-  bottom: calc(var(--aside-bottom, var(--sp-4)) + var(--sp-2));
-  transform: none;
-  transform-origin: bottom right;
-  width: min(calc(400px * var(--ui-k, 1)), calc(100% - var(--main-left, 0px) - var(--dock-track, 0px) - 2 * var(--sp-4)));
-  height: min(calc(525px * var(--ui-k, 1)), calc(100% - 38px - var(--sp-3) - var(--sp-2) - var(--aside-bottom, var(--sp-4))));
-  max-height: none;
-  animation: aside-pop-in 0.16s ease;
-}
-.ladder-popover.asides-panel[data-still]:not(.placed) {
-  animation: none;
-}
-@keyframes aside-pop-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.98);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ladder-popover.asides-panel {
-    animation: none;
-  }
+.asides-panel {
+  --pop-w: calc(400px * var(--ui-k, 1));
 }
 .asides-panel .ax-title {
   min-width: 0;

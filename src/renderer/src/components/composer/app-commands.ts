@@ -8,7 +8,7 @@ import { runCommand } from '../../shortcuts/router'
 import { openPlanBox } from '../sidebar/EngineUsageBox'
 import { listedModel } from '../lib/model-label'
 import { THEMES } from '../settings/options'
-import { copyMarkdown } from '../thread/prose/richCopy'
+import { copyReply } from '../thread/prose/copyReply'
 import { assistantText } from '../thread/blocks'
 import { changesShownAt } from '../../store/slices/changes-place'
 import { activeRemoteOffered } from '../../store/remote-status'
@@ -139,7 +139,7 @@ export function lastAnswer(s: AppState, sessionId: string): string {
 function copyLastAnswer({ s, sessionId }: AppCommandCtx): void {
   const text = lastAnswer(s, sessionId!)
   if (!text) return s.flashHint(getT()('composer.hint.noAnswer'), 2500)
-  void copyMarkdown(text).then((ok) => ok && s.flashHint(getT()('composer.hint.answerCopied'), 2000))
+  void copyReply(text).then((ok) => ok && s.flashHint(getT()('composer.hint.answerCopied'), 2000))
 }
 
 function rewindLast({ s, sessionId }: AppCommandCtx): void {
