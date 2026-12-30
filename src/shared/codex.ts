@@ -58,7 +58,7 @@ export function enginesMixed(auth: Partial<Record<ExternalEngine, Pick<EngineAut
 export const CODEX_SIGNED_OUT_MESSAGE = 'Codex is signed out. Sign in from Settings › Codex, then try again.'
 export const CODEX_TOO_LARGE_MESSAGE = 'This conversation is too large for Codex. Start a new session to keep working.'
 export const CODEX_BUSY_ELSEWHERE_MESSAGE =
-  'Codex is still using this conversation in another app or a terminal. Quit it there, wait a minute, then try again.'
+  'Codex is still using this conversation in another app or a terminal. Quit it there, then try again.'
 export const CODEX_LOGIN_EXPIRED_MESSAGE = 'Codex’s sign-in expired. Sign in from Settings › Codex, then try again.'
 export const CODEX_CREDENTIALS_REJECTED_MESSAGE =
   'Codex’s sign-in was turned down. Sign in from Settings › Codex, or fix the model provider’s credentials in your Codex config, then try again.'
