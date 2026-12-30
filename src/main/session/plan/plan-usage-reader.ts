@@ -29,9 +29,8 @@ export class PlanUsageReader {
     const read = await this.readOnce()
     if (read) {
       this.persist(read)
-      const live = { ...read, readAt: Date.now() }
-      this.cache = { at: live.readAt, data: live, live: true }
-      return live
+      this.cache = { at: Date.now(), data: read, live: true }
+      return read
     }
     const data = this.readSnapshot()
     this.cache = { at: Date.now(), data, live: false }
@@ -98,8 +97,7 @@ export class PlanUsageReader {
       sevenDay: fresh(cached.usage.sevenDay),
       sevenDayOpus: fresh(cached.usage.sevenDayOpus),
       sevenDaySonnet: fresh(cached.usage.sevenDaySonnet),
-      ...(modelScoped.length > 0 && { modelScoped }),
-      readAt: cached.at
+      ...(modelScoped.length > 0 && { modelScoped })
     }
     const any = usage.fiveHour || usage.sevenDay || usage.sevenDayOpus || usage.sevenDaySonnet
     return any || usage.modelScoped ? usage : null

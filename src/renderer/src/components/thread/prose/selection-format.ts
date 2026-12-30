@@ -23,6 +23,8 @@ function mdInline(c: Inline[]): string {
   return c
     .map((x) => {
       if (x.t === 'text') return escapeMd(x.v)
+      if (x.t === 'lineNumber') return ''
+      if (x.t === 'cellBreak') return '<br>'
       if (x.t === 'br') return '\n'
       if (x.t === 'code') return codeSpan(x.v)
       if (x.t === 'formula') return x.v
@@ -35,9 +37,9 @@ function mdInline(c: Inline[]): string {
 function plainInline(c: Inline[]): string {
   return c
     .map((x) => {
-      if (x.t === 'text' || x.t === 'code' || x.t === 'formula') return x.v
-      if (x.t === 'br') return '\n'
-      if (x.t === 'link') return sameAddress(x.href, x.c) ? x.href : `${plainInline(x.c)} (${x.href})`
+      if (x.t === 'text' || x.t === 'code' || x.t === 'formula' || x.t === 'lineNumber') return x.v
+      if (x.t === 'br' || x.t === 'cellBreak') return '\n'
+      if (x.t === 'link') return x.bare ? x.href : `${plainInline(x.c)} (${x.href})`
       return plainInline(x.c)
     })
     .join('')
@@ -47,6 +49,8 @@ function htmlInline(c: Inline[]): string {
   return c
     .map((x) => {
       if (x.t === 'text') return escapeHtml(x.v)
+      if (x.t === 'lineNumber') return ''
+      if (x.t === 'cellBreak') return escapeHtml('<br>')
       if (x.t === 'formula') return escapeHtml(x.v).replace(/\n/g, '<br>')
       if (x.t === 'br') return '<br>'
       if (x.t === 'code') return `<code>${escapeHtml(x.v)}</code>`
@@ -93,6 +97,8 @@ function plainItem(item: ListItem, marker: string): string {
   return lead + indent(toPlain(item.blocks, '\n'), '  ')
 }
 
+const plainRow = (cells: Inline[][]): string => cells.map((c) => plainInline(c).trim().replace(/ *\n */g, ' ')).join('\t')
+
 function plainBlock(b: Block): string {
   switch (b.t) {
     case 'p':
@@ -103,7 +109,7 @@ function plainBlock(b: Block): string {
     case 'list':
       return b.items.map((it, i) => plainItem(it, b.ordered ? `${b.start + i}. ` : '• ')).join('\n')
     case 'table':
-      return b.rows.map((row) => row.map((c) => plainInline(c)).join('\t')).join('\n')
+      return b.rows.map(plainRow).join('\n')
     case 'quote':
       return toPlain(b.blocks)
     case 'hr':

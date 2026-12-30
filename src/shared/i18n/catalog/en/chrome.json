@@ -531,7 +531,6 @@
   "limits.resets": "resets {reset}",
   "limits.resetting": "resetting",
   "limits.now": "now",
-  "limits.asOf": "as of {time} ago",
   "limits.resetsIn": "resets in {reset}",
   "row.moreActions": "More actions",
   "repeat.at": "at {when}",

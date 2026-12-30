@@ -222,7 +222,7 @@ export function Mermaid({ chart }: { chart: string }): React.JSX.Element {
   if (error) return <code className="fv-mermaid-err">{chart}</code>
   if (svg == null) return <div className="fv-mermaid" aria-busy="true" />
   return (
-    <div className="mmd-frame">
+    <div className="mmd-frame" data-src={chart} data-lang="mermaid">
       {mz.pill}
       <div ref={panRef} className={mz.zoomed ? 'fv-mermaid mmd-pan' : 'fv-mermaid'}>
         <div

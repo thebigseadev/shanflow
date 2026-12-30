@@ -4,7 +4,7 @@ import { useStore } from '../../store'
 import type { State } from '../../store/types'
 import { pillEngine } from '../composer/engine-models'
 import { useNow } from '../lib/useNow'
-import { limitRows, planRows, reachedNote, readingAge, type LimitRow } from './limit-rows'
+import { limitRows, planRows, reachedNote, type LimitRow } from './limit-rows'
 import { useEngineLimits } from './useEngineLimits'
 import { usePlanUsage } from './usePlanUsage'
 
@@ -12,7 +12,6 @@ export interface UsageEngine {
   engine: AgentEngine
   rows: LimitRow[]
   note?: string[] | undefined
-  age?: string | undefined
 }
 
 export interface UsageEngines {
@@ -34,16 +33,12 @@ export function useUsageEngines(planOpen: boolean): UsageEngines {
   const { limits: agyLimits } = useEngineLimits('antigravity', agyShown && planOpen)
   const selected = useStore(pillEngine)
   const now = useNow(!!(plan ?? codexLimits ?? agyLimits))
-  const claude: UsageEngine = {
-    engine: 'claude',
-    rows: plan ? planRows(plan, now) : [],
-    age: readingAge(plan?.readAt, now)
-  }
+  const claude: UsageEngine = { engine: 'claude', rows: plan ? planRows(plan, now) : [] }
   const codex: UsageEngine = codexShown
-    ? { engine: 'codex', rows: limitRows(codexLimits, now), note: reachedNote(codexLimits, now), age: readingAge(codexLimits?.at, now) }
+    ? { engine: 'codex', rows: limitRows(codexLimits, now), note: reachedNote(codexLimits, now) }
     : { engine: 'codex', rows: [] }
   const antigravity: UsageEngine = agyShown
-    ? { engine: 'antigravity', rows: limitRows(agyLimits, now), note: reachedNote(agyLimits, now), age: readingAge(agyLimits?.at, now) }
+    ? { engine: 'antigravity', rows: limitRows(agyLimits, now), note: reachedNote(agyLimits, now) }
     : { engine: 'antigravity', rows: [] }
   const engines = [claude, codex, antigravity].filter((e) => e.rows.length > 0)
   return { engines, selected, multi: engines.length > 1 }

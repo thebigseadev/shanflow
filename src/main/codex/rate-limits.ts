@@ -50,8 +50,7 @@ export class CodexRateLimits implements RateLimitFeed {
   }
 
   public current(): EngineLimits | null {
-    const limits = toEngineLimits(this.snapshots, this.ordinaryUsageAllowed, this.now())
-    return limits && { ...limits, at: this.seenAtMs ?? limits.at }
+    return toEngineLimits(this.snapshots, this.ordinaryUsageAllowed, this.now())
   }
 
   public read(): Promise<EngineLimits | null> {

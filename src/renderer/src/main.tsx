@@ -18,6 +18,7 @@ import { bindShownSession } from './store/shown-session'
 import { bindPanelPlaces } from './store/panel-places'
 import { bindUsageWatch } from './store/usage-watch'
 import { bindSideSlot } from './store/side-slot'
+import { bindAgentDue } from './store/agent-due'
 import { bindWebLinkCopy } from './components/thread/prose/webCopy'
 import { bindCodexWatch } from './store/codex-watch'
 import { openDrafts } from './store/saved-drafts'
@@ -35,6 +36,7 @@ bindShownSession(useStore)
 bindPanelPlaces(useStore)
 bindUsageWatch(useStore)
 bindSideSlot(useStore)
+bindAgentDue(useStore)
 bindWebLinkCopy()
 bindCodexWatch(useStore)
 

@@ -39,7 +39,11 @@ function FileName({ text, line }: { text: React.ReactNode; line: number | undefi
   return (
     <>
       <span className="n">{m ? m[1] : text}</span>
-      {tail && <span className="ln">{tail}</span>}
+      {tail && (
+        <span className="ln" data-in-words={m ? '' : undefined}>
+          {tail}
+        </span>
+      )}
     </>
   )
 }

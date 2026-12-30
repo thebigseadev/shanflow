@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useStore } from '../../../store'
-import { overlayAbove } from '../../../store/surface-ladder'
+import { escYields } from '../../../store/surface-ladder'
 import { PlacementShell, type PlacementShellProps } from './PlacementShell'
 
 export interface PlacementFrameProps extends Omit<PlacementShellProps, 'overlayAbove'> {
@@ -8,5 +8,5 @@ export interface PlacementFrameProps extends Omit<PlacementShellProps, 'overlayA
 }
 
 export function PlacementFrame({ ownsEscape, ...props }: PlacementFrameProps): React.JSX.Element {
-  return <PlacementShell {...props} overlayAbove={() => overlayAbove(useStore.getState()) || ownsEscape?.() === true} />
+  return <PlacementShell {...props} overlayAbove={() => escYields(useStore.getState(), props.placement) || ownsEscape?.() === true} />
 }

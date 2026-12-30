@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { join } from 'path'
+import { join, resolve } from 'path'
 import { readFile } from 'fs/promises'
 import { app } from 'electron'
 import { sessionRoot, type AgentEvent, type CreatePrResult, type OpenRequest, type PrDraft, type RequestScope, type VcsActionResult } from '@shared/protocol'
@@ -26,7 +26,8 @@ export function wireRequests(ports: Pick<Ports, 'sessionStore' | 'projectStore' 
   })
   const watch = new CreateWatch({
     caught: (sessionId, urls, since) => void service.caught(sessionId, urls, since),
-    readOutput: (path) => readFile(path, 'utf8')
+    readOutput: (path) => readFile(path, 'utf8'),
+    readScript: async (sessionId, path) => readFile(resolve(sessionRoot(ports.sessionStore.getSession(sessionId)!), path), 'utf8')
   })
   const lookBack = new LookBack({
     ledger: new LookedBackStore(join(app.getPath('userData'), 'requests-looked-back.json')),

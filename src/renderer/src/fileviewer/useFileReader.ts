@@ -77,6 +77,7 @@ export function useFileReader(
   const [raw, setRaw] = useState(false)
   const inlineText = inline?.text
   const inlineData = inline?.dataUrl
+  const reply = inline?.reply
   const handed = inlineText !== undefined || inlineData !== undefined
   const asPage = !handed && line === undefined
   const [preview, setPreview] = useState(asPage)
@@ -91,8 +92,8 @@ export function useFileReader(
   useEffect(() => {
     if (!handed) return
     log('glance-inline', { path, bytes: (inlineText ?? inlineData ?? '').length })
-    setContent(inlineContent(path, { text: inlineText, dataUrl: inlineData }))
-  }, [path, handed, inlineText, inlineData])
+    setContent(inlineContent(path, { text: inlineText, dataUrl: inlineData, reply }))
+  }, [path, handed, inlineText, inlineData, reply])
 
   useEffect(() => {
     if (handed) return

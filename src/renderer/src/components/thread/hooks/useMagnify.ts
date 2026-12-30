@@ -60,7 +60,7 @@ export function useMagnify(who: 'user' | 'assistant', getText: () => string, get
     const at = byId >= 0 ? byId : thread.findIndex((m) => m.who === here.who && m.text === here.text)
     const list = at < 0 ? [here] : thread
     const label = (m: MagMessage) => `${m.who === 'user' ? t('thread.magnify.yourPrompt') : ANSWER_LABEL[engine]}.md`
-    glanceMessages(list.map((m) => ({ id: m.id, text: m.text, label: label(m) })), Math.max(at, 0))
+    glanceMessages(list.map((m) => ({ id: m.id, text: m.text, label: label(m), reply: m.who === 'assistant' })), Math.max(at, 0))
   }
   const cancel = () => {
     if (timer.current != null) {

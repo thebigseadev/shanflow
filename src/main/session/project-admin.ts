@@ -18,11 +18,13 @@ import {
   type SandboxState
 } from '@shared/protocol'
 import { isCodexSession } from '@shared/codex'
+import { folderQuestionOn } from '@shared/folder-question'
 import type { Ports } from '../ports'
 import { ExternalSessionImport, importProjectSessions } from '../history/session-import'
 import { nativeRealpathOr } from '../platform/checkout-roots'
 import { logger } from '../platform/logger'
-import { FolderTrust } from './folder-trust'
+import { FOLDER_QUESTION_OFF } from './folder-question-off'
+import { FolderTrust, type FolderTrustRules } from './folder-trust'
 
 const plog = logger('project-admin')
 
@@ -60,7 +62,7 @@ type ProjectAdminPorts = Pick<
 >
 
 export class ProjectAdmin {
-  public readonly trust: FolderTrust
+  public readonly trust: FolderTrustRules
   private readonly imports: ExternalSessionImport
   private readonly checkedFolders = new Set<string>()
 
@@ -68,7 +70,7 @@ export class ProjectAdmin {
     private ports: ProjectAdminPorts,
     private host: ProjectAdminHost
   ) {
-    this.trust = new FolderTrust(ports)
+    this.trust = folderQuestionOn(process.env) ? new FolderTrust(ports) : FOLDER_QUESTION_OFF
     this.imports = new ExternalSessionImport(ports, () => host.emit({ type: 'sessions.refreshed' }), Date.now, (cwd) =>
       this.unknownFolder(cwd)
     )

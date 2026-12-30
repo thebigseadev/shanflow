@@ -2,7 +2,6 @@
 import { getT } from '../../i18n'
 import type { EngineLimits, EngineLimitWindow, PlanUsage } from '@shared/protocol'
 import { FIVE_HOUR_WINDOW, planWindows } from '@shared/plan-windows'
-import { relTime } from '../lib/rel-time'
 
 type Span = keyof typeof FULL_NAME
 
@@ -25,7 +24,6 @@ const WARN_PCT = 80
 const MS_PER_MIN = 60_000
 const MINS_PER_HOUR = 60
 const MINS_PER_DAY = 1440
-const STALE_MS = 10 * 60_000
 
 const resetMs = (w: EngineLimitWindow): number =>
   w.resetsAt === undefined ? Number.POSITIVE_INFINITY : Date.parse(w.resetsAt)
@@ -138,9 +136,4 @@ export const allUsed = (rows: readonly LimitRow[]): string =>
 export function nextResetAt(limits: EngineLimits | null | undefined, nowMs: number): number | undefined {
   const upcoming = (limits?.windows ?? []).map(resetMs).filter((ms) => ms > nowMs && Number.isFinite(ms))
   return upcoming.length > 0 ? Math.min(...upcoming) : undefined
-}
-
-export function readingAge(readAt: number | undefined, nowMs: number): string | undefined {
-  if (readAt === undefined || nowMs - readAt <= STALE_MS) return undefined
-  return getT()('chrome.limits.asOf', { time: relTime(readAt, nowMs) })
 }

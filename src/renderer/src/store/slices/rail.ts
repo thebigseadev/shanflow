@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { Slice } from './kit'
+import { closePopover, openPopover } from '../popover'
 import { railAway, sideOpen } from '../dock-visibility'
 
 export interface RailSlice {
@@ -39,13 +40,15 @@ export const createRailSlice: Slice<RailSlice> = (set, get) => ({
   pressSideToggle: () => {
     const s = get()
     if (!s.railAuto) return s.toggleSideHidden()
-    const open = sideOpen(s)
+    const popover = openPopover(s)
+    if (popover) closePopover(s, popover)
+    const open = sideOpen(get())
     if (open) {
       set({ railKept: false })
       if (open === 'asides') s.toggleAsides()
       else if (open === 'messages') s.closeMessages()
       else s.dismissTool(open)
-    } else if (railAway(s)) set({ railKept: !s.railKept })
+    } else if (!popover && railAway(s)) set({ railKept: !s.railKept })
   },
   toggleSideHidden: () => {
     const sideHidden = !get().sideHidden

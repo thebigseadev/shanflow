@@ -8,8 +8,7 @@
   background: var(--surface);
 }
 .ladder-popover.bt-popover {
-  width: min(560px, 72%);
-  height: min(680px, 78%);
+  --pop-w: 560px;
   overflow: hidden;
 }
 .bt-listing,

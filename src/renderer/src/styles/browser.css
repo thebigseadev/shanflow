@@ -76,9 +76,7 @@ body.panel-dragging .brw-host webview {
 }
 .ladder-popover.brw {
   z-index: calc(var(--ladder-z-scrim, 91) + 2);
-  width: min(1100px, 84%);
-  height: min(760px, 84%);
-  max-height: none;
+  --pop-w: 1100px;
 }
 
 .brw .ladder-body {

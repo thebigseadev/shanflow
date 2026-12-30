@@ -9,10 +9,17 @@ import { checkoutRoots, realpathOr } from '../platform/checkout-roots'
 import { leadsAway, onOtherComputer } from '../platform/other-computer'
 import { folderTrusted } from './folder-trust'
 import { isLocalSettingsTracked } from './local-settings-tracked'
+import { skillCommandsIn } from './project-skill-commands'
 
 export interface OwnedSettings {
   own: Settings[]
   project: Settings[]
+}
+
+export interface HeldSettings {
+  kept: Settings
+  untrusted: Settings[]
+  unapproved: Settings[]
 }
 
 type Shipped = Record<string, string[]>
@@ -113,15 +120,22 @@ export function acceptShippedServer(projectPath: string, name: string): void {
   save(shipped)
 }
 
-export function trustedInClaudeCode(dir: string): boolean {
+function parentsOf(dir: string): string[] {
+  const parent = dirname(dir)
+  return parent === dir ? [] : [parent, ...parentsOf(parent)]
+}
+
+function anyTrusted(folders: string[]): boolean {
   try {
     const file = join(process.env.CLAUDE_CONFIG_DIR ?? homedir(), '.claude.json')
     const { projects } = JSON.parse(readFileSync(file, 'utf8')) as { projects: Record<string, { hasTrustDialogAccepted?: boolean }> }
-    return projects[checkoutRoots(dir)[0].normalize('NFC').split('\\').join('/')]?.hasTrustDialogAccepted === true
+    return folders.some((path) => projects[path.normalize('NFC').split('\\').join('/')]?.hasTrustDialogAccepted === true)
   } catch {
     return false
   }
 }
+
+export const trustedInClaudeCode = (dir: string): boolean => anyTrusted([checkoutRoots(dir)[0]])
 
 function cutShipped(dir: string, settings: Settings): OwnedSettings {
   const shipped = shippedWith(dir)
@@ -146,22 +160,44 @@ function joined(parts: Settings[]): Settings {
   }
 }
 
+const isApproval = (part: Settings): boolean => 'enabledMcpjsonServers' in part || 'enableAllProjectMcpServers' in part
+
 const hasRecord = (cwd: string): boolean => {
   const shipped = load()
   return recordKeys(cwd).some((key) => shipped[key])
 }
 
-export async function settingsUntilTrusted(cwd: string): Promise<Settings | undefined> {
+async function sharedParts(cwd: string, root: string): Promise<Settings[]> {
+  const dirs = [...new Set([realpathOr(cwd), root])]
+  const [{ sources }, skills] = await Promise.all([resolveSettings({ cwd, settingSources: ['project'] }), skillCommandsIn(dirs)])
+  const { hooks, sandbox } = sources.find((s) => s.source === 'project')?.settings ?? {}
+  return [
+    ...(hooks || skills.hooks ? [{ hooks: hooks ?? {} }] : []),
+    ...(sandbox ? [{ sandbox }] : []),
+    ...(skills.shellLines ? [{ skillShellLines: true }] : [])
+  ]
+}
+
+export async function settingsUntilTrusted(cwd: string): Promise<HeldSettings | undefined> {
   if (!hasRecord(cwd) || folderTrusted(cwd) || trustedInClaudeCode(cwd)) return undefined
   const root = checkoutRoots(cwd)[0]
   const noGit = !existsSync(join(root, '.git'))
+  const byTrust = !noGit || !anyTrusted(parentsOf(root))
   const kept: Settings[] = []
+  const untrusted: Settings[] = []
+  const unapproved: Settings[] = []
   for (const dir of new Set([root, realpathOr(cwd)])) {
     const { sources } = await resolveSettings({ cwd: dir, settingSources: ['local'] })
     for (const { path, settings } of sources.filter((s) => s.source === 'local')) {
-      const { own } = noGit ? cutShipped(dir, settings) : await ownedParts(dir, path!, settings)
-      kept.push(...own.flatMap(partsOf).filter((part) => !setsEnvOrHelper(part)))
+      const shipped = cutShipped(dir, settings).project
+      const { own, project } = await ownedParts(dir, path!, settings)
+      const back = (part: Settings): boolean => byTrust && !(noGit && isApproval(part))
+      if (noGit || project[0] !== settings) untrusted.push(...shipped.filter(back))
+      unapproved.push(...shipped.filter((part) => noGit && !back(part)))
+      const users = noGit ? cutShipped(dir, settings).own : own
+      kept.push(...users.flatMap(partsOf).filter((part) => !setsEnvOrHelper(part)))
     }
   }
-  return joined(kept)
+  ;(byTrust ? untrusted : unapproved).push(...(await sharedParts(cwd, root)))
+  return { kept: joined(kept), untrusted, unapproved }
 }

@@ -9,6 +9,7 @@ import { useFullSlide, type ExpandStage } from './useExpandStage'
 import { useFloatClickAway } from './floatClickAway'
 import { useStillFrame } from './panelStill'
 import { usePopoverMotion, type PopoverMotion } from './popoverMotion'
+import { focusMessageBox, usePopoverCard } from './popoverCard'
 import { isComposing } from '../keyboard'
 import { useT } from '../../../i18n'
 
@@ -41,6 +42,8 @@ export interface PlacementShellProps extends PopoverMotion, PlacementHeadProps {
   closeInDock?: boolean
   overlayAbove?: (() => boolean) | undefined
   className?: string | undefined
+  modal?: boolean
+  onPopoverEscape?: ((focusInside: boolean) => boolean | void) | undefined
   aside?: ReactNode
   fullStage?: ExpandStage
   children: ReactNode
@@ -67,17 +70,14 @@ function ownsEscape(c: EscContext): boolean {
   return c.inside && (c.dockHandler || c.shell)
 }
 
-const focusComposer = (): void => {
-  document.querySelector<HTMLElement>('.composer-wrap [contenteditable="true"]')?.focus()
-}
-
-function useShellEscape(root: React.RefObject<HTMLElement | null>, p: PlacementShellProps): void {
+function useShellEscape(root: React.RefObject<HTMLElement | null>, p: PlacementShellProps, card: boolean): void {
   const { placement, allowedModes, onClose, onDockEscape, onPlacement, contentOwnsEscape = false } = p
   const overlayAboveRef = useRef(p.overlayAbove)
   overlayAboveRef.current = p.overlayAbove
   useEffect(() => {
+    if (card) return
     const overlay = placement === 'popover' || placement === 'float'
-    const dockEscape = onDockEscape ?? focusComposer
+    const dockEscape = onDockEscape ?? focusMessageBox
     function onKey(e: KeyboardEvent): void {
       if (e.key !== 'Escape' || e.defaultPrevented || isComposing(e)) return
       if (overlayAboveRef.current?.() || root.current?.querySelector('.vm.open')) return
@@ -91,17 +91,16 @@ function useShellEscape(root: React.RefObject<HTMLElement | null>, p: PlacementS
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [root, placement, allowedModes, onClose, onDockEscape, onPlacement, contentOwnsEscape])
+  }, [root, card, placement, allowedModes, onClose, onDockEscape, onPlacement, contentOwnsEscape])
 }
 
 export function PlacementShell(props: PlacementShellProps): React.JSX.Element {
   const { placement, allowedModes, onPlacement, label, title, meta, actions, waiting, widthTool } = props
   const { head, backLabel, backTitle, onBack, onClose, closeTitle } = props
   const rootRef = useRef<HTMLElement>(null)
-  useShellEscape(rootRef, props)
   useFloatClickAway(placement === 'float', onClose)
   useStillFrame(rootRef, placement)
-  const motion = usePopoverMotion(rootRef, label, placement === 'popover' ? props : {})
+  useShellEscape(rootRef, props, placement === 'popover' && !props.modal)
 
   const cls = props.className ? ` ${props.className}` : ''
   const switcher = {
@@ -120,27 +119,7 @@ export function PlacementShell(props: PlacementShellProps): React.JSX.Element {
     </>
   )
 
-  if (placement === 'popover')
-    return (
-      <>
-        {}
-        <div className="ladder-scrim" onClick={(e) => e.detail < 2 && onClose()} />
-        <aside
-          ref={rootRef}
-          className={`ladder-popover${cls}`}
-          data-region="panel"
-          tabIndex={-1}
-          role="dialog"
-          aria-modal="true"
-          aria-label={label}
-          {...motion.props}
-        >
-          {overlayHead}
-          <div className="ladder-body">{props.children}</div>
-          {motion.grips}
-        </aside>
-      </>
-    )
+  if (placement === 'popover') return <PopoverShell p={props} rootRef={rootRef} head={overlayHead} />
 
   if (placement === 'float')
     return (
@@ -162,6 +141,32 @@ export function PlacementShell(props: PlacementShellProps): React.JSX.Element {
     )
 
   return <DockedShell p={props} rootRef={rootRef} switcher={switcher} back={back} />
+}
+
+function PopoverShell({ p, rootRef, head }: { p: PlacementShellProps; rootRef: React.RefObject<HTMLElement | null>; head: ReactNode }): React.JSX.Element {
+  const { label, onClose, modal = false } = p
+  usePopoverCard(rootRef, !modal, { yields: p.overlayAbove, run: p.onPopoverEscape ?? (() => onClose()) })
+  const motion = usePopoverMotion(rootRef, label, p)
+  return (
+    <>
+      {}
+      {modal && <div className="ladder-scrim" onClick={(e) => e.detail < 2 && onClose()} />}
+      <aside
+        ref={rootRef}
+        className={`ladder-popover${modal ? '' : ' stays'}${p.className ? ` ${p.className}` : ''}`}
+        data-region="panel"
+        tabIndex={-1}
+        role="dialog"
+        aria-modal={modal || undefined}
+        aria-label={label}
+        {...motion.props}
+      >
+        {head}
+        <div className="ladder-body">{p.children}</div>
+        {motion.grips}
+      </aside>
+    </>
+  )
 }
 
 interface Switcher {

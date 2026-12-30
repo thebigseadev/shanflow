@@ -137,7 +137,7 @@
   position: absolute;
   right: 0;
   bottom: calc(100% + 6px);
-  z-index: 30;
+  z-index: var(--z-box-menu);
   width: 400px;
   max-width: 100%;
   max-height: min(50vh, 344px);
@@ -1745,7 +1745,7 @@ body:has(.trust-sheet) > .add-portal {
   left: 0;
   right: 0;
   bottom: calc(100% + 8px);
-  z-index: 30;
+  z-index: var(--z-box-menu);
   background: var(--card);
   border: 1px solid var(--border-strong);
   border-radius: var(--r-3);
@@ -1864,7 +1864,7 @@ body:has(.trust-sheet) > .add-portal {
   left: 0;
   right: 0;
   bottom: calc(100% + 8px);
-  z-index: 30;
+  z-index: var(--z-box-menu);
   background: var(--card);
   border: 1px solid var(--border-strong);
   border-radius: var(--r-4);
@@ -2113,7 +2113,7 @@ body:has(.trust-sheet) > .add-portal {
   left: 0;
   right: 0;
   bottom: calc(100% + 8px);
-  z-index: 30;
+  z-index: var(--z-box-menu);
   background: var(--card);
   border: 1px solid var(--border-strong);
   border-radius: var(--r-4);
@@ -2438,7 +2438,7 @@ body:has(.trust-sheet) > .add-portal {
   left: 100%;
   margin-left: var(--sp-2);
   width: 256px;
-  z-index: 31;
+  z-index: calc(var(--z-box-menu) + 1);
   padding: var(--sp-3);
   background: var(--card-2);
   border: 1px solid var(--border);

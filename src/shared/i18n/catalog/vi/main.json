@@ -140,6 +140,7 @@
   "alert.waiting": "Đang chờ bạn · {desktop}",
   "alert.done": "Xong · {desktop}",
   "gitignore.isLink": "đây là symlink trỏ tới tệp khác",
+  "mcp.pluginWaitsForTrust": "Không khởi động cho đến khi bạn tin cậy dự án này. Hãy mở dự án bằng Claude Code (cần tự cài riêng) trong terminal rồi tin cậy ở đó. Sau đó, hãy bắt đầu phiên mới ở đây.",
   "remote.loopRefused": "ShanFlow: Hãy chạy /loop trên máy tính.",
   "remote.configRefused": "ShanFlow: Hãy đổi cài đặt trên máy tính.",
   "remote.answerOnComputer": "Hãy trả lời trên máy tính.",

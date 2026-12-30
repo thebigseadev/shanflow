@@ -1,13 +1,17 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { leafName } from '../../lib/uniqueSuffix'
 import { classifyMdUrl } from './fileLink'
+import { isBareLink } from './webName'
 
 export type Inline =
   | { t: 'text'; v: string }
   | { t: 'br' }
+  | { t: 'cellBreak' }
   | { t: 'code'; v: string }
   | { t: 'formula'; v: string }
+  | { t: 'lineNumber'; v: string }
   | { t: 'strong' | 'em' | 'del'; c: Inline[] }
-  | { t: 'link'; href: string; c: Inline[] }
+  | { t: 'link'; href: string; bare: boolean; c: Inline[] }
 
 export interface ListItem {
   task?: boolean | undefined
@@ -31,6 +35,9 @@ const SKIP = [
   'input',
   'iframe',
   '[aria-hidden="true"]',
+  '[hidden]',
+  '[data-footnote-backref]',
+  '[data-footnotes] > h2',
   '.turn-foot',
   '.prompt-acts',
   '.pc-imgs',
@@ -97,23 +104,47 @@ function pushText(out: Inline[], s: string): void {
   })
 }
 
+const inCell = (el: Element): boolean => !!el.closest('td, th')
+
+function wordsOf(n: Text, r: Clip, out: Inline[]): void {
+  const s = sliceText(n, r)
+  if (!inCell(n.parentElement!)) return pushText(out, s)
+  s.split(/<br\s*\/?>/i).forEach((part, i) => {
+    if (i > 0) out.push({ t: 'cellBreak' })
+    pushText(out, part)
+  })
+}
+
 function linkOf(el: Element, r: Clip, out: Inline[]): void {
   const name = el.querySelector(':scope > .n')
   const c = name ? [{ t: 'text', v: textOf(name) } as Inline] : inlines(el, r)
   const href = el.getAttribute('href') ?? ''
-  if (classifyMdUrl(href).kind === 'web') out.push({ t: 'link', href, c })
-  else out.push(...c)
+  if (classifyMdUrl(href).kind === 'web') {
+    const words = el.querySelector(':scope > .full') ?? name ?? el
+    return void out.push({ t: 'link', href, bare: isBareLink(words.textContent, href), c })
+  }
+  const line = el.querySelector(':scope > .ln[data-in-words]')
+  out.push(...c, ...(line ? [{ t: 'lineNumber', v: line.textContent } as Inline] : []))
+}
+
+function pictureOf(el: Element, out: Inline[]): void {
+  if (el.tagName !== 'IMG') return pushText(out, textOf(el).trim())
+  const img = el as HTMLImageElement
+  const src = img.getAttribute('src') ?? ''
+  const url = classifyMdUrl(src)
+  if (url.kind === 'web') out.push({ t: 'link', href: src, bare: !img.alt, c: [{ t: 'text', v: img.alt || src }] })
+  else pushText(out, img.alt || (url.kind === 'file' ? leafName(url.path) : ''))
 }
 
 function inlineOf(n: Node, r: Clip, out: Inline[]): void {
   if (!meets(n, r)) return
-  if (n.nodeType === Node.TEXT_NODE) return pushText(out, sliceText(n as Text, r))
+  if (n.nodeType === Node.TEXT_NODE) return wordsOf(n as Text, r, out)
   if (n.nodeType !== Node.ELEMENT_NODE) return
   const el = n as Element
   if (el.matches(SKIP)) return
   if (el.matches(FORMULA)) return void out.push(formulaOf(el))
-  if (el.tagName === 'BR') return void out.push(el.closest('td, th') ? { t: 'text', v: '<br>' } : { t: 'br' })
-  if (el.tagName === 'IMG') return pushText(out, (el as HTMLImageElement).alt)
+  if (el.tagName === 'BR') return void out.push({ t: inCell(el) ? 'cellBreak' : 'br' })
+  if (el.matches('img, .img-ref')) return pictureOf(el, out)
   if (el.tagName === 'A' || el.matches('.fref')) return linkOf(el, r, out)
   if (el.tagName === 'CODE') return void out.push({ t: 'code', v: textOf(el, r) })
   const mark = MARKS[el.tagName]
@@ -181,7 +212,7 @@ const BY_TAG: Record<string, (el: Element, r: Clip) => Block[]> = {
   P: (el, r) => para(inlines(el, r)),
   UL: (el, r) => nonEmpty(list(el, r)),
   OL: (el, r) => nonEmpty(list(el, r)),
-  PRE: (el) => [codeBlock(el)],
+  PRE: (el) => appBlock(el.firstElementChild ?? el) ?? [codeBlock(el)],
   TABLE: (el, r) => [table(el, r)],
   BLOCKQUOTE: (el, r) => [{ t: 'quote', blocks: blocksOf(el, r) }],
   HR: () => [{ t: 'hr' }]
@@ -215,11 +246,19 @@ function blocksOf(parent: Node, r: Clip): Block[] {
   return out
 }
 
-const ROOT = '.turn, .aside-a'
+const ROOT = '.turn, .aside-a, .fv-md, .mag-content'
+
+function commonElement(range: Range): Element {
+  const common = range.commonAncestorContainer
+  return common.nodeType === Node.ELEMENT_NODE ? (common as Element) : common.parentElement!
+}
+
+export const inEnlargedReply = (range: Range): boolean => !!commonElement(range).closest('[data-reply]')
+
+export const contentBlocks = (el: Element): Block[] => blocksOf(el, null)
 
 export function selectionBlocks(range: Range): Block[] {
-  const common = range.commonAncestorContainer
-  const el = common.nodeType === Node.ELEMENT_NODE ? (common as Element) : common.parentElement!
+  const el = commonElement(range)
   return blocksOf(el.closest(ROOT) ?? el.closest(FORMULA)?.parentElement ?? el, range)
 }
 

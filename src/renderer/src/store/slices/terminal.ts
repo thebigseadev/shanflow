@@ -4,6 +4,7 @@ import { trace } from '../../components/lib/trace'
 import type { PlacementMode } from '../../components/lib/placement/mode'
 import { showQuietly } from '../../components/dock/terminal/termHosts'
 import { hiddenBySide, termDockShown, terminalOnScreen } from '../dock-visibility'
+import { popoverHeld } from '../popover'
 import { keepOpen } from '../keep-open'
 import { type TermShown, refOf, selectionAfterRemoving, termShown } from '../term-items'
 import type { Slice, StoreGet, StoreSet } from './kit'
@@ -21,6 +22,7 @@ export interface TerminalSlice {
   termAt: Exclude<InAppPlacement, 'dock'> | null
   termPop: boolean
   termBottom: boolean
+  termDue: { sessionId: string; terminalId: string } | null
 
   loadTerminals(projectId: string): Promise<void>
   resyncTerminals(): Promise<void>
@@ -56,6 +58,7 @@ const terminalSlice = (set: StoreSet, get: StoreGet): TerminalSlice => ({
   termAt: null,
   termPop: false,
   termBottom: false,
+  termDue: null,
 
   loadTerminals: async (projectId) => {
     const list = await api.listTerminals(projectId).catch(() => null)
@@ -182,6 +185,7 @@ function revealAgent(set: StoreSet, get: StoreGet, sessionId: string, terminalId
   const s = get()
   if (s.activeId !== sessionId || s.view !== 'session' || s.sideHidden || inTerminalWindow(s, sessionId)) return
   showQuietly(terminalId)
+  if (popoverHeld(s) && !terminalOnScreen(s)) return set({ termDue: { sessionId, terminalId } })
   if (s.termPop) return void (terminalOnScreen(s) || s.summonTool('terminal'))
   enter(set, get, { kind: 'shell', id: terminalId })
 }

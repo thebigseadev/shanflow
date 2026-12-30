@@ -50,7 +50,7 @@ export function paneOwnsZoom(
 export function inlineContent(label: string, doc: Omit<InlineDoc, 'id'>): FileContent {
   if (doc.dataUrl !== undefined) return { kind: 'image', path: label, dataUrl: doc.dataUrl }
   const text = doc.text ?? ''
-  return { kind: 'text', path: label, text, totalLines: text.split('\n').length, lang: langFromExt(label) }
+  return { kind: 'text', path: label, text, totalLines: text.split('\n').length, lang: langFromExt(label), reply: doc.reply }
 }
 
 function unreadableNotice(content: FileContent): React.JSX.Element | null {

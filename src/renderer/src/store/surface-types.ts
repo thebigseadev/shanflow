@@ -16,6 +16,7 @@ export interface GlanceMessage {
   id: string
   label: string
   text: string
+  reply: boolean
 }
 
 export interface GlancePic {

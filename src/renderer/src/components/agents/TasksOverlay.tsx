@@ -1,10 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useRef } from 'react'
 import { useStore } from '../../store'
+import { escYields } from '../../store/surface-ladder'
 import { toolInWindow } from '../../store/tool-scope'
 import { useFloatClickAway } from '../lib/placement/floatClickAway'
 import { useStillFrame } from '../lib/placement/panelStill'
 import { ToolEdge } from '../lib/placement/ToolEdge'
+import { usePopoverCard } from '../lib/placement/popoverCard'
 import { usePopoverMotion } from '../lib/placement/popoverMotion'
 import { floatWidth } from '../lib/placement/widths'
 import { BgTasksSurface } from './BgTasksSurface'
@@ -21,6 +23,10 @@ export function TasksOverlay() {
   const held = useStore((s) => toolInWindow(s, 'tasks'))
   useFloatClickAway(at === 'float' && !held, close)
   useStillFrame(ref, at)
+  usePopoverCard(ref, at === 'popover' && !held, {
+    yields: () => escYields(useStore.getState(), 'popover') || !!ref.current!.querySelector('.stop-pop'),
+    run: (inside) => (inside && useStore.getState().agentStack.length > 1 ? false : close())
+  })
   const motion = usePopoverMotion(ref, t('schedules.bg.title'), at === 'popover' ? { draggable: true, resizable: true } : {}, '.bt-list-head, .bt-head')
   useEffect(() => {
     if (held) useStore.getState().dismissTool('tasks')
@@ -34,13 +40,10 @@ export function TasksOverlay() {
     )
   if (at === 'popover')
     return (
-      <>
-        <div className="ladder-scrim" onClick={close} />
-        <aside ref={ref} className="ladder-popover bt-popover" role="dialog" aria-modal="true" aria-label={t('schedules.bg.title')} {...motion.props}>
-          <BgTasksSurface />
-          {motion.grips}
-        </aside>
-      </>
+      <aside ref={ref} className="ladder-popover stays bt-popover" data-region="panel" tabIndex={-1} role="dialog" aria-label={t('schedules.bg.title')} {...motion.props}>
+        <BgTasksSurface />
+        {motion.grips}
+      </aside>
     )
   return (
     <aside ref={ref} className="ladder-float bt-float" role="dialog" aria-label={t('schedules.bg.title')} style={{ width: FLOAT_WIDTH }}>

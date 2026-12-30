@@ -59,7 +59,7 @@ export const folderTrust = (set: StoreSet, get: StoreGet): FolderTrustSlice => (
 
   projectTrusted: (projectId) => {
     const project = get().projects.find((p) => p.id === projectId)
-    return !project || project.trustedRoot ? true : askProject(set, get, projectId)
+    return !window.api.folderQuestion || !project || project.trustedRoot ? true : askProject(set, get, projectId)
   },
 
   sessionTrusted: (sessionId) => {

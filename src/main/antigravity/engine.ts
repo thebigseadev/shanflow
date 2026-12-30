@@ -35,7 +35,7 @@ import { AgyImports } from './acp/agy-imports'
 import { AgyOwnSessions } from './acp/own-sessions'
 import { agyAccountEmail, agyDataDir, agyGlobalSkills, agyMarketplaces, agyMcpConfigStamp } from './local/agy-data'
 import { agyOwnKey, type AgyOwnKey } from './local/own-key'
-import { runsOwnCommands, unlessOwnCommands } from './local/project-files'
+import { runsOwnCommands, unlessOwnCommands, waitsForYes } from './local/project-files'
 import { runsCommandsUnasked } from './local/settings'
 import { AgySummaries } from './local/summaries'
 import { AgySubAgents } from './local/sub-agents'
@@ -179,7 +179,7 @@ export class AntigravityEngine implements ExternalEnginePort, CrossAgentRunner {
   }
 
   public preWarm(facts: WarmFacts): void {
-    if (!this.deps.folderTrusted(facts.cwd)) return
+    if (waitsForYes(this.deps.folderTrusted(facts.cwd))) return
     const request = (window = 0): Promise<OpenRequest> => unlessOwnCommands(workspacesOf(facts).filter((dir) => !this.deps.folderTrusted(dir)), () => openRequestOf(this.runDeps, facts, { window }))
     if (facts.resume === undefined) return this.sessions.warmNew(facts.sessionId, request)
     const cid = agyConversationId(facts.resume)

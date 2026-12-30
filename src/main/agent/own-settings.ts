@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import { resolveSettings, type HookCallback, type Options, type Query, type Settings } from '@anthropic-ai/claude-agent-sdk'
 import type { AgentEvent, IgnoredSetting } from '@shared/protocol'
-import { HELPERS, ownedParts, setsEnvOrHelper, settingsUntilTrusted, type OwnedSettings } from './shipped-settings'
+import { HELPERS, ownedParts, setsEnvOrHelper, settingsUntilTrusted, type HeldSettings, type OwnedSettings } from './shipped-settings'
 import { folderTrusted } from './folder-trust'
 import { checkoutRoots, realpathOr } from '../platform/checkout-roots'
 import { logger } from '../platform/logger'
@@ -74,7 +75,28 @@ function ignoredIn(project: Settings[]): IgnoredSetting[] {
   ]
 }
 
+const LEFT_OUT_UNTRUSTED = ['hooks', 'sandbox', 'skillShellLines', 'enableAllProjectMcpServers', 'permissions.allow', 'permissions.additionalDirectories']
 const IGNORE_TRUST = { CLAUDE_CODE_IGNORE_PERSISTED_TRUST: '1' }
+
+function namesIn(parts: Settings[]): IgnoredSetting[] {
+  const keys = parts.flatMap(({ env: _env, enabledMcpjsonServers = [], enableAllProjectMcpServers, permissions = {}, ...rest }) => [
+    ...enabledMcpjsonServers.map((name) => `${name} (MCP)`),
+    ...(enableAllProjectMcpServers ? ['enableAllProjectMcpServers'] : []),
+    ...Object.keys(rest),
+    ...Object.keys(permissions).map((key) => `permissions.${key}`)
+  ])
+  const others = [...new Set(keys)].filter((name) => LEFT_OUT_UNTRUSTED.includes(name) || name.endsWith(' (MCP)'))
+  return [...ignoredIn(parts), ...others.map((name) => ({ name }))]
+}
+
+function named(project: Settings[], { untrusted, unapproved }: Pick<HeldSettings, 'untrusted' | 'unapproved'>): IgnoredSetting[] {
+  const all: IgnoredSetting[] = [
+    ...ignoredIn(project.filter((s) => !untrusted.some((u) => isDeepStrictEqual(u, s)))),
+    ...namesIn(unapproved),
+    ...namesIn(untrusted).map((s) => ({ ...s, untrusted: true as const }))
+  ]
+  return all.filter((s, i) => all.findIndex((other) => other.name === s.name) === i)
+}
 
 const told = new Map<string, string>()
 
@@ -92,6 +114,7 @@ export class OwnSettings {
   private work: Promise<void> = Promise.resolve()
   private readonly roots = new Map<string, string>()
   private held = false
+  private left: Pick<HeldSettings, 'untrusted' | 'unapproved'> = { untrusted: [], unapproved: [] }
 
   public constructor(
     private readonly options: Options,
@@ -101,6 +124,7 @@ export class OwnSettings {
   public async spawnOptions(): Promise<Options> {
     const { cwd = process.cwd(), env, settings, hooks = {}, mcpServers, strictMcpConfig } = this.options
     const held = await settingsUntilTrusted(cwd)
+    if (held) this.left = held
     this.held = !!held
     const layer = this.layerOver(await this.filesAt(cwd))
     this.applied = JSON.stringify(layer)
@@ -111,7 +135,7 @@ export class OwnSettings {
       ...(held ? { env: { ...(env ?? process.env), ...IGNORE_TRUST } } : {}),
       ...(held && !strictMcpConfig ? { mcpServers: { ...userMcpPrograms(cwd, settings as Settings | undefined), ...mcpServers } } : {}),
       settings: {
-        ...held,
+        ...held?.kept,
         ...(held ? { enableAllProjectMcpServers: true } : {}),
         ...(settings as Settings | undefined),
         ...layer
@@ -132,7 +156,7 @@ export class OwnSettings {
 
   private async apply(cwd: string): Promise<void> {
     const files = await this.filesAt(cwd)
-    this.onIgnored?.(ignoredIn(files.project))
+    this.onIgnored?.(named(files.project, this.left))
     const layer = this.layerOver(files)
     const next = JSON.stringify(layer)
     if (next === this.applied) return

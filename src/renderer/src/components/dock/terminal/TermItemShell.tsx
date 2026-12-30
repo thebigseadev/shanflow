@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ReactNode } from 'react'
 import { useStore } from '../../../store'
-import { overlayAbove } from '../../../store/surface-ladder'
+import { escYields } from '../../../store/surface-ladder'
 import { PlacementShell } from '../../lib/placement/PlacementShell'
 import type { InWindowPlacement } from '../../lib/placement/mode'
 import { useListOff } from '../../lib/placement/listOff'
@@ -41,7 +41,7 @@ export function TermItemShell(p: TermItemShellProps): React.JSX.Element {
 
   return (
     <PlacementShell
-      overlayAbove={() => !!p.asking || overlayAbove(useStore.getState())}
+      overlayAbove={() => !!p.asking || escYields(useStore.getState(), placement)}
       className={`term-detail ${wide ? 'wide' : 'narrow'} ${p.className}`}
       placement={placement}
       allowedModes={TERMINAL_MODES}

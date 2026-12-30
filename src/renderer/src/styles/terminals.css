@@ -326,12 +326,37 @@
   overflow: hidden;
   animation: popover-in 0.16s ease;
 }
-.ladder-popover.term-detail:not(.placed) {
-  height: min(680px, 78%);
+.ladder-popover.stays:not(.placed) {
+  --pop-above: calc(var(--pop-bottom, var(--sp-4)) + var(--sp-2));
+  top: auto;
+  left: auto;
+  right: calc(var(--dock-track, 0px) + var(--sp-4));
+  bottom: var(--pop-above);
+  transform: none;
+  transform-origin: bottom right;
+  width: max(320px, min(var(--pop-w, 760px), (100% - var(--main-left, 0px) - var(--dock-track, 0px)) * 0.6));
+  max-height: min(calc(525px * var(--ui-k, 1)), calc(100% - 38px - var(--sp-3) - var(--pop-above)));
+  animation: pop-stays-in 0.16s ease;
+}
+.ladder-popover.stays:focus {
+  outline: none;
+}
+.ladder-popover.stays:is(.term-detail, .brw, .asides-panel, .bt-popover):not(.placed) {
+  height: 100%;
+}
+.ladder-popover.stays[data-still] {
+  animation: none;
+}
+@keyframes pop-stays-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .ladder-float,
-  .ladder-popover {
+  .ladder-popover,
+  .ladder-popover.stays:not(.placed) {
     animation: none;
   }
 }

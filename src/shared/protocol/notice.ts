@@ -21,4 +21,5 @@ export type TurnNotice = TurnFailure | { kind: 'stopped' } | { kind: 'new-conver
 export interface IgnoredSetting {
   name: string
   server?: string
+  untrusted?: true
 }

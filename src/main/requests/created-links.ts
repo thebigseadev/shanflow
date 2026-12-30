@@ -24,6 +24,14 @@ export const createsRequest = (command: string): boolean => {
   return CREATES.some((rule) => rule.test(flat))
 }
 
+const SCRIPT = String.raw`[^\s"';&|()<>{}]+\.sh(?![\w.])`
+const RUNS_SCRIPT: readonly RegExp[] = [at('bash|sh|zsh|source', String.raw`(?:\s+-\w+)*\s+["']?${SCRIPT}`), at(String.raw`[^\s"';&|()<>{}/]+\.sh`)]
+
+export const scriptsRun = (command: string): string[] => {
+  const flat = flatten(command)
+  return RUNS_SCRIPT.flatMap((rule) => [...flat.matchAll(new RegExp(rule, 'g'))].map(([run]) => /[^\s"';&|({`]+$/.exec(run)![0]))
+}
+
 const CONNECTOR_CREATE = /^mcp__.+__create_pull_request$/
 
 export const isConnectorCreate = (tool: string): boolean => CONNECTOR_CREATE.test(tool)
