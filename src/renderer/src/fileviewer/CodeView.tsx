@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { indentOf } from './line-indent'
 import type { FileContent } from '@shared/protocol'
 import { toLines, useHighlightReady, whenHighlightReady, type Line } from './highlight'
@@ -34,7 +34,6 @@ export function CodeView({
   const t = useT()
   const target = content.line
   const probeRef = useRef<HTMLDivElement>(null)
-  const noWindow = useRef<HTMLElement | null>(null)
   const markers = useMemo(
     () => (git?.conflict ? conflictLines(content.text ?? '') : null),
     [git?.conflict, content.text]
@@ -55,22 +54,24 @@ export function CodeView({
 
   const rowHeight = useMeasuredRowHeight(probeRef)
   const { first, end, padTop, padBottom } = useRowWindow({
-    scrollRef: wrap || noVirtual ? noWindow : scrollRef,
+    scrollRef,
+    windowed: !wrap && !noVirtual,
     rowCount: lines.length,
     rowHeight
   })
 
+  const toLine = useEffectEvent((el: HTMLElement, n: number) => scrollToLine(el, n, rowHeight, wrap))
   useEffect(() => {
     const el = scrollRef.current
     if (!el || target == null) return
-    scrollToLine(el, target, rowHeight, wrap)
-  }, [scrollRef, target, rowHeight, content, wrap])
+    toLine(el, target)
+  }, [scrollRef, target, rowHeight, content])
 
   useEffect(() => {
     const el = scrollRef.current
     if (!el || focusLine == null) return
-    scrollToLine(el, focusLine, rowHeight, wrap)
-  }, [scrollRef, focusLine, rowHeight, wrap])
+    toLine(el, focusLine)
+  }, [scrollRef, focusLine, rowHeight])
 
   const rows = lines.slice(first, end).map((tokens, i) => {
     const n = first + i + 1

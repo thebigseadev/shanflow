@@ -201,6 +201,7 @@ export function buildTurnOptions(params: StartTurnParams, deps: TurnOptionDeps):
       ...(check ? { Stop: [diagramRepairHook({ sessionId: params.sessionId, check, abort })] } : {}),
       ...toolHooks(deps)
     },
+    ...(params.compactNote ? { plugins: [{ type: 'local' as const, path: params.compactNote.addOn }] } : {}),
     ...(params.additionalDirectories?.length ? { additionalDirectories: params.additionalDirectories } : {}),
     ...(bypass ? { allowDangerouslySkipPermissions: true } : {}),
     ...(params.fallbackModel ? { fallbackModel: params.fallbackModel } : {}),

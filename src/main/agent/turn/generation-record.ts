@@ -26,5 +26,7 @@ export const generation = (tid: string): Generation => ({
   interruptAnnounced: false
 })
 
+export const begun = (g: Generation): boolean => g.started || g.streamed
+
 export const continues = (g: Generation): boolean =>
   g.compacted && g.lastText.trimStart().startsWith(COMPACT_CONTINUATION_PREFIX)

@@ -25,6 +25,7 @@ export interface RecoveredSteer {
   files?: PromptFile[] | undefined
   pageNotes?: PageNotesPart | undefined
   mention?: SendMention | undefined
+  fromPhone?: true | undefined
 }
 
 export const recoveredSteer = ({ clientMsgId, text, images }: SteerStopVerdict): RecoveredSteer => ({ clientMsgId, text, images })

@@ -10,7 +10,7 @@ function nextBoundary(text: string, from: number): number {
   return TOKEN.exec(text) ? TOKEN.lastIndex : text.length
 }
 
-const BLOCK_MARKS = /^(?:\s*(?:#{1,6}|>|[-*+]|\d+[.)])\s)*/
+const BLOCK_MARKS = /^(?:\s*(?:#{1,6}|>|[-*+]|\d+[.)]|\[[ xX]\])\s)*/
 const firstWord = (text: string): number => nextBoundary(text, BLOCK_MARKS.exec(text)![0].length)
 
 function capBacklog(text: string, from: number): number {

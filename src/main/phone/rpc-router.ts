@@ -8,6 +8,7 @@ import { CallError, desktopOnly, id, MAX_ID, MAX_TEXT } from './call-error'
 import { isPhase3, Phase3Route } from './phase3-route'
 import { isPhase4, Phase4Route, type Picks } from './phase4-route'
 import { isPushEndpoint } from './push/web-push'
+import { photosOf } from './photos'
 import { denyCard } from './deny-card'
 import { isClaudeEdit } from './phone-card'
 import { withoutPictures } from './phone-view'
@@ -183,14 +184,16 @@ export class PhoneRouter {
 
   private async send(args: unknown[], host: PhoneCallHost): Promise<unknown> {
     const [, text, params] = args
-    if (typeof text !== 'string' || !text.trim() || text.length > MAX_TEXT) throw new CallError('bad-args', 'text')
-    const p = params as { clientMsgId?: unknown; steer?: unknown } | undefined
+    const p = params as { clientMsgId?: unknown; steer?: unknown; photos?: unknown } | undefined
+    const images = photosOf(p?.photos)
+    if (typeof text !== 'string' || (!text.trim() && !images) || text.length > MAX_TEXT) throw new CallError('bad-args', 'text')
     if (typeof p?.clientMsgId !== 'string' || !p.clientMsgId || p.clientMsgId.length > MAX_ID) throw new CallError('bad-args', 'clientMsgId')
     const s = await this.session(args, 0)
     if (isLoopCommand(text)) throw desktopOnly('schedules are made on the computer')
     if (isConfigCommand(text)) throw desktopOnly('settings are changed on the computer')
     if (this.modeOf(s) === 'bypass') throw desktopOnly('bypass session')
-    const receipt = await this.handlers().sendPrompt(s.id, text, { clientMsgId: p.clientMsgId, steer: p.steer === true })
+    const sent = { clientMsgId: p.clientMsgId, steer: p.steer === true, ...(images ? { attachments: { images } } : {}) }
+    const receipt = await this.handlers().sendPrompt(s.id, text, sent)
     host.via(s.id, p.clientMsgId)
     return receipt
   }

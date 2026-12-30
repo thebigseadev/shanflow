@@ -5,6 +5,8 @@ import { command } from './command'
 export const projectCommands: { [K in keyof (ProjectApi & ProjectLinkApi & ProjectConfigApi)]: BridgeFn<K> } = {
   listProjects: command('listProjects'),
   addProject: command('addProject'),
+  askProjectTrust: command('askProjectTrust'),
+  answerFolderTrust: command('answerFolderTrust'),
   ensurePlayground: command('ensurePlayground'),
   isFolderEmpty: command('isFolderEmpty'),
   renameProject: command('renameProject'),

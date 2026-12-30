@@ -27,12 +27,17 @@ export interface FrameMessage {
   usage?: FrameUsage
 }
 
-export interface TranscriptFrame {
+export interface CompactionMarks {
+  isCompactSummary?: unknown
+  compactMetadata?: { trigger?: unknown; preTokens?: unknown; postTokens?: unknown }
+  copyOf?: unknown
+  rowSource?: unknown
+}
+
+export interface TranscriptFrame extends CompactionMarks {
   type?: string
   subtype?: string
   timestamp?: unknown
-  isCompactSummary?: unknown
-  compactMetadata?: { trigger?: unknown; preTokens?: unknown; postTokens?: unknown }
   isMeta?: unknown
   isSidechain?: unknown
   uuid?: unknown

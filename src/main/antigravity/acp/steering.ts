@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { PushPromptParams, SteerControl, SteerStopVerdict } from '../../ports'
+import { kindOf } from '../conversation'
 import type { PromptLedger } from '../ledger'
 
 export class SteerRefusedError extends Error {
@@ -28,6 +29,7 @@ export class AcpSteering implements SteerControl {
 
   public async push(p: PushPromptParams): Promise<void> {
     if (this.closed) throw new SteerRefusedError('the turn is ending')
+    if (kindOf(p.prompt) === 'add-dir') throw new SteerRefusedError('/add-dir is answered in a turn of its own')
     if (!(await this.host.started) || this.closed) throw new SteerRefusedError('the turn ended before it started')
     this.host.ledger.mint('steer', this.host.turnId, { clientMsgId: p.clientMsgId, images: p.images })
     this.host.userStep(p.prompt)

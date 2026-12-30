@@ -5,6 +5,7 @@ import { buildInfo, topLevelAgents, type SubAgentInfo } from './roster-agents'
 import { taskDisplayLabel, taskKind, taskKindLabel, type TaskKind } from './task-kind'
 import { findTask } from './task-fold'
 import { agentEngine } from './task-engine'
+import { taskSaid } from './task-said'
 import { isTaskLive, isTaskRunning } from './task-status'
 import { collectTaskCards, delegatedPrompt, returnedResult, taskOutput, transcriptItems } from './task-transcript'
 import type { MessageKey } from '@shared/i18n'
@@ -81,7 +82,8 @@ function isKnownRoot(root: string | undefined, cards: ReturnType<typeof collectT
 
 function resultOf(data: TaskSessionData, live: TaskLive, run: ThreadItem[] | undefined): string | undefined {
   const settled = live.liveTask && !live.liveRunning ? live.liveTask.summary : undefined
-  return returnedResult(run) ?? taskOutput(data.thread, data.runs, live.currentId) ?? settled
+  const result = returnedResult(run) ?? taskOutput(data.thread, data.runs, live.currentId) ?? settled
+  return result && taskSaid(result)
 }
 
 export function deriveTaskView(

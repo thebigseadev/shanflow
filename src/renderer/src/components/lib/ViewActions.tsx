@@ -40,16 +40,17 @@ export interface ViewActionSource {
   selectionRoot: RefObject<HTMLElement | null>
   base: () => string
   envelope: () => string
+  readSelection?: (sel: Selection) => string
 }
 
-export function useViewActions({ surface, selectionRoot, base, envelope }: ViewActionSource): ViewActions {
+export function useViewActions({ surface, selectionRoot, base, envelope, readSelection = String }: ViewActionSource): ViewActions {
   const [src, setSrc] = useState(() => loadVaSrc(surface))
   const [flash, setFlash] = useState<VaVerb | null>(null)
 
   const selectionWithin = (): string => {
     const sel = window.getSelection()
     if (sel && !sel.isCollapsed && selectionRoot.current && sel.anchorNode && selectionRoot.current.contains(sel.anchorNode)) {
-      const t = sel.toString()
+      const t = readSelection(sel)
       if (t.trim()) return t
     }
     return ''

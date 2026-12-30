@@ -107,6 +107,7 @@ export class SdkTurn {
       status: params.status,
       settings,
       sendNow: this.collab.sendNow,
+      notePause: this.collab.notePause,
       agentSessionId: () => this.agentSessionId
     })
     this.ends = {

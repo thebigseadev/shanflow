@@ -179,7 +179,8 @@ export class AntigravityEngine implements ExternalEnginePort, CrossAgentRunner {
   }
 
   public preWarm(facts: WarmFacts): void {
-    const request = (window = 0): Promise<OpenRequest> => unlessOwnCommands(workspacesOf(facts), () => openRequestOf(this.runDeps, facts, { window }))
+    if (!this.deps.folderTrusted(facts.cwd)) return
+    const request = (window = 0): Promise<OpenRequest> => unlessOwnCommands(workspacesOf(facts).filter((dir) => !this.deps.folderTrusted(dir)), () => openRequestOf(this.runDeps, facts, { window }))
     if (facts.resume === undefined) return this.sessions.warmNew(facts.sessionId, request)
     const cid = agyConversationId(facts.resume)
     this.sessions.warm(facts.sessionId, cid, () => request(this.records.latestUsage(cid)?.contextWindow))

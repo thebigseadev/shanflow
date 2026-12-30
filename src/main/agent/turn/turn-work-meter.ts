@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AgentEvent } from '@shared/protocol'
-import { TurnWorkTally, classifyUserFrame, frameAt, type TranscriptFrame } from '../../transcript'
+import { TurnWorkTally, classifyUserFrame, frameAt, opensAsSummary, type TranscriptFrame } from '../../transcript'
 import type { SdkMessage, SdkStreamEvent } from '../messages'
 
 export type FinishedWork = Omit<Extract<AgentEvent, { type: 'turn.work' }>, 'type' | 'sessionId' | 'turnId'>
@@ -20,7 +20,7 @@ export class TurnWorkMeter {
     const at = frameAt(frame) ?? Date.now()
     if (msg.type === 'assistant') this.wakeTally()?.reply(frame.message, at)
     if (msg.type !== 'user') return
-    const kind = classifyUserFrame(frame)?.kind
+    const kind = opensAsSummary(frame) ? undefined : classifyUserFrame(frame)?.kind
     if (kind === 'prompt' || kind === 'approval') this.prompt(String(frame.uuid ?? ''), at, kind === 'prompt')
     else this.tally?.touch(at)
   }

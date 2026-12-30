@@ -8,6 +8,7 @@ import { refreshConversations } from './messaging'
 import { requestSnap } from './thread-snap'
 import { ownText, showUserRow } from './user-row'
 import { commandRun } from './turn-context'
+import { onTrust } from './folder-trust'
 import type { EventHandlers, Slice, StoreGet, StoreSet } from './kit'
 
 const api = window.api
@@ -69,12 +70,14 @@ export const createQueueSlice: Slice<QueueSlice> = (set, get) => ({
   },
 
   setQueuePaused: (sessionId, paused) => {
-    log('setQueuePaused', { sid: sessionId, paused })
-    set((s) => {
-      const view = s.queueView[sessionId] ?? { items: [], paused: false }
-      return { queueView: { ...s.queueView, [sessionId]: { ...view, paused } } }
+    onTrust(paused || get().sessionTrusted(sessionId), () => {
+      log('setQueuePaused', { sid: sessionId, paused })
+      set((s) => {
+        const view = s.queueView[sessionId] ?? { items: [], paused: false }
+        return { queueView: { ...s.queueView, [sessionId]: { ...view, paused } } }
+      })
+      api.setQueuePaused(sessionId, paused).catch(() => {})
     })
-    api.setQueuePaused(sessionId, paused).catch(() => {})
   }
 })
 

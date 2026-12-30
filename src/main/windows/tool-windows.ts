@@ -12,7 +12,7 @@ import type {
   ToolWindowTool,
   ToolWindowsEvent
 } from '@shared/protocol'
-import type { ToolWindowFocus, ToolWindowFrame, ToolWindowFrameStore, ToolWindowHandle, ToolWindowHooks, ToolWindowHost, UsageCounter } from '../ports'
+import type { ToolWindowFocus, ToolWindowFrame, ToolWindowFrameStore, ToolWindowHandle, ToolWindowHooks, ToolWindowHost, Ports, UsageCounter } from '../ports'
 import { TOOL_PANEL } from '../analytics/usage-dims'
 import type { ToolWindowSpec } from './tool-window-specs'
 
@@ -33,8 +33,14 @@ export interface ToolWindowRegistryDeps {
   specs: Partial<Record<ToolWindowTool, ToolWindowSpec>>
   emit(event: ToolWindowsEvent): void
   raiseMainWindow(): void
+  nameOf?: ((scope: ToolScope) => string | undefined) | undefined
   usage?: UsageCounter | undefined
 }
+
+export const scopeName =
+  ({ projectStore, sessionStore }: Pick<Ports, 'projectStore' | 'sessionStore'>) =>
+  (scope: ToolScope): string | undefined =>
+    scope.kind === 'project' ? projectStore.getProject(scope.projectId)?.name : sessionStore.getSession(scope.sessionId)?.title
 
 export function isSameToolScope(a: ToolScope, b: ToolScope): boolean {
   if (a.kind === 'project') return b.kind === 'project' && a.projectId === b.projectId
@@ -125,6 +131,10 @@ export class ToolWindowRegistry {
     return !tool || !!this.deps.specs[tool]?.acceptsPtyInput
   }
 
+  public sendNames(): void {
+    for (const held of this.held.values()) if (held.ready) this.sendName(held)
+  }
+
   public closeForSession(sessionId: string): void {
     for (const held of [...this.held.values()])
       if (held.scope.kind === 'session' && held.scope.sessionId === sessionId) held.handle.close()
@@ -205,6 +215,12 @@ export class ToolWindowRegistry {
 
   private sendBound(held: HeldWindow): void {
     held.handle.push({ tool: held.tool, kind: 'bound', scope: held.scope })
+    this.sendName(held)
+  }
+
+  private sendName({ tool, scope, handle }: HeldWindow): void {
+    const name = this.deps.nameOf?.(scope)
+    if (name) handle.push({ tool, kind: 'named', name })
   }
 
   private heldByWindow(windowId: number): HeldWindow | undefined {

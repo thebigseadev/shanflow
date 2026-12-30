@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { QueueItemView } from '@shared/protocol'
+import type { AgentEvent, PromptAttachments, QueueItemView } from '@shared/protocol'
+import { bareCommand } from '@shared/slash-commands'
 import type { OwnQueued, QueuedMessage, QueuedRow } from '../../ports'
 
 export type { OwnQueued, QueuedMessage, QueuedRow } from '../../ports'
@@ -28,7 +29,27 @@ const ownView = (o: OwnQueued): QueueItemView => ({
   kind: 'own',
   text: o.text,
   ...(o.mention !== undefined ? { mention: o.mention } : {}),
-  ...(o.images?.length || o.pageNotes?.images.length ? { hasImages: true } : {}),
+  ...(imageCount(o).imageCount ? { hasImages: true, ...imageCount(o) } : {}),
   ...(o.files?.length ? { hasFiles: true } : {}),
   ...(o.pageNotes ? { hasNotes: true } : {})
 })
+
+export function imageCount(a: Pick<PromptAttachments, 'images' | 'pageNotes'> | undefined): { imageCount?: number } {
+  const n = (a?.images?.length ?? 0) + (a?.pageNotes?.images.length ?? 0)
+  return n ? { imageCount: n } : {}
+}
+
+export function ownInjected(sessionId: string, own: OwnQueued, steer: boolean): Extract<AgentEvent, { type: 'queue.injected' }> {
+  const command = bareCommand(own.text)
+  return {
+    type: 'queue.injected',
+    sessionId,
+    clientMsgId: own.clientMsgId,
+    text: own.text,
+    ...(steer ? { steer: true } : {}),
+    ...(command ? { command } : {}),
+    ...(own.answer ? { answer: own.answer } : {}),
+    ...imageCount(own),
+    ...(own.restored || own.fromPhone ? { attachments: { images: own.images, files: own.files, pageNotes: own.pageNotes } } : {})
+  }
+}

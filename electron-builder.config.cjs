@@ -39,7 +39,8 @@ module.exports = {
     { from: 'build/THIRD-PARTY-NOTICES.txt', to: 'THIRD-PARTY-NOTICES.txt' },
     { from: 'node_modules/electron/dist/LICENSE', to: 'LICENSE.electron.txt' },
     { from: 'node_modules/electron/dist/LICENSES.chromium.html', to: 'LICENSES.chromium.html' },
-    { from: 'chrome-extension', to: 'chrome-extension' }
+    { from: 'chrome-extension', to: 'chrome-extension' },
+    { from: 'compact-note', to: 'compact-note' }
   ],
   asarUnpack: ['node_modules/@anthropic-ai/claude-agent-sdk-*/**', 'node_modules/node-pty/**', 'node_modules/@transcribe-cpp/**', 'node_modules/@koromix/**'],
   electronFuses: {

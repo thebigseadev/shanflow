@@ -20,7 +20,7 @@ export interface PromptHost {
   mark(phase: string): void
   end(end: AgyTurnEnd, result?: PromptResult): void
   endFailed(err: unknown): void
-  notice(text: string): void
+  notice(text: string, about?: 'images'): void
   passing(end: AgyTurnEnd): boolean
   retrying(delayMs: number): void
   stallMs?: number | undefined
@@ -76,7 +76,7 @@ export class AcpPrompts {
   public steer(live: Live, p: PushPromptParams): void {
     const takesImages = !!live.session.conn.caps.promptCapabilities?.image
     const { blocks, imagesLeftOut } = promptBlocks({ text: p.prompt, images: p.images ?? [], carry: undefined, takesImages })
-    if (imagesLeftOut) this.host.notice(IMAGES_LEFT_OUT)
+    if (imagesLeftOut) this.host.notice(IMAGES_LEFT_OUT, 'images')
     this.send(live, blocks, p.prompt)
   }
 

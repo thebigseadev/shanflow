@@ -37,6 +37,8 @@ export interface Project extends ProjectBrowserPick {
   id: ProjectId
   name: string
   path: string
+  trustedRoot?: string | undefined
+  addedRoots?: string[] | undefined
   addedAt: number
   workspaceId: WorkspaceId
   settings?: OptionOverrides | undefined
@@ -104,7 +106,6 @@ export interface Session {
   lastModelWindow?: number
   lastContextTokens?: number
   lastContextAt?: number
-  lastAutoCompactAt?: number
   lastBurn?: LastBurn | undefined
   lastWarm?: WarmDescriptor
   trustedSendTargets?: string[]
@@ -164,6 +165,7 @@ export interface WorktreeFacts {
   files: number
   additions: number
   deletions: number
+  otherRepos?: string[]
 }
 
 export interface WorktreeEntry {
@@ -179,6 +181,7 @@ export interface WorktreeEntry {
 
 export interface WorktreeSetupInfo {
   isGit: boolean
+  gitElsewhere?: boolean
   currentBranch: string | null
   branches: BranchInfo[]
   worktrees: WorktreeEntry[]

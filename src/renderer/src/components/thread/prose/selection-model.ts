@@ -5,6 +5,7 @@ export type Inline =
   | { t: 'text'; v: string }
   | { t: 'br' }
   | { t: 'code'; v: string }
+  | { t: 'formula'; v: string }
   | { t: 'strong' | 'em' | 'del'; c: Inline[] }
   | { t: 'link'; href: string; c: Inline[] }
 
@@ -62,6 +63,8 @@ function meets(n: Node, r: Clip): boolean {
   own.selectNodeContents(n)
   return r.compareBoundaryPoints(Range.START_TO_END, own) > 0 && r.compareBoundaryPoints(Range.END_TO_START, own) < 0
 }
+export const FORMULA = '[data-formula]'
+const formulaOf = (el: Element): Inline => ({ t: 'formula', v: el.getAttribute('data-formula')! })
 const isBlock = (el: Element): boolean => BLOCKS.has(el.tagName) || /^H[1-6]$/.test(el.tagName)
 
 function sliceText(n: Text, r: Clip): string {
@@ -108,7 +111,8 @@ function inlineOf(n: Node, r: Clip, out: Inline[]): void {
   if (n.nodeType !== Node.ELEMENT_NODE) return
   const el = n as Element
   if (el.matches(SKIP)) return
-  if (el.tagName === 'BR') return void out.push({ t: 'br' })
+  if (el.matches(FORMULA)) return void out.push(formulaOf(el))
+  if (el.tagName === 'BR') return void out.push(el.closest('td, th') ? { t: 'text', v: '<br>' } : { t: 'br' })
   if (el.tagName === 'IMG') return pushText(out, (el as HTMLImageElement).alt)
   if (el.tagName === 'A' || el.matches('.fref')) return linkOf(el, r, out)
   if (el.tagName === 'CODE') return void out.push({ t: 'code', v: textOf(el, r) })
@@ -161,6 +165,7 @@ function table(el: Element, r: Clip): Block {
 }
 
 function appBlock(el: Element): Block[] | null {
+  if (el.matches(FORMULA)) return para([formulaOf(el)])
   const src = el.getAttribute('data-src')
   if (src !== null) return [{ t: 'code', lang: el.getAttribute('data-lang') ?? '', v: src.replace(/\n$/, '') }]
   if (el.matches('.code-block')) return [codeBlock(el.querySelector('pre') ?? el)]
@@ -215,7 +220,7 @@ const ROOT = '.turn, .aside-a'
 export function selectionBlocks(range: Range): Block[] {
   const common = range.commonAncestorContainer
   const el = common.nodeType === Node.ELEMENT_NODE ? (common as Element) : common.parentElement!
-  return blocksOf(el.closest(ROOT) ?? el, range)
+  return blocksOf(el.closest(ROOT) ?? el.closest(FORMULA)?.parentElement ?? el, range)
 }
 
 const CODE = 'pre, code, .act-box, .act-msg'

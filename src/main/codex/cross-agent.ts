@@ -3,14 +3,15 @@ import { codexWireModel } from '@shared/codex'
 import type { TaskEndStatus } from '@shared/protocol'
 import { logger } from '../platform/logger'
 import type { CrossAgentOutcome, CrossAgentRunner, CrossAgentSink, CrossAgentSpec } from '../ports'
+import { authRejected } from './auth-facts'
 import { ChildItems } from './child-items'
-import { errorCode } from './errors'
+import { errorCode, startErrorMessage, turnErrorMessage } from './errors'
 import { serverTables } from './mcp/status-map'
 import type { CodexServerHandle } from './server/supervisor'
 import type { CommandLedger } from './command-ledger'
 import type { CommandReaper } from './command-reaper'
 import { Deferred } from './waiters'
-import { TERMINAL_WAIT_MS } from './run-hosts'
+import { SERVER_LOST, TERMINAL_WAIT_MS } from './run-hosts'
 import { canonicalPaths, threadConfig, wireEffort } from './options'
 import { readLock } from './read-lock'
 import { writeLock } from './write-lock'
@@ -32,6 +33,7 @@ export interface CrossAgentDeps {
   ledger: CommandLedger
   reaper: CommandReaper
   router: Pick<ThreadRouter, 'attach' | 'forget'>
+  signInRejected(modelProvider: string): void
 }
 
 const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err))
@@ -57,7 +59,7 @@ export class CodexCrossAgents implements CrossAgentRunner {
       spec.signal.throwIfAborted()
       const write = spec.writes ? writeLock(cwd, additionalDirectories, spec.network === true, !!spec.bypass) : undefined
       const lock = readLock()
-      const { thread } = await rpc.request('thread/start', {
+      const { thread, modelProvider } = await rpc.request('thread/start', {
         cwd,
         ephemeral: true,
         approvalPolicy: 'never',
@@ -71,10 +73,11 @@ export class CodexCrossAgents implements CrossAgentRunner {
       const input = [{ type: 'text' as const, text: spec.prompt, text_elements: [] }]
       run.turnId = (await rpc.request('turn/start', { threadId: thread.id, input, ...(write && { approvalPolicy: 'never', ...write.turn }), effort: wireEffort(spec.effort), summary: 'auto' })).turn.id
       await run.done
+      if (run.signInRejected) this.deps.signInRejected(modelProvider)
       return run.outcome()
     } catch (err) {
       if (!spec.signal.aborted) log.warn(`[${spec.parentSessionId.slice(0, 8)}] cross agent ${spec.taskId} failed (${errorCode(err)})`, errorText(err))
-      run.settle(spec.signal.aborted ? 'stopped' : 'failed', errorText(err))
+      run.settle(spec.signal.aborted ? 'stopped' : 'failed', startErrorMessage(err))
       return run.outcome()
     } finally {
       spec.signal.removeEventListener('abort', stop)
@@ -124,6 +127,7 @@ export async function userMcpOff(rpc: RpcConnection, cwd: string): Promise<Recor
 class CrossThread implements ThreadListener {
   public turnId = ''
   public ended = false
+  public signInRejected = false
   public readonly terminal = new Deferred<void>()
   private readonly items: ThreadItem[] = []
   private readonly steps: ChildItems
@@ -153,7 +157,8 @@ class CrossThread implements ThreadListener {
       this.ended = true
       this.terminal.resolve()
       const { status, error } = n.params.turn
-      this.settle(status === 'completed' ? 'completed' : status === 'interrupted' ? 'stopped' : 'failed', error?.message)
+      this.signInRejected = authRejected(error?.codexErrorInfo)
+      this.settle(status === 'completed' ? 'completed' : status === 'interrupted' ? 'stopped' : 'failed', error ? turnErrorMessage(error) : undefined)
     }
   }
 
@@ -161,9 +166,9 @@ class CrossThread implements ThreadListener {
     return Promise.resolve(failClosedReply(req))
   }
 
-  public onServerLost(err: Error): void {
+  public onServerLost(): void {
     this.terminal.resolve()
-    this.settle('failed', err.message)
+    this.settle('failed', SERVER_LOST)
   }
 
   public settle(status: TaskEndStatus, failure?: string): void {

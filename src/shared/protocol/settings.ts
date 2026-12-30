@@ -107,6 +107,7 @@ export interface AppSettings extends EngineSettings, DisplaySettings {
   sessionSort: SessionSort
   helperModel: ModelId
   autoCompactIdle: boolean
+  autoCompactBackground: boolean
   autoCompactCeiling: number
   reviewDiffLayout: DiffLayout
   reviewDiffScope: DiffScope
@@ -177,6 +178,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   sessionSort: 'time',
   helperModel: 'haiku',
   autoCompactIdle: true,
+  autoCompactBackground: false,
   autoCompactCeiling: 0,
   reviewDiffLayout: 'unified',
   reviewDiffScope: 'changes',

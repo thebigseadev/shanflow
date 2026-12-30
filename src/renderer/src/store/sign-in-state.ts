@@ -17,16 +17,9 @@ export const claudeLoggedIn = (s: Pick<State, 'claudeSignedIn' | 'authError' | '
 
 export const claudePlanUsage = (s: Pick<State, 'providers' | 'planUsage'>): State['planUsage'] => (claudeKeySaved(s) ? undefined : s.planUsage)
 
-export const claudeNeedsSetUp = (s: Pick<State, 'claudeSignedIn' | 'authError' | 'claudeCodeInstalled'>): boolean =>
-  claudeSignedOut(s) && !s.claudeCodeInstalled
-
-export function signInNeed(
-  s: Pick<State, 'claudeSignedIn' | 'authError' | 'claudeCodeInstalled' | 'engineAuth'>,
-  engine: AgentEngine
-): 'set-up' | 'sign-in' {
+export function signInNeed(s: Pick<State, 'engineAuth'>, engine: AgentEngine): 'set-up' | 'sign-in' {
   const state = engine === 'claude' ? undefined : s.engineAuth[engine]?.state
-  const missing = engine === 'claude' ? claudeNeedsSetUp(s) : state === 'missing' || state === 'unsupported'
-  return missing ? 'set-up' : 'sign-in'
+  return state === 'missing' || state === 'unsupported' ? 'set-up' : 'sign-in'
 }
 
 export const codexKeyTurnedDown = (s: Pick<State, 'codexKeyRejected' | 'engineAuth'>): boolean =>

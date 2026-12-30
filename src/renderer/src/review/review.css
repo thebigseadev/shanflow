@@ -7,41 +7,26 @@
   color: var(--text);
 }
 
-.review-header {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  box-sizing: border-box;
+.review-window > .lt-split {
+  flex: 1;
+  min-height: 0;
+  background: var(--panel);
+}
+.review-window :is(.lt-scroll, .review-dock) > .ladder-head {
   height: 38px;
-  padding: 0 12px 0 82px;
-  border-bottom: 1px solid var(--border);
   -webkit-app-region: drag;
 }
-.review-header .fvr-root {
-  font-size: var(--fs-label);
-  color: var(--text-3);
-}
-[data-platform='win32'] .review-header,
-[data-platform='win32'] .review-window .rev-head {
-  padding-left: 12px;
-  padding-right: calc(138px / var(--doc-zoom, 1) + 8px);
-}
-.review-header .rw-title {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.review-header .rw-git {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex: none;
-  position: relative;
+.review-window .ladder-head :is(button, .vm, .stepper) {
   -webkit-app-region: no-drag;
+}
+.review-window .lt-split > :first-child .ladder-head {
+  padding-left: 78px;
+}
+[data-platform='win32'] .review-window .lt-split > :first-child .ladder-head {
+  padding-left: 12px;
+}
+[data-platform='win32'] .review-window .review-dock > .ladder-head {
+  padding-right: calc(138px / var(--doc-zoom, 1) + 8px);
 }
 .rw-git .git-branch {
   display: inline-flex;
@@ -1335,24 +1320,6 @@
   position: relative;
 }
 
-.review-window .rev-head {
-  padding-left: 82px;
-  -webkit-app-region: drag;
-}
-.review-window .rev-head button,
-.review-window .rev-head input,
-.review-window .rev-head .set,
-.review-window .rev-head .cmp-wrap,
-.review-window .rev-head .rw-git {
-  -webkit-app-region: no-drag;
-}
-.review-window .rev-files:not(.tm-points) {
-  padding-top: 0;
-}
-.review-window .rev-files :is(.dock-head, .tree-view-row) {
-  margin-inline: calc(-1 * var(--sp-2));
-  padding-inline: var(--sp-4);
-}
 .rev-files.tm-points {
   padding: 0;
   overflow: hidden;
@@ -1955,21 +1922,6 @@
   gap: var(--sp-2);
   white-space: nowrap;
   margin-right: auto;
-}
-
-.review-header .rw-scope {
-  -webkit-app-region: no-drag;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-}
-.review-header .stats {
-  -webkit-app-region: no-drag;
-}
-.review-header .rw-scope .seg button {
-  padding: 4px 10px;
-  font-size: var(--fs-label);
 }
 
 .rev-head .tm-title {

@@ -3,6 +3,7 @@ import { useListToggle } from '../../components/lib/placement/ListToggle'
 import { SplitLayout, useLocalListSplit, type ListStop } from '../../components/lib/placement/ListLayout'
 import { useEffect, useRef, type Dispatch, type ReactNode } from 'react'
 import type { ToolScope } from '@shared/protocol'
+import { WindowOf } from '../../components/lib/placement/WindowOf'
 import { ToolWindowFrame } from '../ToolWindowFrame'
 import { useEffortLevel } from '../../components/agents/useEffortLevel'
 import { effortTarget, taskLive, type TaskSessionData } from '../../tasks/task-view'
@@ -116,7 +117,7 @@ export function TasksWindowApp({ scope }: { scope: ToolScope | null }): React.JS
   const title = (
     <>
       {t('files.tasks.title')}
-      {state.title && <span className="tw-sub"> — {state.title}</span>}
+      <WindowOf />
     </>
   )
   return (

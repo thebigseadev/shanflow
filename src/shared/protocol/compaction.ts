@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { BaseEvent } from './domain'
 
-export type CompactInitiator = 'manual' | 'auto' | 'auto-window' | 'auto-cap' | 'auto-ttl' | 'auto-fill'
+export type CompactInitiator = 'manual' | 'auto' | 'auto-window' | 'auto-cap' | 'auto-ttl'
 
 export interface CompactFacts {
   initiator?: CompactInitiator | undefined

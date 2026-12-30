@@ -3,6 +3,7 @@ import { trace } from '../../components/lib/trace'
 import { holdsAnchor } from '../turn-settle'
 import type { EventHandlers } from './kit'
 import { turnRunning } from '../session-status'
+import { toConversation } from '../to-conversation'
 import { takeOwnTurnEnd } from '../history-merge'
 
 const log = trace('store')
@@ -47,7 +48,7 @@ export const sessionsEvents: EventHandlers<
   },
 
   'attention.open': (_set, get, e) => {
-    void get().openSession(e.sessionId)
+    void toConversation(get, () => get().openSession(e.sessionId))
   },
 
   'changePoint.gloss': (set, get, e) => {

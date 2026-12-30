@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { MessageKey } from './i18n'
 import { asAgentSessionId, type AgentSessionId, type EngineAuth, type EngineSkill, type ExternalEngine, type ModelId, type Session } from './protocol'
 import { CODEX_DEFAULT_MODEL, CODEX_PREFIX, sessionEngine } from './engines'
 
@@ -54,7 +55,24 @@ export function enginesMixed(auth: Partial<Record<ExternalEngine, Pick<EngineAut
   return Object.values(auth).some((a) => a?.state === 'ready')
 }
 
-export const CODEX_SIGNED_OUT_MESSAGE = 'Codex isn’t signed in. Run `codex login` (or `codex login --with-api-key`) in a terminal, then retry.'
-export const CODEX_LOGIN_EXPIRED_MESSAGE = 'Codex’s ChatGPT sign-in expired. Run `codex login` in a terminal, then retry.'
+export const CODEX_SIGNED_OUT_MESSAGE = 'Codex is signed out. Sign in from Settings › Codex, then try again.'
+export const CODEX_TOO_LARGE_MESSAGE = 'This conversation is too large for Codex. Start a new session to keep working.'
+export const CODEX_LOGIN_EXPIRED_MESSAGE = 'Codex’s sign-in expired. Sign in from Settings › Codex, then try again.'
 export const CODEX_CREDENTIALS_REJECTED_MESSAGE =
-  'Codex’s credentials were turned down (401). Run `codex login` in a terminal, or fix the model provider’s credentials in your Codex config, then retry.'
+  'Codex’s sign-in was turned down. Sign in from Settings › Codex, or fix the model provider’s credentials in your Codex config, then try again.'
+
+const SIGN_IN_LINES: ReadonlyArray<[line: string, key: MessageKey]> = [
+  [CODEX_SIGNED_OUT_MESSAGE, 'thread.notice.codexSignedOut'],
+  [CODEX_LOGIN_EXPIRED_MESSAGE, 'thread.notice.codexExpired'],
+  [CODEX_CREDENTIALS_REJECTED_MESSAGE, 'thread.notice.codexTurnedDown']
+]
+
+export const firstSentence = (line: string): string => line.slice(0, line.indexOf('. ') + 1) || line
+
+export function codexSignInLine(text: string, t: (key: MessageKey) => string): string | undefined {
+  for (const [line, key] of SIGN_IN_LINES) {
+    if (text.startsWith(line)) return t(key) + text.slice(line.length)
+    if (text === firstSentence(line)) return firstSentence(t(key))
+  }
+  return undefined
+}

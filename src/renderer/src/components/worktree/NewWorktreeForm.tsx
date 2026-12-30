@@ -6,6 +6,7 @@ import { useStore, freeBandName, bandNameTaken } from '../../store'
 import { IsoMark, Plus } from '../icons'
 import { CleanedInput } from '../lib/CleanedInput'
 import { isComposing } from '../lib/keyboard'
+import { noGitPhrase } from '../lib/noGit'
 import { useModalFocus } from '../lib/overlay/useModalFocus'
 import { onEscape } from '../lib/overlay/escape'
 import { nameUsed, type WorktreeRetry } from '../../store/slices/worktree'
@@ -127,7 +128,7 @@ function Form({ projectId }: { projectId: ProjectId }) {
 
   const copy = COPY[kind]
   const branch = worktreeBranch(pick, name)
-  const branchError = git?.isGit === false ? t('chrome.git.notRepo') : error?.field === 'branch' ? error.text : hold && moveHeld(hold)
+  const branchError = git?.isGit === false ? noGitPhrase(git, t) : error?.field === 'branch' ? error.text : hold && moveHeld(hold)
 
   const create = (): void => {
     if (!name) return selectName()

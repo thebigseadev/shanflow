@@ -8,6 +8,7 @@ import { isStoppedByUser, isTaskLive } from './task-status'
 import { taskKind, taskKindLabel, type TaskKind } from './task-kind'
 import { phaseReading } from './workflow-progress'
 import { agentEngine } from './task-engine'
+import { taskSaid } from './task-said'
 import { getT } from '../i18n'
 
 export type RosterFilter = 'all' | 'agent' | 'command' | 'monitor' | 'workflow'
@@ -93,7 +94,7 @@ function commandLines(info: SubAgentInfo): Pick<RosterRow, 'mono' | 'predicate'>
 function rowPredicate(info: SubAgentInfo, kind: TaskKind, plan: WorkflowPlan | undefined): string | undefined {
   const t = info.live
   if (kind === 'workflow') return workflowPredicate(t, plan)
-  const doing = t?.summary
+  const doing = t?.summary && taskSaid(t.summary)
   return kind === 'monitor' ? doing : agentPredicate(info, doing)
 }
 

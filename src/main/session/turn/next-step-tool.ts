@@ -31,7 +31,7 @@ const WRAP_UP_SHAPE = {
     .string()
     .optional()
     .describe(
-      "Only when the next move is the user's call; leave it out otherwise. One short sentence with the single decision the user must make: an approach to choose, or a go-ahead to fix, commit, push, send or post. One decision only: if it joins two actions with \"and\", ask the one that matters now. No reasons and no options in it: reasons go in your closing message, and the buttons are the options. Needs `actions`. At most 100 characters, in the user's language."
+      "Only when the next move is the user's call; leave it out otherwise. One short sentence with the single decision the user must make: an approach to choose, or a go-ahead to fix, commit, push, send or post. One decision only: if it joins two actions with \"and\", ask the one that matters now. No reasons and no options in it: reasons go in your closing message, and the buttons are the options. It must make sense on its own, so name what it's about. Needs `actions`. At most 100 characters, in the user's language."
     ),
   actions: z
     .array(BUTTON)

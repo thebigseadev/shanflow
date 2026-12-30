@@ -2,7 +2,7 @@
 import type { AgentEngine, EngineAuth } from '@shared/protocol'
 import { ENGINE_NAME } from '@shared/codex'
 import { useStore } from '../../store'
-import { claudeNeedsSetUp, claudeSignedOut } from '../../store/sign-in-state'
+import { claudeSignedOut } from '../../store/sign-in-state'
 import { ENGINE_MARK } from '../icons'
 import { ENGINE_NEEDS, STATUS_WORD, canDownload } from '../engines/engine-copy'
 import { codexStateWord } from '../settings/EngineStatus'
@@ -75,7 +75,6 @@ function agyRow(auth: EngineAuth, open: () => void): RowState {
 
 export function EngineRows() {
   const claudeOut = useStore(claudeSignedOut)
-  const claudeSetUp = useStore(claudeNeedsSetUp)
   const codex = useStore((s) => s.engineAuth.codex)
   const agy = useStore((s) => s.engineAuth.antigravity)
   const openSignIn = useStore((s) => s.openSignIn)
@@ -86,10 +85,7 @@ export function EngineRows() {
     <>
       <div className="fr-engs">
         <EngineRow engine="codex" row={codexRow(codex, () => openSignIn('first-run', { engine: 'codex' }), () => openSettings('codex'))} />
-        <EngineRow
-          engine="claude"
-          row={claudeSetUp ? notInstalled(() => openSignIn('first-run')) : claudeOut ? signedOut(() => openSignIn('first-run')) : {}}
-        />
+        <EngineRow engine="claude" row={claudeOut ? signedOut(() => openSignIn('first-run')) : {}} />
         {agy && <EngineRow engine="antigravity" row={agyRow(agy, () => openSignIn('first-run', { engine: 'antigravity' }))} />}
       </div>
       <div className="fr-either">{t(agy ? 'chrome.firstRun.anyOne' : 'chrome.firstRun.eitherOne')}</div>

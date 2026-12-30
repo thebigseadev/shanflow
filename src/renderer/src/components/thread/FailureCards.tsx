@@ -3,6 +3,7 @@ import { ENGINES } from '@shared/engines'
 import { DEFAULT_MODEL, modelLabelFromRaw, type AgentEngine, type ModelId } from '@shared/protocol'
 import { useStore } from '../../store'
 import { liveSignInCard } from '../../store/sign-in-state'
+import { onTrust } from '../../store/slices/folder-trust'
 import { DcRecord, DecisionCard } from './gates/DecisionCard'
 import { EngineSaid, useRetry } from './SignInCard'
 import { useThreadEngine, useThreadSession } from './thread-engine'
@@ -56,10 +57,12 @@ export function ModelSwitchCard({ id, failure, message }: { id: string; failure:
           <Button
             variant="primary"
             data-tip={t('thread.fail.switchTip')}
-            onClick={() => {
-              setSessionOption(sessionId, { model: other })
-              retry()
-            }}
+            onClick={() =>
+              onTrust(useStore.getState().sessionTrusted(sessionId), () => {
+                setSessionOption(sessionId, { model: other })
+                retry()
+              })
+            }
           >
             {t('thread.fail.retryWith', { model: modelName(engine, other) })}
           </Button>

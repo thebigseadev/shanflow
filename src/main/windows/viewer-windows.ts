@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { CommandName, ViewerWindow } from '@shared/protocol'
+import type { CommandName, ViewerWindow, ViewerWindowState } from '@shared/protocol'
 import type { SenderPolicy } from '../ipc/register-ipc'
 
 const SHARED: readonly CommandName[] = [
@@ -58,28 +58,45 @@ export const VIEWER_COMMANDS: Record<ViewerWindow, readonly CommandName[]> = {
     'createPr',
     'listPrParticipants',
     'openRequest',
-    'countUsage'
+    'countUsage',
+    'getBranchTipChanges',
+    'ignoreRootFiles',
+    'listBranchesAt',
+    'openInEditor',
+    'showInFinder',
+    'showInTerminal',
+    'toMainWindow'
   ]
 }
 
-const open = new Map<ViewerWindow, number>()
-let notify: (open: ViewerWindow[]) => void = () => {}
+const open = new Map<ViewerWindow, { id: number; of: string | null }>()
+let notify: (open: ViewerWindowState[]) => void = () => {}
+const report = (): void => notify([...open].map(([tool, { of }]) => ({ tool, of })))
 
-export function onViewerWindows(cb: (open: ViewerWindow[]) => void): void {
+export function onViewerWindows(cb: (open: ViewerWindowState[]) => void): void {
   notify = cb
 }
 
 export function viewerWindowOpened(tool: ViewerWindow, senderId: number): void {
-  open.set(tool, senderId)
-  notify([...open.keys()])
+  open.set(tool, { id: senderId, of: null })
+  report()
 }
 
+export function viewerWindowShows(tool: ViewerWindow, of: string): void {
+  const held = open.get(tool)
+  if (!held || held.of === of) return
+  held.of = of
+  report()
+}
+
+export const viewerWindowOf = (tool: ViewerWindow): string | null => open.get(tool)?.of ?? null
+
 export function viewerWindowClosed(tool: ViewerWindow): void {
-  if (open.delete(tool)) notify([...open.keys()])
+  if (open.delete(tool)) report()
 }
 
 export function fenceViewers(others: SenderPolicy): SenderPolicy {
-  const viewerOf = (senderId: number): ViewerWindow | undefined => [...open].find(([, id]) => id === senderId)?.[0]
+  const viewerOf = (senderId: number): ViewerWindow | undefined => [...open].find(([, { id }]) => id === senderId)?.[0]
   return {
     commandAllowed: (senderId, name) => {
       const viewer = viewerOf(senderId)

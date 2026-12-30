@@ -34,6 +34,7 @@ export interface PreflightDeps {
 
 export interface OpenerDeps extends PreflightDeps {
   folderGone(cwd: string): boolean
+  folderTrusted(cwd: string): boolean
   hadMessages(threadId: string): boolean
   loaded: LoadedThreads
   instructions: DeveloperInstructions
@@ -73,12 +74,15 @@ export class ThreadOpener {
   private fold: FoldWatch | undefined
   private adopted: FoldWatch | undefined
   private fellBack = false
+  private readonly folderTrusted: boolean
 
   public constructor(
     private readonly deps: OpenerDeps,
     private readonly params: OpenerParams,
     private readonly startsOver = true
-  ) {}
+  ) {
+    this.folderTrusted = !params.review && deps.folderTrusted(params.cwd)
+  }
 
   public sentModel(): string | undefined {
     return this.sent
@@ -186,7 +190,7 @@ export class ThreadOpener {
   private async open(handle: CodexServerHandle, resumeThreadId: string | undefined, sessionStartSource?: 'clear'): Promise<OpenedThread> {
     const { cwd, additionalDirectories, sessionId } = this.params
     const bus = await this.deps.appTools.open(sessionId, this.params)
-    const { text: developerInstructions, layers, trust } = await this.deps.instructions.forThread(handle.rpc, cwd, this.params)
+    const { text: developerInstructions, layers, trust } = await this.deps.instructions.forThread(handle.rpc, cwd, this.params, this.folderTrusted)
     const config = { ...threadConfig(cwd, additionalDirectories ?? [], trust), ...(this.params.review ? await reviewConfig(handle.rpc, cwd) : {}), ...skillsConfig(this.params.codexSkillsOff), ...bus.config, ...compactConfig(this.limit(handle)) }
     const hadMessages = resumeThreadId !== undefined && this.deps.hadMessages(resumeThreadId)
     const request = { resumeThreadId, startsOver: this.startsOver, hadMessages, cwd, model: this.wire(handle).model, tuple: turnTuple(this.params), config, developerInstructions, sessionStartSource }
@@ -196,7 +200,7 @@ export class ThreadOpener {
     })
     bus.bound(opened.threadId)
     this.deps.configLayers.keep(opened.threadId, layers)
-    if (trust === 'untrusted' && !this.params.review) this.deps.loaded.withoutProject(opened.threadId)
+    this.deps.loaded.withoutProject(opened.threadId, trust === 'untrusted' && !this.params.review)
     this.sent = opened.resolvedModel
     if (opened.forgot) this.params.emit({ type: 'conversation.renewed', sessionId, itemId: `${opened.threadId}:new` })
     if (opened.adopted) await this.deps.adopted.guide(handle.rpc, opened.threadId, this.params)
@@ -220,7 +224,7 @@ export class ThreadOpener {
   }
 
   public shape(handle: CodexServerHandle): string {
-    return JSON.stringify([this.params.cwd, this.limit(handle) ?? null, this.params.chromeExtension === true, this.params.nextStepsOff === true, this.params.board === true, this.params.sessionMap === true])
+    return JSON.stringify([this.params.cwd, this.limit(handle) ?? null, this.params.chromeExtension === true, this.params.nextStepsOff === true, this.params.board === true, this.params.sessionMap === true, this.folderTrusted])
   }
 
   public limit(handle: CodexServerHandle): number | undefined {

@@ -67,7 +67,7 @@ export function AsideConversation({ sessionId, aside }: { sessionId: string; asi
   return (
     <>
       <div
-        className="aside-scroll"
+        className={`aside-scroll${follow.away ? ' reading' : ''}`}
         ref={scrollRef}
         onScroll={follow.onScroll}
         data-va-read

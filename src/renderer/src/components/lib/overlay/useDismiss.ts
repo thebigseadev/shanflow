@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import { useEscape } from './escape'
 
 export interface DismissOptions {
-  yieldWhen?: () => boolean
+  yieldWhen?: (() => boolean) | undefined
 }
 
 type InsideRef = React.RefObject<HTMLElement | null>

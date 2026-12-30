@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { Fragment, useLayoutEffect, useRef, useState, type RefObject, type UIEvent } from 'react'
-import { cmdWords, shellTokens } from './shellTokens'
+import { CmdWords } from './CmdWords'
+import { shellTokens } from './shellTokens'
 import { ExpandArrows } from '../../icons'
 import { FactDot } from '../../lib/FactDot'
 import { openInlineFromEvent } from '../../lib/openFile'
@@ -44,23 +45,7 @@ function CmdBand({ cmd }: { cmd: string }) {
       <span className="act-cmd-sig" aria-hidden="true">
         {'$ '}
       </span>
-      {cmdWords(shellTokens(cmd)).map((w, i) =>
-        typeof w === 'string' ? (
-          <Fragment key={i}>{w}</Fragment>
-        ) : (
-          <span key={i} className="cmd-w">
-            {w.map((t, j) =>
-              t.cls ? (
-                <span key={j} className={t.cls}>
-                  {t.text}
-                </span>
-              ) : (
-                <Fragment key={j}>{t.text}</Fragment>
-              )
-            )}
-          </span>
-        )
-      )}
+      <CmdWords tokens={shellTokens(cmd)} />
     </div>
   )
 }

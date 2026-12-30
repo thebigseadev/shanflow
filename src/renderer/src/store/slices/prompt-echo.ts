@@ -21,8 +21,9 @@ export const promptEchoEvents: EventHandlers<'prompt.sent'> = {
     if (known || e.receipt === 'queued') return
     log('prompt.sent', { sid, clientMsgId: e.clientMsgId, receipt: e.receipt })
     const steer = e.receipt === 'steered'
+    const { images } = e
     const { text, terminalOutput } = ownText(e.text)
-    showUserRow(set, get, sid, { row: userBubble(e.clientMsgId, { text, terminalOutput }, steer), steer: steer ? { text: e.text } : undefined })
+    showUserRow(set, get, sid, { row: userBubble(e.clientMsgId, { text, images, terminalOutput }, steer), steer: steer ? { text: e.text, images } : undefined })
     if (!steer) get().adoptTitleFromPrompt(sid, text)
     refreshConversations(get, sid)
   }

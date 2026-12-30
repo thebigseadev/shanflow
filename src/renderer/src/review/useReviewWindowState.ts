@@ -2,12 +2,14 @@
 import { useLocalHistory } from './history/useLocalHistory'
 import type { HistoryVM } from './history/historyModel'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { BranchChanges, BranchInfo, CreatedRequest, FileChange, PrDraft, PrParticipant, ReviewChanges, VcsState } from '@shared/protocol'
+import type { BranchChanges, BranchInfo, CommitCarry, CreatedRequest, FileChange, PrDraft, PrParticipant, ReviewChanges, VcsState } from '@shared/protocol'
 import { type ReviewScope } from '../components/changes/ScopeChip'
 import type { ReviewVM } from '../components/review/reviewVm'
+import { windowDoors, type WindowVM } from './windowVm'
 import {
   commitReceipt,
   computeBuildNote,
+  offBranch,
   receiptLine,
   reconcileIncluded,
   reviewEmptyLine
@@ -25,7 +27,9 @@ const vcsLog = trace('vcs')
 const receiptWhile = (left: boolean, count: number | null, vcs: VcsState | null, t: T): string | null =>
   count != null && left ? receiptLine(count, vcs?.head, t) : null
 
-export function useReviewWindowState(): ReviewVM {
+const boundTo = (p: ReviewChanges | null): Pick<WindowVM, 'root' | 'sessionTitle'> => ({ root: p?.root ?? '', sessionTitle: p?.sessionTitle ?? '' })
+
+export function useReviewWindowState(): WindowVM {
   const t = useT()
   const [payload, setPayload] = useState<ReviewChanges | null>(null)
   const [selectedPath, setSelectedPath] = useState<string | null>(null)
@@ -69,6 +73,15 @@ export function useReviewWindowState(): ReviewVM {
   const worktree = payload?.worktree ?? null
   const push = usePushFlow(sessionId, () => {})
 
+  const takeCarry = (carry: CommitCarry, files: FileChange[]): void => {
+    const paths = files.map((f) => f.path)
+    setMessage(carry.message)
+    setKnownPaths(new Set(paths))
+    setIncluded(new Set(paths.filter((p) => !carry.excluded.includes(p))))
+    setCommitBaseline(new Set(paths))
+    setDockOpen(carry.open)
+  }
+
   useEffect(() => {
     const off = window.api.onReviewChanges((p) => {
       log('changes.push', { sessionId: p.sessionId, files: p.summary.files.length, git: p.vcs?.git ?? false })
@@ -79,6 +92,7 @@ export function useReviewWindowState(): ReviewVM {
       }))
       setCommitError(null)
       if (p.file) setSelectedPath(p.file)
+      if (p.carry) takeCarry(p.carry, p.summary.files)
       if (p.summary.files.length > 0) setCommittedCount(null)
     })
     log('window.ready')
@@ -125,7 +139,8 @@ export function useReviewWindowState(): ReviewVM {
   useEffect(() => {
     setRevScope({ kind: 'working' })
     setSelectedPath(payload?.file ?? null)
-    setDockOpen(false)
+    setDockOpen(!!payload?.carry?.open)
+    setMessage(payload?.carry?.message ?? '')
     setTmOn(false)
     setBranches(null)
     setKnownPaths(new Set())
@@ -141,9 +156,9 @@ export function useReviewWindowState(): ReviewVM {
       return
     }
     let cancelled = false
-    const base = revScope.base
-    window.api
-      .getBranchChanges(sessionId, base)
+    const { base, branch } = revScope
+    const read = branch ? window.api.getBranchTipChanges(sessionId, branch, base) : window.api.getBranchChanges(sessionId, base)
+    read
       .then((bc) => {
         if (!cancelled) setBranchChanges(bc)
       })
@@ -353,7 +368,7 @@ export function useReviewWindowState(): ReviewVM {
       local.show(commit, file)
     }
   }
-  return {
+  const vm = {
     history,
     activeId: sessionId,
     worktree,
@@ -388,6 +403,7 @@ export function useReviewWindowState(): ReviewVM {
     branchChanges,
     tmOn,
     branchScoped,
+    readOnly: offBranch(revScope) != null,
     activeSummary,
     files,
     workingFiles,
@@ -435,5 +451,6 @@ export function useReviewWindowState(): ReviewVM {
       setSelectedPath(f.path)
     },
     saveRecapMode
-  }
+  } satisfies ReviewVM
+  return { ...vm, ...boundTo(payload), ...windowDoors(vm) }
 }

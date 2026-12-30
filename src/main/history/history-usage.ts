@@ -2,7 +2,7 @@
 import { existsSync } from 'fs'
 import type { UsageSnapshot } from '@shared/protocol'
 import { extractText } from '../tool-format'
-import { pruneDeadBranches, readTrailing, readTranscriptAsync, restoredSpend, transcriptFrames } from '../transcript'
+import { isCompactSummary, isKeptCopy, pruneDeadBranches, readTrailing, readTranscriptAsync, restoredSpend, transcriptFrames } from '../transcript'
 import { loadRewindRoots } from '../transcript/rewind-sidecar'
 import { collectSteps, runYielding, yieldToEventLoop } from '../transcript/stream'
 import type { FrameUsage, TranscriptFrame } from './transcript-frame'
@@ -41,36 +41,38 @@ export function parseLatestUsage(raw: string, deadRoots: string[] = []): UsageSn
   return usageOf(deadRoots.length ? pruneDeadBranches([...frames], deadRoots) : frames)
 }
 
+interface Compacted {
+  summary: string
+  postTokens: unknown
+  hasKept: boolean
+}
+
+const sizeAfter = ({ summary, postTokens, hasKept }: Compacted): UsageSnapshot | null => {
+  if (!summary) return null
+  return { contextTokens: hasKept && typeof postTokens === 'number' ? postTokens : Math.round(summary.length / 4) }
+}
+
+const promptTokens = (usage: FrameUsage): number =>
+  (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0)
+
 function usageOf(frames: Iterable<TranscriptFrame>): UsageSnapshot | null {
   let usage: FrameUsage | undefined
-  let usageIdx = -1
-  let boundaryIdx = -1
-  let summaryAfterBoundary = ''
-  let i = 0
+  let compacted: Compacted | undefined
   for (const obj of frames) {
-    i++
+    if (isKeptCopy(obj)) {
+      if (compacted) compacted.hasKept = true
+      continue
+    }
     const u = obj.message?.usage
     if (obj.type === 'assistant' && u && typeof u.input_tokens === 'number') {
       usage = u
-      usageIdx = i
+      compacted = undefined
     }
-    if (obj.type === 'system' && obj.subtype === 'compact_boundary') {
-      boundaryIdx = i
-      summaryAfterBoundary = ''
-    }
-    if (obj.isCompactSummary) summaryAfterBoundary = extractText(obj.message?.content)
+    if (obj.type === 'system' && obj.subtype === 'compact_boundary')
+      compacted = { summary: '', postTokens: obj.compactMetadata?.postTokens, hasKept: false }
+    if (compacted && isCompactSummary(obj)) compacted.summary = extractText(obj.message?.content)
   }
 
-  if (boundaryIdx > usageIdx) {
-    if (!summaryAfterBoundary) return null
-    return { contextTokens: Math.round(summaryAfterBoundary.length / 4) }
-  }
-
-  if (!usage) return null
-
-  const contextTokens =
-    (usage.input_tokens ?? 0) +
-    (usage.cache_read_input_tokens ?? 0) +
-    (usage.cache_creation_input_tokens ?? 0)
-  return { contextTokens }
+  if (compacted) return sizeAfter(compacted)
+  return usage ? { contextTokens: promptTokens(usage) } : null
 }

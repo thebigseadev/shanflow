@@ -144,7 +144,6 @@ export function SessionRow({
           <FamilyMarks sessionId={session.id} nest={nest} />
           {inbox > 0 && <span className="inbox">{inbox}</span>}
           <RepeatMark repeat={repeat} />
-          {project && <span className="s-from">{project}</span>}
           {}
           {engine && <EngineMark engine={engine} className="s-eng" />}
           <RowMore onOpen={openMenu} />

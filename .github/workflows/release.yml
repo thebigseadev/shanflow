@@ -71,6 +71,11 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
+      # The launch checks below drive the app through a debugging port, which it opens only with this file there.
+      - name: Let the launch checks drive the app
+        run: |
+          file=/etc/shanflow-debug-port
+          [ -e "$file" ] || sudo -n touch "$file" || { echo "::error::an administrator must run once on this Mac: sudo touch $file"; exit 1; }
       # A signed build of this same source that was tested before the release (test-build.sh, on this Mac) ships as it is.
       - name: Look for a tested build
         id: tested
@@ -234,6 +239,10 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
+      # The launch checks below drive the app through a debugging port, which it opens only with this file there.
+      - name: Let the launch checks drive the app
+        shell: pwsh
+        run: New-Item -ItemType File -Force 'C:\Program Files\shanflow-debug-port' | Out-Null
       # npm scripts set variables inline (APP_FLAVOR=... cmd); cmd.exe can't, Git Bash can.
       - run: npm config set script-shell "C:\\Program Files\\Git\\bin\\bash.exe"
       - run: npm ci --no-audit --no-fund
@@ -326,7 +335,8 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: f2afcda552018873674f8fc45e753cf6 # not a secret; site-ci has it in plain text too
           SITE_TOKEN: ${{ secrets.SITE_DISPATCH_TOKEN }}
-          # Signs the Windows update feed (eap/latest.yml); without it publish skips that feed.
+          # Signs both update feeds (eap/latest-mac.yml, eap/latest.yml). Without it a release with a Mac update stops
+          # before it uploads anything; Windows alone skips its feed.
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: node .github/scripts/publish.mjs dist/mac dist/win
       - name: GitHub Release

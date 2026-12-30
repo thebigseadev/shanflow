@@ -6,6 +6,7 @@ import type { PanelFacet } from '../../store/types'
 import { RailFoot } from './RailFoot'
 import { RailMore } from './RailMore'
 import { useRailReveal } from './useRailReveal'
+import { useStillRail } from '../lib/placement/panelStill'
 import { RailGuide, useRailGuide } from './RailGuide'
 import { PlacementGuide, usePlacementGuide } from '../lib/placement/PlacementGuide'
 import { useRailToolbar, type RailToolbar } from './useRailToolbar'
@@ -26,7 +27,7 @@ import { trace } from '../lib/trace'
 import { chordLabel } from '../lib/chords'
 import { ACCEL_HOLD_MS, accelHoldKey, useStillHold } from '../../shortcuts/hold'
 import { WINDOW_GLYPH } from '../lib/placement/icons'
-import { railHeld } from '../../store/tool-scope'
+import { railHeld, windowElsewhere } from '../../store/tool-scope'
 import { useT } from '../../i18n'
 import { TEST_IDS } from '../../testids'
 
@@ -73,6 +74,12 @@ interface TileProps {
   toolbar: RailToolbar
 }
 
+function useItsWindow(id: RailTool): string | undefined {
+  const t = useT()
+  const name = useStore((s) => (id === 'details' ? undefined : windowElsewhere(s, id)))
+  return name && t('files.rail.itsWindow', { name })
+}
+
 function RailTile({ item: { id, glyph, badge, attn, flash }, active, held, toolbar }: TileProps) {
   const t = useT()
   const key = chordLabel(`rail.${id}`)
@@ -84,6 +91,7 @@ function RailTile({ item: { id, glyph, badge, attn, flash }, active, held, toolb
       aria-pressed={active || held}
       aria-label={away(railName(id, badge, attn))}
       data-tip={away(railName(id, badge, attn))}
+      data-tip-more={useItsWindow(id)}
       {...(key ? { 'data-key': key } : {})}
       aria-keyshortcuts={railAria(id)}
       data-testid={TEST_IDS.toolRailButton}
@@ -150,7 +158,9 @@ export function ToolRail({ reviewDocked, changesOut, filesOut }: { reviewDocked:
   const peek = useStillHold(view === 'session' ? accelHoldKey() : null, PEEK)
   const guide = useRailGuide()
   const placeGuide = usePlacementGuide(guide.up)
-  const reveal = useRailReveal(useStore(railAway), peek, guide.up)
+  const away = useStore(railAway)
+  const reveal = useRailReveal(away, peek, guide.up)
+  useStillRail(reveal.railRef, away)
   const items = useRailItems()
   const inWindow = useStore(useShallow((s) => RAIL_ORDER.filter((t) => t !== 'details' && railHeld(s, t))))
   const flags = { panelFacet, dockCollapsed, reviewDocked, view, browserFull, detailsAway, changesOut, filesOut, termOut }

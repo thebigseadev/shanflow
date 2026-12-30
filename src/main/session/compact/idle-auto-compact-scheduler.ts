@@ -4,27 +4,19 @@ import { coldWriteFloor } from '@shared/protocol'
 import { capsOf, sessionEngine } from '@shared/engines'
 import type { Ports } from '../../ports'
 import type { TurnConfigResolver } from '../turn/turn-config'
-import {
-  IMMINENT_COMPACT_IDLE_MS,
-  IMMINENT_FILL_FRACTION,
-  PARK_TTL_MS,
-  WARM_MARGIN_MS
-} from '../warm/warm-park-timing'
+import { PARK_TTL_MS, WARM_MARGIN_MS } from '../warm/warm-park-timing'
 import type { AutoCompactHost, GateHandOff, WarmState } from './idle-auto-compact-types'
 import { PlanLimitGate, type PlanLimitPorts, type PlanLimitStatus } from './plan-limit-gate'
 import { logger } from '../../platform/logger'
 
 const wlog = logger('idle-auto-compact')
 
-type ArmBranch = 'fill' | 'ttl'
-
 type IdleAutoCompactSchedulerPorts = Pick<Ports, 'sessionStore'> & PlanLimitPorts
 
 interface AutoCompactRecord {
   timer?: ReturnType<typeof setTimeout> | undefined
-  initiator?: 'auto-ttl' | 'auto-fill' | undefined
+  initiator?: 'auto-ttl' | undefined
   tokensAtLastFire?: number | undefined
-  lastAutoFireAt?: number | undefined
   gateTimer?: ReturnType<typeof setTimeout> | undefined
   handedOff?: (() => boolean) | undefined
   quiet?: true | undefined
@@ -122,7 +114,7 @@ export class IdleAutoCompactScheduler {
     this.records.delete(sessionId)
   }
 
-  public consumeAutoInitiator(sessionId: string): 'auto-ttl' | 'auto-fill' | undefined {
+  public consumeAutoInitiator(sessionId: string): 'auto-ttl' | undefined {
     const rec = this.records.get(sessionId)
     const tag = rec?.initiator
     if (rec && tag) {
@@ -139,7 +131,7 @@ export class IdleAutoCompactScheduler {
   public compactNow(sessionId: string): boolean {
     const session = this.gate(sessionId)
     this.cancel(sessionId)
-    if (typeof session !== 'string') return this.trigger(sessionId, session, 'ttl')
+    if (typeof session !== 'string') return this.trigger(sessionId, session)
     this.skip(sessionId, `pool full, evicting instead — ${session}`)
     return false
   }
@@ -161,24 +153,16 @@ export class IdleAutoCompactScheduler {
     }
     const warmAt = this.state.warmAt(sessionId)
     if (warmAt == null) return undefined
-    const branch: ArmBranch = this.isImminent(session) ? 'fill' : 'ttl'
-    const floorLeft =
-      (this.records.get(sessionId)?.lastAutoFireAt ?? -Infinity) + PARK_TTL_MS - WARM_MARGIN_MS - Date.now()
-    const delay =
-      branch === 'fill'
-        ? Math.max(IMMINENT_COMPACT_IDLE_MS, floorLeft)
-        : warmAt + PARK_TTL_MS - WARM_MARGIN_MS - Date.now()
+    const delay = warmAt + PARK_TTL_MS - WARM_MARGIN_MS - Date.now()
     if (delay <= 0) return undefined
-    const t = setTimeout(() => this.onDue(sessionId, branch), delay)
+    const t = setTimeout(() => this.onDue(sessionId), delay)
     t.unref?.()
-    wlog.debug(
-      `[${sessionId.slice(0, 8)}] FR-54 auto-compact armed (${branch}), fires in ${Math.round(delay / 60_000)}m`
-    )
+    wlog.debug(`[${sessionId.slice(0, 8)}] FR-54 auto-compact armed, fires in ${Math.round(delay / 60_000)}m`)
     return t
   }
 
   private scheduleNow(sessionId: string): ReturnType<typeof setTimeout> {
-    const t = setTimeout(() => this.onDue(sessionId, 'ttl'), 0)
+    const t = setTimeout(() => this.onDue(sessionId), 0)
     t.unref?.()
     wlog.debug(`[${sessionId.slice(0, 8)}] FR-54 auto-compact armed (card hand-off), fires now`)
     return t
@@ -194,29 +178,19 @@ export class IdleAutoCompactScheduler {
     return this.config.effectiveOptions(session).model
   }
 
-  private isImminent(session: Session): boolean {
-    const threshold = session.lastAutoCompactAt
-    return threshold != null && (session.lastContextTokens ?? 0) >= IMMINENT_FILL_FRACTION * threshold
-  }
-
-  private onDue(sessionId: string, branch: ArmBranch): void {
+  private onDue(sessionId: string): void {
     this.cancel(sessionId)
     const session = this.gate(sessionId)
     if (typeof session === 'string') return this.skip(sessionId, session)
-    if (branch === 'fill' && !this.isImminent(session)) {
-      this.skip(sessionId, 'no longer imminent — falling back to pre-TTL')
-      this.arm(sessionId)
-      return
-    }
     const reading = this.state.readPlan(sessionId)
-    if (reading) void reading.then(() => this.fire(sessionId, branch))
-    else this.trigger(sessionId, session, branch)
+    if (reading) void reading.then(() => this.fire(sessionId))
+    else this.trigger(sessionId, session)
   }
 
-  private fire(sessionId: string, branch: ArmBranch): void {
+  private fire(sessionId: string): void {
     const session = this.gate(sessionId)
     if (typeof session === 'string') this.skip(sessionId, session)
-    else this.trigger(sessionId, session, branch)
+    else this.trigger(sessionId, session)
   }
 
   private gate(sessionId: string): Session | string {
@@ -261,17 +235,16 @@ export class IdleAutoCompactScheduler {
     wlog.info(`[${sessionId.slice(0, 8)}] FR-54 card handed off — compacting once its turn parks`)
   }
 
-  private trigger(sessionId: string, session: Session, branch: ArmBranch): boolean {
+  private trigger(sessionId: string, session: Session): boolean {
     const expiresAt = (this.state.warmAt(sessionId) ?? 0) + PARK_TTL_MS
-    const held = this.plan.hold(sessionId, this.modelOf(session), expiresAt, () => this.onDue(sessionId, branch))
+    const held = this.plan.hold(sessionId, this.modelOf(session), expiresAt, () => this.onDue(sessionId))
     if (held) {
       if (held !== 'skip') this.record(sessionId).timer = held
       return false
     }
-    const initiator = branch === 'fill' ? 'auto-fill' : 'auto-ttl'
     const rec = this.record(sessionId)
-    rec.initiator = initiator
-    wlog.info(`[${sessionId.slice(0, 8)}] FR-54 ${initiator} compaction firing`)
+    rec.initiator = 'auto-ttl'
+    wlog.info(`[${sessionId.slice(0, 8)}] FR-54 auto-ttl compaction firing`)
     try {
       this.host.runTurn(sessionId, '/compact', {})
     } catch (err) {
@@ -281,7 +254,6 @@ export class IdleAutoCompactScheduler {
       return false
     }
     rec.tokensAtLastFire = session.lastContextTokens ?? 0
-    rec.lastAutoFireAt = Date.now()
     rec.quiet = true
     return true
   }

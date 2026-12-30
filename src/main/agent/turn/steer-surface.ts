@@ -10,6 +10,7 @@ import type { CancelSteer, LiveSteer } from './steer-registry'
 import type { GenerationTracker } from './generations'
 import type { LiveSettings } from './live-settings'
 import type { MessageRouter } from './route'
+import type { NotePause } from './note-pause'
 import type { SendNow } from './send-now'
 
 export interface SteerDeps {
@@ -22,6 +23,7 @@ export interface SteerDeps {
   router: Pick<MessageRouter, 'resume'>
   settings: LiveSettings
   sendNow: SendNow
+  notePause: NotePause
   agentSessionId: () => string
 }
 
@@ -49,6 +51,7 @@ export class SteerSurface {
     this.deps.status.turnAnnounced('steer')
     const flagged = this.deps.settings.applyFlags(p)
     const live = this.deps.settings.applyLive(p)
+    this.deps.notePause.messageSent()
     this.deps.input.enqueue(m)
     if (behindStep) this.deps.sendNow.press()
     await Promise.all([live, flagged])

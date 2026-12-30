@@ -7,6 +7,7 @@ import { ToolEdge } from './ToolEdge'
 import { floatWidth } from './widths'
 import { useFullSlide, type ExpandStage } from './useExpandStage'
 import { useFloatClickAway } from './floatClickAway'
+import { useStillFrame } from './panelStill'
 import { usePopoverMotion, type PopoverMotion } from './popoverMotion'
 import { isComposing } from '../keyboard'
 import { useT } from '../../../i18n'
@@ -99,6 +100,7 @@ export function PlacementShell(props: PlacementShellProps): React.JSX.Element {
   const rootRef = useRef<HTMLElement>(null)
   useShellEscape(rootRef, props)
   useFloatClickAway(placement === 'float', onClose)
+  useStillFrame(rootRef, placement)
   const motion = usePopoverMotion(rootRef, label, placement === 'popover' ? props : {})
 
   const cls = props.className ? ` ${props.className}` : ''

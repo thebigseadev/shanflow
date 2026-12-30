@@ -11,6 +11,9 @@
   max-height: none;
   animation: aside-pop-in 0.16s ease;
 }
+.ladder-popover.asides-panel[data-still]:not(.placed) {
+  animation: none;
+}
 @keyframes aside-pop-in {
   from {
     opacity: 0;
@@ -233,10 +236,23 @@
   cursor: default;
 }
 
-.aside-q {
+.aside-ask {
   flex: none;
   align-self: flex-end;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
   max-width: 86%;
+  margin-bottom: calc(var(--sp-1) - var(--sp-3));
+}
+.aside-ask .prompt-acts {
+  margin-top: var(--sp-1);
+}
+.aside-ask:hover .ta-group {
+  opacity: 1;
+}
+.aside-q {
+  max-width: 100%;
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--r-3);
@@ -360,6 +376,9 @@
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
+.aside-ask + :is(.workband, .a-foot) {
+  margin-top: 0;
+}
 .a-foot .magnify {
   display: grid;
   place-items: center;
@@ -429,9 +448,15 @@
 .aside-foot {
   position: relative;
   flex: none;
-  border-top: 1px solid var(--border);
-  padding: var(--sp-3);
-  background: var(--panel);
+  padding: var(--sp-1) var(--sp-3) var(--sp-3);
+  --foot-fill: var(--panel);
+  background: var(--foot-fill);
+}
+.asides-panel:is(.ladder-popover, .ladder-float) .aside-foot {
+  --foot-fill: var(--surface);
+}
+.aside-scroll.reading ~ .aside-foot::before {
+  opacity: 1;
 }
 .aside-foot .ctext {
   max-height: 140px;

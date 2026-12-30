@@ -5,7 +5,7 @@ import type { AuthReason, WakeTask } from '@shared/protocol'
 import type { PushPromptParams, StartTurnParams, SteerStopVerdict, TurnEnd, UnsendCandidate } from '../types'
 import { SteerRegistry, type CancelSteer, type FoldedSteer, type LiveSteer } from './steer-registry'
 import type { FinishedWork } from './turn-work-meter'
-import { continues, generation, type Generation } from './generation-record'
+import { begun, continues, generation, type Generation } from './generation-record'
 
 export interface GenerationDeps {
   emit: StartTurnParams['emit']
@@ -110,10 +110,13 @@ export class GenerationTracker {
     return this.head?.lastText ?? ''
   }
 
+  public hasUnbegun(): boolean {
+    return this.pending.some((g) => !begun(g))
+  }
+
   public queuedHeadUuid(): string | undefined {
     const head = this.head
-    if (!head || head.started || head.streamed) return undefined
-    return this.steers.queuedUuid(head.tid)
+    return head && !begun(head) ? this.steers.queuedUuid(head.tid) : undefined
   }
 
   public markHeadStreamed(): FoldedSteer | undefined {

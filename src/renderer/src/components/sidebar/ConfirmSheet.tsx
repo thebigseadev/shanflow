@@ -37,6 +37,7 @@ export function ConfirmSheet({
   body,
   safe,
   danger,
+  after,
   className,
   onClose
 }: {
@@ -47,6 +48,7 @@ export function ConfirmSheet({
   body?: React.ReactNode
   safe?: SheetAction
   danger?: SheetAction
+  after?: React.ReactNode
   className?: string
   onClose: () => void
 }) {
@@ -99,6 +101,7 @@ export function ConfirmSheet({
             {t('common.cancel')}
           </Button>
           {danger && button(danger, 'danger')}
+          {after}
         </div>
       </div>
     </div>,

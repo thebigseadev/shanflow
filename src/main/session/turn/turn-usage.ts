@@ -11,20 +11,15 @@ export class UsageRecorder {
     private readonly predictedReasonFor: (sessionId: string) => ColdWriteReason | undefined
   ) {}
 
-  public remember(e: Extract<AgentEvent, { type: 'usage' }>): boolean {
+  public remember(e: Extract<AgentEvent, { type: 'usage' }>): void {
     const s = this.ports.sessionStore.getSession(e.sessionId)
-    if (!s) return false
+    if (!s) return
     let persist = false
-    let thresholdMoved = false
     if (e.contextWindow !== undefined && s.lastModelWindow !== e.contextWindow) {
       s.lastModelWindow = e.contextWindow
       persist = true
     }
     if (e.contextTokens !== undefined && noteContext(s, e.contextTokens)) persist = true
-    if (e.autoCompactAt !== undefined && s.lastAutoCompactAt !== e.autoCompactAt) {
-      s.lastAutoCompactAt = e.autoCompactAt
-      persist = thresholdMoved = true
-    }
     if (e.coldWriteTokens !== undefined) {
       persist = true
       if (e.coldWriteTokens >= COLD_WRITE_NOTICE_TOKENS) {
@@ -35,7 +30,6 @@ export class UsageRecorder {
       }
     }
     if (persist) this.ports.sessionStore.upsertSession(s)
-    return thresholdMoved
   }
 }
 

@@ -118,7 +118,7 @@ export function buildTurnEngineCollaborators(
   const runner = new TurnRunner(ports, config, runnerParts, seams)
   warmPark.attachTurnStarter({
     runTurn: (id, prompt, perCall) => {
-      runner.runTurn({ sessionId: id, prompt, perCall })
+      runner.runTurn({ sessionId: id, prompt, perCall, idleCompaction: true })
       seams.emit({ type: 'compaction.run', sessionId: id })
     }
   })

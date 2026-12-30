@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AppSettings } from '@shared/protocol'
-import type { AppToolHost, SettledEntry } from '../ports'
+import type { AppToolHost, FolderTrusted, SettledEntry } from '../ports'
 import type { ProcessTable } from '../platform/process-table'
 import type { LimitHistoryStore } from '../stats/weekly-limit-history'
 import type { AgyProfile } from './acp/agy-profile'
@@ -32,6 +32,7 @@ export interface AntigravityEngineDeps {
   appTools?: AppToolHost | undefined
   answeredQuestions?: ((agentSessionId: string) => SettledEntry[]) | undefined
   limitHistory?: LimitHistoryStore | undefined
+  folderTrusted: FolderTrusted
   processTable?: ProcessTable | undefined
   platformName?: NodeJS.Platform | undefined
   overrides?: AcpOverrides | undefined

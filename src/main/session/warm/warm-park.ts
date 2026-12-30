@@ -45,8 +45,8 @@ export class WarmParkManager {
     private host: WarmParkHost,
     private readonly maxParked = MAX_PARKED_RUNS
   ) {
-    const turns: AutoCompactHost = { isRunning: (id) => host.isRunning(id), runTurn: (...a) => this.runTurn(...a) }
-    this.scheduler = new IdleAutoCompactScheduler(ports, config, turns, {
+    const midTurn = (id: string): boolean => host.isRunning(id) || !!this.parked.get(id)?.run.hasPendingTurns?.()
+    this.scheduler = new IdleAutoCompactScheduler(ports, config, { isRunning: midTurn, runTurn: (...a) => this.runTurn(...a) }, {
       isParked: (id) => this.parked.has(id) && !this.onOldLogin(id) && !host.folderGone?.(id),
       warmAt: (id) => this.traces.get(id)?.lastWarm?.at,
       compactionBurnReason: (id) => this.predictor.compactionBurnReason(id),
@@ -271,7 +271,7 @@ export class WarmParkManager {
     return true
   }
 
-  public consumeAutoInitiator(sessionId: string): 'auto-ttl' | 'auto-fill' | undefined {
+  public consumeAutoInitiator(sessionId: string): 'auto-ttl' | undefined {
     return this.scheduler.consumeAutoInitiator(sessionId)
   }
 

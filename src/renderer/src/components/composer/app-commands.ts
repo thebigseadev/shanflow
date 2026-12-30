@@ -260,6 +260,7 @@ export function runTyped(
   if (!app?.run) return undefined
   const arg = (m?.[2] ?? '').trim()
   if (arg && app.argToEngine?.includes(engine)) return undefined
+  if (!inSession && app.name === 'add-dir' && engine === 'antigravity') return undefined
   if (!inSession && !app.newView) return app
   clear(!app.argumentHint && !!arg)
   runApp(app, engine, arg)

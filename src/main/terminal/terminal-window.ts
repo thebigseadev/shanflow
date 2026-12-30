@@ -13,7 +13,6 @@ export interface RoutedTerminals {
 export interface TerminalWindowDeps {
   toMain(msg: PtyData): boolean
   terminals(): RoutedTerminals
-  projectName(projectId: string): string
   runs(projectId: string): SmartRunView[]
 }
 
@@ -92,6 +91,6 @@ export class TerminalWindowRouter implements TerminalHost, ToolWindowHooks {
 
   private sendRoster(bound: Bound): void {
     const terminals = this.deps.terminals().list(bound.projectId)
-    bound.push({ tool: 'terminal', kind: 'roster', projectName: this.deps.projectName(bound.projectId), terminals })
+    bound.push({ tool: 'terminal', kind: 'roster', terminals })
   }
 }

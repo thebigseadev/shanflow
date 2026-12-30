@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useRef } from 'react'
 
-const OWN_JOB = 'a, button, input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="button"], [data-tab], .fref, .iref'
+const OWN_JOB =
+  'a, button, input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="treeitem"], [data-tab], .fref, .iref'
 
 export function floatClickCloses(target: Element | null, selection: Selection | null): boolean {
   if (!target || !target.closest('.main, .sidebar')) return false

@@ -9,6 +9,7 @@ import { MAGNIFY_SIZES } from '../../../store/types'
 import { Close } from '../../icons'
 import { MarkdownText } from '../MarkdownText'
 import { OpenImageContext } from './MdImage'
+import { selectedText } from './webCopy'
 import { threadImages } from '../../lib/threadImages'
 import { magnifiableMessages, magnifyStep } from '../hooks/useMagnify'
 import { useViewActions, ViewActionBar } from '../../lib/ViewActions'
@@ -87,6 +88,7 @@ function Sheet({ sessionId, who, text, id }: Magnified) {
   const va = useViewActions({
     surface: 'magnify',
     selectionRoot: scrollRef,
+    readSelection: selectedText,
     base: () => text,
     envelope: () => (sessionTitle ? `session “${sessionTitle}” · ${whoLabel(who)}` : whoLabel(who))
   })
@@ -209,7 +211,7 @@ function Sheet({ sessionId, who, text, id }: Magnified) {
         <div className="mag-scroll" ref={scrollRef}>
           <div className="mag-content" style={{ fontSize: MAGNIFY_SIZES[sizeIdx] }}>
             <OpenImageContext.Provider value={threadImages}>
-              <MarkdownText text={text} />
+              <MarkdownText text={text} formulas={who !== 'user'} />
             </OpenImageContext.Provider>
           </div>
         </div>

@@ -1,13 +1,26 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import Markdown, { type Components } from 'react-markdown'
+import { Fragment } from 'react'
+import Markdown, { type Components, type Options } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { copyText } from '../../lib/clipboard'
 import { classifyMdUrl } from './fileLink'
 import { remarkChatBreaks } from './remark-chat-breaks'
+import { remarkFormulas } from './remark-formulas'
 
-const REMARK_PLUGINS = [remarkGfm, remarkChatBreaks]
+const REMARK_PLUGINS: Options['remarkPlugins'] = [remarkGfm, remarkChatBreaks, [remarkFormulas, { copy: true }]]
 
-const PLAIN: Components = {
+function FormulaSource({ 'data-formula': raw, 'data-own-line': own }: { 'data-formula': string; 'data-own-line'?: string }) {
+  const lines = raw.split('\n').map((line, i) => (
+    <Fragment key={i}>
+      {i > 0 && <br />}
+      {line}
+    </Fragment>
+  ))
+  return own === undefined ? lines : <p>{lines}</p>
+}
+
+const PLAIN: Components & { 'x-formula': typeof FormulaSource } = {
+  'x-formula': FormulaSource,
   a: ({ href, children }) => (href && classifyMdUrl(href).kind === 'web' ? <a href={href}>{children}</a> : <>{children}</>),
   img: ({ alt }) => <>{alt}</>,
   code: ({ children }) => <code>{children}</code>,

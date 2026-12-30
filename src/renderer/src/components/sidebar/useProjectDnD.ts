@@ -71,12 +71,10 @@ export function useProjectDnD(ids: readonly ProjectId[]): {
         log('dnd-drop', { kind: 'project', ids: order })
         useStore.getState().arrangeProjects(order as ProjectId[])
       })
-      scroll.style.scrollbarGutter = ''
       holdAt(id, landed?.y ?? top)
       if (!landed) scroll.scrollTop = back
     }
     const lift = setTimeout(() => {
-      if (scroll.scrollHeight > scroll.clientHeight) scroll.style.scrollbarGutter = 'stable'
       flushSync(() => setHeld({ id, gap }))
       holdAt(id, top, true)
     }, 0)

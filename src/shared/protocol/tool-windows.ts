@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { GitCommit } from './changes'
+import type { CommitCarry, GitCommit } from './changes'
 import type { BoardWindowPush } from './board'
 import type { SessionMapWindowPush } from './session-map'
 import type { BrowserMarksAct } from './browser-annotate'
@@ -37,15 +37,32 @@ export type ToolAct =
   | { kind: 'file-commit'; path: string; commit: GitCommit }
   | { kind: 'browse-file'; path: string }
   | { kind: 'project-change'; projectId: string; change: ProjectChange }
+  | { kind: 'place-files'; sessionId: string; root: string; placement: InAppPlacement; file: PlacedFile | null }
+  | { kind: 'place-changes'; sessionId: string; placement: InAppPlacement; file?: string; carry: CommitCarry }
+  | { kind: 'open-file'; sessionId: string; path: string; line: number; ref?: string }
+  | { kind: 'open-change'; sessionId: string; file: string; change: number }
+  | { kind: 'code-review'; sessionId: string; text: string }
+
+export interface PlacedFile {
+  path: string
+  line?: number | undefined
+  rendered?: boolean | undefined
+  compare?: string | undefined
+}
 
 export type ProjectChange = { commit: GitCommit } | { branch: string }
 
 export type ToolWindowsEvent =
   | { type: 'toolWindows.changed'; windows: ToolWindowState[]; placed?: ToolPlaced }
   | { type: 'toolWindows.act'; act: ToolAct }
-  | { type: 'toolWindows.viewers'; open: ViewerWindow[] }
+  | { type: 'toolWindows.viewers'; open: ViewerWindowState[] }
 
 export type ViewerWindow = Extract<ToolWindowTool, 'files' | 'changes'>
+
+export interface ViewerWindowState {
+  tool: ViewerWindow
+  of: string | null
+}
 
 export interface ToolPlaced {
   tool: ToolWindowTool
@@ -55,6 +72,7 @@ export interface ToolPlaced {
 
 export type ToolPush =
   | { tool: ToolWindowTool; kind: 'bound'; scope: ToolScope }
+  | { tool: ToolWindowTool; kind: 'named'; name: string }
   | TerminalWindowPush
   | BrowserWindowPush
   | TasksWindowPush

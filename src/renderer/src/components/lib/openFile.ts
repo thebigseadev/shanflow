@@ -6,7 +6,7 @@ import { filesRoot } from '../../store/files-root'
 import { copyText } from './clipboard'
 import { isCmdOrCtrl } from './keyboard'
 import { relativeTo } from './viewerPath'
-import { getT } from '../../i18n'
+import { docAtRef, type AtRef } from './docAtRef'
 
 export function openFileFromEvent(e: { metaKey: boolean; ctrlKey: boolean }, path: string, line?: number): void {
   const s = useStore.getState()
@@ -28,12 +28,12 @@ export function openInlineFromEvent(
 const PLAIN = { metaKey: false, ctrlKey: false }
 
 export async function openAtRef(
-  at: { sessionId: string; ref: string; path: string; line?: number | undefined },
+  at: AtRef,
   e: { metaKey: boolean; ctrlKey: boolean } = PLAIN
 ): Promise<void> {
-  const text = await window.api.readFileAtRef(at.sessionId, at.ref, at.path).catch(() => getT()('review.diff.unreadable'))
-  if (text === null) openFileFromEvent(e, at.path, at.line)
-  else openInlineFromEvent(e, `${at.path} · ${at.ref}`, { id: `${at.ref}:${at.path}`, text }, at.line)
+  const found = await docAtRef(at)
+  if (found) openInlineFromEvent(e, found.label, found.doc, at.line)
+  else openFileFromEvent(e, at.path, at.line)
 }
 
 const kinds = new Map<string, Promise<'file' | 'dir' | null>>()

@@ -13,7 +13,7 @@ import {
   type StartRecord
 } from './protocol'
 import { capsOf, ENGINE_NAME, ENGINE_NAMES_RE, engineByName } from './engines'
-import { modeName, type ModeName } from './modes'
+import { modeName } from './modes'
 
 export const MAX_START_TASKS = 5
 export const GIST_MAX_CHARS = 1200
@@ -42,9 +42,8 @@ export function startTitle(raw: string, index: number): string {
   return t.length > TITLE_MAX ? `${t.slice(0, TITLE_MAX - 1).trimEnd()}…` : t
 }
 
-const MODE_WORD: Record<ModeName, string> = {
+const MODE_WORD: Record<PermissionMode, string> = {
   default: 'ask',
-  askEdits: 'ask before edits',
   acceptEdits: 'accept edits',
   plan: 'plan',
   auto: 'auto',

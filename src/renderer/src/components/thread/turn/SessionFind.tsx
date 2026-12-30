@@ -7,6 +7,7 @@ import { trace } from '../../lib/trace'
 import { openFoldHolding } from './TurnFold'
 import { useT } from '../../../i18n'
 import { findRanges, paintRanges } from '../../lib/findRanges'
+import { openClampHiding } from '../../lib/useClampOverflow'
 
 const log = trace('thread')
 
@@ -85,7 +86,7 @@ export function SessionFind({
       return
     }
     const prev = current()
-    ranges.current = findRanges(root, query)
+    ranges.current = findRanges(root, query, '.katex-mathml')
     setTotal(ranges.current.length)
     const at = prev
       ? ranges.current.findIndex((r) => r.startContainer === prev.startContainer && r.startOffset === prev.startOffset)
@@ -107,9 +108,13 @@ export function SessionFind({
       return
     }
     if (!cur) return
-    const show = () => reveal(cur.startContainer.parentElement!, { block: 'center' })
-    if (openFoldHolding(cur.startContainer)) requestAnimationFrame(show)
-    else show()
+    let frame = 0
+    const show = () => {
+      if (openFoldHolding(cur.startContainer) || openClampHiding(cur)) frame = requestAnimationFrame(show)
+      else reveal(cur.startContainer.parentElement!, { block: 'center' })
+    }
+    show()
+    return () => cancelAnimationFrame(frame)
   }, [activeIdx, open, query])
 
   const step = (dir: 1 | -1) => {
@@ -134,6 +139,7 @@ export function SessionFind({
         count={{ cur: total ? Math.min(activeIdx, total - 1) + 1 : 0, total }}
         onQuery={(q) => {
           ranges.current = []
+          setActiveIdx(0)
           setQuery(q)
         }}
         onNext={() => step(1)}

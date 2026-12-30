@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { AUTO_COMPACT_DEFAULT_AT, type ModelId, type Project, type ThinkingMode } from '@shared/protocol'
 import { useT } from '../../i18n'
 import { useStore } from '../../store'
-import { claudeKeySaved, claudeNeedsSetUp, claudeSignedOut } from '../../store/sign-in-state'
+import { claudeKeySaved, claudeSignedOut } from '../../store/sign-in-state'
 import { trace } from '../lib/trace'
 import { engineModels } from '../composer/engine-models'
 import { listedModel } from '../lib/model-label'
@@ -30,7 +30,6 @@ function AccountRow() {
   const onKey = useStore(claudeKeySaved)
   const keyEnd = useStore((s) => s.providers.find((p) => p.id === 'claude')?.keyEnd)
   const signedOut = useStore(claudeSignedOut)
-  const setUp = useStore(claudeNeedsSetUp)
   const openSignIn = useStore((s) => s.openSignIn)
   const openKeyForm = useStore((s) => s.openKeyForm)
   const t = useT()
@@ -38,7 +37,7 @@ function AccountRow() {
     return (
       <SettingRow label={t('settings.account.label')} teach={t('settings.claude.account.signInTeach')}>
         <Button small onClick={() => openSignIn('settings')}>
-          {setUp ? t('settings.account.setUp') : t('settings.account.signIn')}
+          {t('settings.account.signIn')}
         </Button>
       </SettingRow>
     )
@@ -124,6 +123,8 @@ function CompactionRows() {
   const setAutoCompactCeiling = useStore((s) => s.setAutoCompactCeiling)
   const autoCompactIdle = useStore((s) => s.autoCompactIdle)
   const setAutoCompactIdle = useStore((s) => s.setAutoCompactIdle)
+  const autoCompactBackground = useStore((s) => s.autoCompactBackground)
+  const setAutoCompactBackground = useStore((s) => s.setAutoCompactBackground)
   const t = useT()
   return (
     <SetGroup label={t('settings.compact.group')}>
@@ -145,6 +146,17 @@ function CompactionRows() {
           ariaLabel={t('settings.start.idle')}
           on={autoCompactIdle}
           onChange={(v) => write('autoCompactIdle', v, setAutoCompactIdle)}
+        />
+      </SettingRow>
+      <SettingRow
+        label={t('settings.claude.background')}
+        teach={t('settings.claude.backgroundTeach')}
+        consq={t('settings.claude.backgroundConsq')}
+      >
+        <Switch
+          ariaLabel={t('settings.claude.background')}
+          on={autoCompactBackground}
+          onChange={(v) => write('autoCompactBackground', v, setAutoCompactBackground)}
         />
       </SettingRow>
     </SetGroup>

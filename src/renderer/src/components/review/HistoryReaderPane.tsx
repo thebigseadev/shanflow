@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useStore } from '../../store'
-import { CommitReader, commitFile } from '../../review/history/CommitReader'
+import { commitFile } from '../../review/history/CommitReader'
+import { HistoryReader } from '../../review/history/HistoryReader'
 import { shownDiff } from '../../review/history/historyModel'
-import { useTextAtRef } from '../../review/useTextAtRef'
 import { useReaderPrefs } from './TimePointReader'
 import { useStoreHistory } from './useHistoryVm'
 import { usePickedFindings } from './findings/useFindingsForReader'
@@ -22,13 +22,5 @@ export function HistoryReaderPane(): React.JSX.Element {
     shown: file?.path,
     ownHead: true
   })
-  const folds = !file?.binary && (file?.changeType === 'M' || file?.changeType === 'R')
-  const text = useTextAtRef(activeId, history.state?.shown?.hash, folds ? file?.path : undefined)
-  return (
-    <div className="rev-body md-pane">
-      <section className="review-diff tm-reader">
-        <CommitReader history={history} prefs={prefs} findings={findings} fullText={folds ? (text ?? null) : undefined} />
-      </section>
-    </div>
-  )
+  return <HistoryReader sessionId={activeId} history={history} prefs={prefs} findings={findings} />
 }

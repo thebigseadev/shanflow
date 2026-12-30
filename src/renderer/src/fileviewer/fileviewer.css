@@ -2,7 +2,7 @@
 .fv-window {
   width: 100%;
   height: calc(100vh / var(--doc-zoom, 1));
-  background: var(--card);
+  background: var(--panel);
   display: flex;
   flex-direction: column;
   overflow: clip;
@@ -33,7 +33,7 @@
 .fv-col > .files-pick {
   position: absolute;
   inset: var(--fv-top) 0 0;
-  background: var(--card);
+  background: var(--panel);
 }
 
 .fv-window {
@@ -131,11 +131,11 @@
   height: 14px;
 }
 .fv-acts .va-btn:hover {
-  background: var(--card);
+  background: var(--panel);
   color: var(--text-2);
 }
 .fv-acts .ico-btn:hover:not(:disabled) {
-  background: var(--card);
+  background: var(--panel);
 }
 .fv-acts .va-src {
   margin-left: 0;
@@ -148,7 +148,7 @@
   display: none;
 }
 .fv-acts .va-src:hover {
-  background: var(--card);
+  background: var(--panel);
 }
 .fv-acts .va-src[aria-pressed='true'] {
   background: var(--surface-selected);
@@ -161,7 +161,8 @@
   align-items: center;
   gap: 7px;
   flex: none;
-  max-width: 190px;
+  max-width: min(190px, 100%);
+  box-sizing: border-box;
   padding: 6px 8px 7px 11px;
   border: 1px solid transparent;
   border-bottom: 0;
@@ -175,31 +176,34 @@
   -webkit-app-region: no-drag;
 }
 .fv-tab:hover {
-  background: var(--card);
+  background: var(--panel);
   color: var(--text);
 }
 .fv-tab.active {
   padding-bottom: 8px;
-  background: var(--code-bg);
+  background: var(--panel);
   color: var(--text);
   border-color: var(--border);
 }
-.fv-tab .ficon {
+.fv-tab > svg {
   width: 14px;
   height: 14px;
   flex: none;
+}
+.fv-tab .ficon {
   color: var(--text-3);
 }
-.fv-tab.active .ficon {
-  color: var(--accent);
-}
 .fv-tab .fv-tabname {
+  color: var(--git, inherit);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .fv-tab:has(.fv-tab-vs) {
-  max-width: 320px;
+  max-width: min(320px, 100%);
+}
+.fv-top-read[data-tight] :is(.va, .qv-rule, .fv-tab > svg) {
+  display: none;
 }
 .fv-tab .fv-tabname {
   min-width: 0;
@@ -278,24 +282,6 @@
   border-color: var(--border);
 }
 
-.fv-status {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 5px 14px;
-  border-top: 1px solid var(--border);
-  background: var(--panel);
-}
-.fv-status span {
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
-  color: var(--text-3);
-}
-.fv-status .pos {
-  color: var(--text-2);
-}
-
 .fv-window:not(.is-md) .md-only {
   display: none;
 }
@@ -371,16 +357,6 @@
   color: var(--text-3);
 }
 
-.fv-zoom {
-  display: contents;
-}
-
-.fv-body {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  background: var(--code-bg);
-}
 .fv-pane {
   display: none;
 }
@@ -423,10 +399,6 @@
   justify-items: safe center;
   gap: var(--sp-3);
   background: var(--surface);
-}
-.glance-frame .glance-body,
-:is(.glance-body, .fv-body):has(.fv-pic) {
-  scrollbar-color: var(--border-strong) transparent;
 }
 .fv-pic img {
   grid-area: 1 / 1;
@@ -670,72 +642,6 @@
   opacity: 0.8;
 }
 
-.fv-find-anchor {
-  position: sticky;
-  top: 0;
-  height: 0;
-  z-index: 6;
-}
-.fv-find {
-  position: absolute;
-  top: 8px;
-  right: 16px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 5px 6px 5px 10px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--r-3);
-  box-shadow: var(--shadow-3);
-}
-.fv-find:focus-within {
-  border-color: var(--border-strong);
-}
-.fv-find-input {
-  width: 150px;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-ui);
-}
-.fv-find-input:focus-visible {
-  box-shadow: none;
-}
-.fv-find-input::placeholder {
-  color: var(--text-3);
-}
-.fv-find-count {
-  flex: none;
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
-  font-variant-numeric: tabular-nums;
-  color: var(--text-3);
-  padding: 0 4px;
-}
-.fv-find-btn {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  flex: none;
-  border: 0;
-  border-radius: var(--r-2);
-  background: transparent;
-  color: var(--text-2);
-  cursor: pointer;
-}
-.fv-find-btn:hover {
-  background: var(--card-2);
-  color: var(--text);
-}
-.fv-find-btn svg {
-  width: 14px;
-  height: 14px;
-}
-
 .fv-code {
   font-family: var(--font-mono);
   font-size: var(--fs-code);
@@ -865,6 +771,41 @@
 .fv-md .fv-mermaid svg {
   max-width: 100%;
   height: auto;
+}
+@font-face {
+  font-family: 'Latin Modern Math';
+  src: url('./latinmodern-math.woff2') format('woff2');
+  font-display: block;
+}
+#katex-temp {
+  width: max-content;
+  font: 16px/1.5 'trebuchet ms', verdana, arial, sans-serif;
+}
+foreignObject {
+  overflow: visible;
+  line-height: 1.5;
+}
+:is(#katex-temp, foreignObject) div[style*='display: flex'] {
+  display: block !important;
+  padding-block: 4px;
+  background: inherit;
+  text-align: center;
+  white-space: pre !important;
+}
+:is(#katex-temp, foreignObject) math {
+  display: inline math;
+  font-family: 'Latin Modern Math', math;
+  font-size: 1.15em;
+}
+:is(#katex-temp, foreignObject) mover[accent='true'] > mo:last-child {
+  position: relative;
+  top: -0.1em;
+}
+.edgeLabel foreignObject math {
+  margin-inline: 3px;
+}
+:is(#katex-temp, foreignObject) math * {
+  padding: revert;
 }
 .mmd-frame {
   position: relative;

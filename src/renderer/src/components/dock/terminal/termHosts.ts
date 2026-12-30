@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { isSignInTerminal, SIGN_IN_GRID, type PtyData, type TerminalInfo } from '@shared/protocol'
+import { CLAUDE_SIGN_IN_TERMINAL, isSignInTerminal, SIGN_IN_GRID, type PtyData, type TerminalInfo } from '@shared/protocol'
 import type { TerminalFactory, TerminalHandle } from './xtermHandle'
 import { trace } from '../../lib/trace'
 import { getT } from '../../../i18n'
@@ -89,7 +89,7 @@ export function bindTermHosts(b: TermHostsBinding): void {
 }
 
 function draw(terminalId: string, entry: HostEntry, msg: Drawable): void {
-  if (msg.kind === 'exit') return writeExit(entry, msg.exitCode)
+  if (msg.kind === 'exit') return writeExit(terminalId, entry, msg.exitCode)
   if (msg.seq <= entry.seq) return ack(terminalId, msg.data.length)
   entry.seq = msg.seq
   const n = msg.data.length
@@ -101,8 +101,8 @@ function draw(terminalId: string, entry: HostEntry, msg: Drawable): void {
   })
 }
 
-function writeExit(entry: HostEntry, code: number | null): void {
-  if (entry.ended) return
+function writeExit(terminalId: string, entry: HostEntry, code: number | null): void {
+  if (entry.ended || terminalId.startsWith(CLAUDE_SIGN_IN_TERMINAL)) return
   entry.ended = true
   entry.handle.write(exitLine(code))
 }
@@ -141,7 +141,7 @@ async function replay(terminalId: string, entry: HostEntry): Promise<void> {
   entry.queue = null
   for (const msg of queued) draw(terminalId, entry, msg)
   const exit = binding.exitOf(terminalId)
-  if (exit) writeExit(entry, exit.code)
+  if (exit) writeExit(terminalId, entry, exit.code)
 }
 
 function openHost(terminalId: string, entry: HostEntry): void {

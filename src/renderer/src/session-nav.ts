@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { useStore } from './store'
 import { sessionStatus } from './store/session-status'
 import { overlayAbove } from './store/surface-ladder'
+import { toConversation } from './store/to-conversation'
 import { focusComposer } from './components/lib/composerRecovery'
 import { needLabel, sessionAsk } from './components/lib/presence'
 import { focusWaitingCard } from './components/thread/gates/card-keys'
@@ -118,13 +119,13 @@ function focusCardSoon(id: string, frames = 120): void {
 }
 
 export function goToWaiting(s: AppState): void {
-  if (focusWaitingCard()) return
+  if (focusWaitingCard()) return toConversation(useStore.getState, () => {})
   const w = longestWaiting(s)
   if (!w) return s.flashHint(getT()('chrome.nav.nothingWaiting'), 2000)
   log('waiting.switch', { to: w.id })
   s.flashHint(`${w.kind} · ${w.title}`, 3000)
   toCard = w.id
-  openSessionAnywhere(s, w.id)
+  toConversation(useStore.getState, () => openSessionAnywhere(s, w.id))
   focusCardSoon(w.id)
 }
 
@@ -139,7 +140,7 @@ export function useFocusAfterSwitch(): void {
         if (card) return
         requestAnimationFrame(() => {
           const now = useStore.getState()
-          if (now.activeId === id && !overlayAbove(now)) focusComposer()
+          if (now.activeId === id && !overlayAbove({ ...now, agentStack: [] })) focusComposer()
         })
       }),
     []

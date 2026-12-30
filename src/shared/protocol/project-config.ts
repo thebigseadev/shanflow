@@ -65,9 +65,17 @@ export interface ProjectVcs {
   originUrl: string | null
 }
 
+export interface FolderTrustAsk {
+  id: string
+  roots: string[]
+  older?: true
+}
+
 export interface ProjectApi {
   listProjects(): Promise<Project[]>
-  addProject(path?: string): Promise<Project | null>
+  addProject(paths?: string[]): Promise<{ projects: Project[]; ask?: FolderTrustAsk }>
+  askProjectTrust(projectId: string): Promise<FolderTrustAsk | null>
+  answerFolderTrust(askId: string, trust: boolean): Promise<Project[]>
   ensurePlayground(): Promise<Project>
   isFolderEmpty(path: string): Promise<boolean>
   renameProject(projectId: string, name: string): Promise<void>

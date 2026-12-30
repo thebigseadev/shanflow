@@ -51,7 +51,8 @@ export async function openSession(deps: AcpRunDeps, params: StartTurnParams, run
 export const runCid = (deps: Pick<AcpRunDeps, 'sessions'>, params: StartTurnParams): string =>
   params.resume === undefined ? (deps.sessions.claimNew(params.sessionId) ?? newAcpCid()) : agyConversationId(params.resume)
 
-export function unaskedMark(deps: Pick<AcpRunDeps, 'userSettings'>, params: StartTurnParams, kind: RunKind, ledger: PromptLedger): { commandsUnasked?: PermissionMode } {
+export function unaskedMark(deps: Pick<AcpRunDeps, 'userSettings'>, params: StartTurnParams, kind: RunKind, ledger: PromptLedger): { commandsUnasked?: PermissionMode; folderNotAdded?: true } {
+  if (kind === 'add-dir') return { folderNotAdded: true }
   const { permissionMode, wake, attach } = params
   if (kind !== 'turn' || wake || attach || permissionMode === 'bypass') return {}
   if (!deps.userSettings?.runUnasked() || ledger.entries().some((e) => e.commandsUnasked)) return {}

@@ -47,7 +47,7 @@ function OverThread() {
   const tasksOver = useStore((s) => s.tasksAt !== null)
   const boardAt = useStore((s) => s.boardAt)
   const sessionMapAt = useStore((s) => s.sessionMapAt)
-  const messagesAt = useStore((s) => (s.messagesOut ? s.messagesPlacement : null))
+  const messagesAt = useStore((s) => s.messagesAt)
   const filesFloat = useStore((s) => s.filesAt === 'float')
   return (
     <>

@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { randomUUID } from 'crypto'
-import { realpathSync } from 'fs'
 import { basename } from 'path'
 import {
   asProjectId,
@@ -21,17 +20,11 @@ import {
 import { isCodexSession } from '@shared/codex'
 import type { Ports } from '../ports'
 import { ExternalSessionImport, importProjectSessions } from '../history/session-import'
+import { nativeRealpathOr } from '../platform/checkout-roots'
 import { logger } from '../platform/logger'
+import { FolderTrust } from './folder-trust'
 
 const plog = logger('project-admin')
-
-function realPathOr(path: string): string {
-  try {
-    return realpathSync.native(path)
-  } catch {
-    return path
-  }
-}
 
 export interface ProjectAdminHost {
   emit(event: AgentEvent): void
@@ -67,6 +60,7 @@ type ProjectAdminPorts = Pick<
 >
 
 export class ProjectAdmin {
+  public readonly trust: FolderTrust
   private readonly imports: ExternalSessionImport
   private readonly checkedFolders = new Set<string>()
 
@@ -74,6 +68,7 @@ export class ProjectAdmin {
     private ports: ProjectAdminPorts,
     private host: ProjectAdminHost
   ) {
+    this.trust = new FolderTrust(ports)
     this.imports = new ExternalSessionImport(ports, () => host.emit({ type: 'sessions.refreshed' }), Date.now, (cwd) =>
       this.unknownFolder(cwd)
     )
@@ -105,10 +100,10 @@ export class ProjectAdmin {
     return this.ports.projectStore.listProjects()
   }
 
-  public noteFolder = async (picked: string): Promise<void> => this.ports.agent.noteShippedSettings?.(realPathOr(picked), this.listProjects().map((p) => p.path))
+  public noteFolder = async (picked: string): Promise<void> => this.ports.agent.noteShippedSettings?.(nativeRealpathOr(picked), this.listProjects().map((p) => p.path))
 
-  public addProject(picked: string): Project {
-    const path = realPathOr(picked)
+  public addProject(picked: string, trustedRoot?: string): Project {
+    const path = nativeRealpathOr(picked)
     const existing = this.ports.projectStore.findProjectByPath(path)
     if (existing) {
       this.scanProjectSessions(existing)
@@ -118,6 +113,7 @@ export class ProjectAdmin {
       id: asProjectId(randomUUID()),
       name: basename(path) || path,
       path,
+      trustedRoot: trustedRoot ?? this.trust.knownOrAddedRoot(path),
       addedAt: Date.now(),
       workspaceId: this.ports.workspaceStore.getActiveWorkspaceId(),
       schemaVersion: SCHEMA_VERSION

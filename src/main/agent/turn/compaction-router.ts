@@ -12,7 +12,7 @@ const rlog = logger('agent/turn')
 export interface CompactionDeps {
   emit: StartTurnParams['emit']
   sessionId: string
-  params: Pick<StartTurnParams, 'consumeAutoInitiator' | 'hasCeiling'>
+  params: Pick<StartTurnParams, 'compactNote' | 'consumeAutoInitiator' | 'hasCeiling'>
   meter: Pick<ContextMeter, 'onCompactBoundary' | 'emitContextUsage'>
   generations: Pick<GenerationTracker, 'markCompacted'>
 }
@@ -58,7 +58,7 @@ export class CompactionRouter {
   }
 
   public onSummary(summary: string): void {
-    this.open().facts.summary = summary
+    this.open().facts.summary = this.deps.params.compactNote?.rules.shown(summary) ?? summary
   }
 
   private open(): Compaction {
@@ -77,7 +77,7 @@ export class CompactionRouter {
     const c = this.open()
     c.result = result
     if (result === 'success') return this.endSuccess(c)
-    c.ended = true
+    this.end(c)
     if (!live) return
     this.deps.emit({
       type: 'compaction.ended',
@@ -88,9 +88,14 @@ export class CompactionRouter {
     })
   }
 
+  private end(c: Compaction): void {
+    c.ended = true
+    this.deps.params.compactNote?.rules.ended()
+  }
+
   private endSuccess(c: Compaction): void {
     if (c.ended || c.result !== 'success' || !c.facts.initiator) return
-    c.ended = true
+    this.end(c)
     this.deps.emit({ type: 'compaction.ended', sessionId: this.sessionId, result: 'success', ...c.facts })
   }
 

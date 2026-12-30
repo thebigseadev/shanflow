@@ -9,7 +9,15 @@ export interface TurnAppToolFlags {
   sessionMap?: true | undefined
 }
 
-export interface TurnConfig extends TurnAppToolFlags {
+export interface TurnFolders {
+  cwd: string
+  trusted?: true | undefined
+  forkedFolderNote?: string | undefined
+  additionalDirectories?: string[]
+  extraDirs?: string[] | undefined
+}
+
+export interface TurnConfig extends TurnAppToolFlags, TurnFolders {
   engine: AgentEngine
   model: ModelId
   permissionMode: PermissionMode
@@ -20,19 +28,15 @@ export interface TurnConfig extends TurnAppToolFlags {
   rejectedMcpjson?: string[] | undefined
   connectorsOff?: true | undefined
   userMcpServers?: Record<string, McpServerConfig>
-  cwd: string
   review?: true | undefined
   looksFreely?: true | undefined
-  forkedFolderNote?: string | undefined
   enableWorkflows?: boolean | undefined
   enableFileCheckpointing?: boolean | undefined
   fallbackModel?: ModelId | undefined
-  additionalDirectories?: string[]
   skills?: string[] | undefined
   skillsOff?: string[] | undefined
   outputStyle?: string | undefined
   fastMode?: boolean | undefined
-  extraDirs?: string[] | undefined
   expectedMcpServers?: string[]
   compactAt?: number | undefined
 }

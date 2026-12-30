@@ -60,8 +60,8 @@ export class AnalyticsService implements UsageCounter {
     this.ledger = new UsageLedger(config.channel === 'dev' ? emptyUsage() : ports.store.load())
   }
 
-  public start(): void {
-    if (this.ledger.state.running) this.event({ name: 'unclean_exit' })
+  public start(openedByUpdate = false): void {
+    if (this.ledger.state.running && !openedByUpdate) this.event({ name: 'unclean_exit' })
     this.startedAt = this.clock.now()
     void this.send()
     this.count('app.launched')

@@ -4,6 +4,7 @@ import { modelLabelFromRaw } from '@shared/protocol'
 import {
   classifyQueuedCommandFrame,
   classifyUserFrame,
+  isKeptCopy,
   transcriptFrames,
   type ClassifiedUserFrame,
   type FrameMessage,
@@ -164,7 +165,7 @@ export class FactsAccumulator {
   }
 
   public feed(frame: TranscriptFrame): void {
-    if (this.seen(frame)) return
+    if (isKeptCopy(frame) || this.seen(frame)) return
     this.memo = null
     const ts = getTs(frame)
     if (frame.isSidechain || this.tokensOnly) {

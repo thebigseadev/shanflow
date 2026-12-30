@@ -14,7 +14,7 @@ import { Cmd } from './Cmd'
 import { CloseButton, SheetFrame } from './SheetFrame'
 import { useAgySignIn, type AgySignIn, type AgyStep } from './useAgySignIn'
 import { useCloseOnReady } from './useCloseOnReady'
-import { BrowserLink, useTerminalLink } from './BrowserLink'
+import { PageLinks, useTerminalLink } from './BrowserLink'
 import { Button } from '../controls'
 
 export function AntigravitySetUpSheet() {
@@ -108,12 +108,16 @@ function TerminalBody({ signIn, auth }: { signIn: AgySignIn; auth: EngineAuth })
         </p>
       )}
       {!ended && (
-        <p className="si-wait" role="status">
+        <div className="si-wait si-wraps">
           <span className="si-spin" aria-hidden="true" />
-          {installing ? t('settings.signIn.agy.installing') : t('settings.signIn.finishBelow')}
-        </p>
+          <span role="status">{installing ? t('settings.signIn.agy.installing') : t('settings.signIn.agy.pasteCode')}</span>
+          {link && (
+            <span className="si-links">
+              <PageLinks link={link} />
+            </span>
+          )}
+        </div>
       )}
-      {link && <BrowserLink link={link} />}
       <div className={`si-term${ended ? ' ended' : ''}`}>
         {'terminalId' in step ? <SheetTermViewport terminalId={step.terminalId} grid={step.grid} /> : <TermGridProbe onGrid={signIn.run} />}
       </div>

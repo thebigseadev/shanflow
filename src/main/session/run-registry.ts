@@ -10,6 +10,7 @@ export interface TurnCtx {
   autoContinued: boolean
   predictedReason?: ColdWriteReason | undefined
   adoptPending?: boolean
+  idleCompaction?: boolean | undefined
 }
 
 interface SessionRuntime {

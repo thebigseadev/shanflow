@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { create } from 'zustand'
-import { asProjectId, type ProjectId, type Session, type ToolPush } from '@shared/protocol'
+import { asProjectId, type ProjectId, type Session } from '@shared/protocol'
+import type { AppPush } from '../toolPush'
 import { useSessionMap } from '../../components/session-map/map-store'
 
 interface SessionMapWindowState {
@@ -36,7 +37,7 @@ export function rereadSessionsOnFocus(): () => void {
   return () => window.removeEventListener('focus', onFocus)
 }
 
-export function applySessionMapPush(push: ToolPush): void {
+export function applySessionMapPush(push: AppPush): void {
   if (push.tool !== 'sessionMap') return
   if (push.kind === 'bound') return push.scope.kind === 'project' ? bind(asProjectId(push.scope.projectId)) : undefined
   const { projectId } = get()

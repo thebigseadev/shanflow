@@ -5,7 +5,7 @@ import { ChangesBrowser } from './changes/ChangesBrowser'
 import { TreeRowMenu, type TreeMenuTarget } from '../fileviewer/TreeRowMenu'
 import { DockHead } from './review/DockHead'
 import type { DockHeadVM } from './review/reviewVm'
-import { RecapRow } from './changes/RecapRow'
+import { ListFoot } from './changes/ListFoot'
 import { PanelIntegrate } from './changes/PanelIntegrate'
 import { IntegrateMenu } from './changes/IntegrateMenu'
 import { ListPrReceipt } from './changes/ListPrReceipt'
@@ -141,22 +141,15 @@ function ListCommitFoot({ activeId }: { activeId: string | null }): React.JSX.El
   return cv.vcs?.git ? <CommitFoot cv={cv} vcs={cv.vcs} /> : null
 }
 
-function ListFoot(props: {
+function PanelListFoot({ sessionId, findings, listed, ...foot }: {
   sessionId: string | null
   findings: LatestFindings | null
   listed: boolean
   recap: boolean
   onModeChange: (mode: RecapMode) => void
 }): React.JSX.Element | null {
-  const { sessionId, findings, listed, recap, onModeChange } = props
   if (sessionId == null) return null
-  const door = <CodeReviewDoor sessionId={sessionId} findings={findings} listed={listed} />
-  if (recap) return <RecapRow sessionId={sessionId} onModeChange={onModeChange} door={door} />
-  return (
-    <div className="panel-recap crc-foot">
-      <div className="crc-row">{door}</div>
-    </div>
-  )
+  return <ListFoot sessionId={sessionId} door={<CodeReviewDoor sessionId={sessionId} findings={findings} listed={listed} />} {...foot} />
 }
 
 export function ChangesPanel(): React.JSX.Element {
@@ -233,7 +226,7 @@ export function ChangesPanel(): React.JSX.Element {
           marks={findings?.marks}
         />
         <FacetRowMenu menu={treeMenu} onClose={() => setTreeMenu(null)} />
-        <ListFoot
+        <PanelListFoot
           sessionId={activeId}
           findings={findings}
           listed={(shownDiff(dock.history.state)?.files.length ?? 0) > 0}
@@ -275,7 +268,7 @@ export function ChangesPanel(): React.JSX.Element {
       ) : (
         <>
           <ListPrReceipt />
-          <ListFoot
+          <PanelListFoot
             sessionId={activeId}
             findings={findings}
             listed={files.length > 0}

@@ -42,6 +42,7 @@
   "output.pull_request": "Pull request",
   "output.merge_request": "Merge request",
   "output.link": "Liên kết",
+  "output.notFound": "Không tìm thấy",
   "output.openCommit": "Mở trong Thay đổi › Lịch sử",
   "output.openBranch": "Mở trong Thay đổi",
   "output.remove": "Bỏ khỏi kết quả",

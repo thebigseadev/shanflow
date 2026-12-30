@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react'
 import type {
   AgentEngine,
   EngineScope,
-  McpAuthOutcome,
   McpConfigScope,
   McpRoster,
   McpServerState,
@@ -11,8 +10,11 @@ import type {
   McpServerView
 } from '@shared/protocol'
 import { useStore } from '../../store'
+import { getT } from '../../i18n'
+import { OPEN_NOTE } from '../dock/terminal/openNote'
 import { trace } from '../lib/trace'
 import { latestCheck } from './latest-check'
+import { mcpInTerminal } from '../signin/claude-terminal'
 import { useRowSignIns } from './useRowSignIns'
 
 const log = trace('mcp')
@@ -23,11 +25,10 @@ export interface RowLocal {
   tools?: number
   testing?: boolean
   signedIn?: boolean
-  terminal?: string
   error?: string
   decided?: boolean
   removed?: boolean
-  failed?: boolean
+  failed?: boolean | string
   during?: number
 }
 
@@ -64,7 +65,7 @@ export function useMcpRoster(projectId: string | undefined, engine: AgentEngine,
   const readFor = useRef<string | null>(null)
   const [checks] = useState(latestCheck)
   const scope: EngineScope | undefined = engine === 'claude' || !projectId ? undefined : { engine, projectId }
-  const signIns = useRowSignIns(projectId, scope, undefined, { checks, onDone: (name) => signedIn.add(signedInKey(engine, name)) })
+  const signIns = useRowSignIns(projectId, scope, undefined, { checks, onDone: (name) => signedIn.add(signedInKey(engine, name)), read: () => void read() })
 
   const patch = (name: string, next: RowLocal | null): void => {
     const during = checks.current()
@@ -200,13 +201,20 @@ function writeActions({ projectId, scope, engine, local, patch, read }: RowDeps)
   return { toggle, test, decide, remove }
 }
 
-function signOutActions({ projectId, engine, patch }: RowDeps) {
+function signOutActions({ projectId, engine, patch, read }: RowDeps) {
   const signOut = (row: McpServerView): void => {
     log('sign-out', { name: row.name })
-    api.signOutMcpServer(projectId, row.name).then((out) => {
-      if (out.kind === 'failed') return patch(row.name, { failed: true })
+    const signedOut = (): void => {
       signedIn.delete(signedInKey(engine, row.name))
-      patch(row.name, out.kind === 'use-terminal' ? { terminal: out.command, failed: false } : { state: 'needs-auth', failed: false })
+      patch(row.name, { state: 'needs-auth', failed: false })
+    }
+    api.signOutMcpServer(projectId, row.name).then(async (out) => {
+      if (out.kind === 'failed') return patch(row.name, { failed: true })
+      if (out.kind !== 'use-terminal') return signedOut()
+      const end = await mcpInTerminal(projectId, row.name, 'logout')
+      if ('unopened' in end) return patch(row.name, { failed: getT()(OPEN_NOTE[end.unopened]) })
+      if (end.status === 'needs-auth') signedOut()
+      return read()
     })
   }
   return { signOut }

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AsideLookupAnswer, AsideMessageRef, PromptImage } from '@shared/protocol'
 import type { AsidePage, AsideQuote, AsideReveal, AsideState } from '../types'
+import { usage } from '../../usage'
 import { bestEffort } from '../best-effort'
 import { showAsides } from './aside-placement'
 import {
@@ -122,6 +123,7 @@ export const createAsidesSlice: Slice<AsidesSlice> = (set, get) => {
     },
 
     explainSimply: (sessionId, { id, text }) => {
+      usage.count('breakDown.used')
       const aside = createAside(crypto.randomUUID(), { kind: 'explain', message: messageRef(id, text) }, Date.now(), get().asideSimple)
       const o = showAsides(get)
       patchPanel(set, sessionId, (st) => ({ ...o, list: [...st.list, aside], page: { at: 'aside', id: aside.id }, ...NO_DRAFT }))

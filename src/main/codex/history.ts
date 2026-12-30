@@ -2,7 +2,7 @@
 import type { HistoryItem, HistoryPage, SubAgentMeta, UsageSnapshot } from '@shared/protocol'
 import { codexAgentSessionId, codexThreadId } from '@shared/codex'
 import { logger } from '../platform/logger'
-import type { ExternalSession, ForkFate, HistoryReadOpts, RewindFate, SettledEntry } from '../ports'
+import type { FolderTrusted, ExternalSession, ForkFate, HistoryReadOpts, RewindFate, SettledEntry } from '../ports'
 import type { GuidedThreads } from './adopted-threads'
 import { codexNotInstalled, CodexUnavailableError, ConversationUnknownError, errorCode, errorText } from './errors'
 import { threadUnknown } from './gone-thread'
@@ -32,6 +32,7 @@ export interface CodexSidecars {
   interruptedPartials: (agentSessionId: string) => Record<string, string>
   answeredQuestions?: ((agentSessionId: string) => SettledEntry[]) | undefined
   guidedThreads?: Pick<GuidedThreads, 'delete'> | undefined
+  folderTrusted?: FolderTrusted | undefined
 }
 
 interface RootChildren {
@@ -59,7 +60,7 @@ export class CodexTranscripts {
     private readonly turnWork?: TurnWorkStore | undefined,
     private readonly catalog?: CodexThreadCatalog | undefined
   ) {
-    this.rewinds = new CodexThreadRewind(access, turnWork, sidecars.guidedThreads)
+    this.rewinds = new CodexThreadRewind(access, turnWork, sidecars.guidedThreads, sidecars.folderTrusted)
   }
 
   public hadMessages(threadId: string): boolean {

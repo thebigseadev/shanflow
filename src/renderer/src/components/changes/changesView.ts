@@ -3,6 +3,7 @@ import type { BranchChanges, ChangesSummary, FileChange, SessionWorktree } from 
 import type { TurnChangesScope } from '../../store/types'
 import { reviewEmptyLine } from '../review/reviewLogic'
 import { type ReviewScope } from './ScopeChip'
+import { unreadableLine } from '../lib/noGit'
 import { getT, type T } from '../../i18n'
 
 export interface ChangesTreeView {
@@ -14,14 +15,14 @@ export interface ChangesTreeView {
 
 function branchEmpty(branchChanges: BranchChanges | null, base: string, branch: string | undefined, t: T): string {
   const none = t('review.empty.noDifferences', { base })
-  if (branchChanges?.summary.unreadable) return t('review.empty.unreadable')
+  if (branchChanges?.summary.unreadable) return unreadableLine(branchChanges.summary, t)
   if (branchChanges?.mergeBase != null) return none
   return reviewEmptyLine({ branchScoped: true, workingSummary: null, fileCount: 0, branchChanges, base, branch }, t) ?? none
 }
 
 function workingEmpty(changes: ChangesSummary | undefined, isolatedClean: boolean, t: T): string {
+  if (changes?.gitElsewhere || changes?.unreadable) return unreadableLine(changes, t)
   if (changes && !changes.isGit) return t('review.empty.notRepo')
-  if (changes?.unreadable) return t('review.empty.unreadable')
   return t(isolatedClean ? 'review.empty.worktreeClean' : 'review.empty.noChangesHere')
 }
 

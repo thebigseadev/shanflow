@@ -202,7 +202,7 @@ export class ChildReporter {
     if (!child.worktree || !ownsWorktree(child)) return undefined
     const { path, branch, base } = child.worktree
     try {
-      const { branchOnlyCommits: _commits, ...changed } = await this.deps.ports.worktreeGit.facts(path, branch, base)
+      const { branchOnlyCommits: _commits, otherRepos: _repos, ...changed } = await this.deps.ports.worktreeGit.facts(path, branch, base)
       return { branch, path, ...changed }
     } catch (e) {
       log.warn(`[${child.id.slice(0, 8)}] worktree not read: ${e instanceof Error ? e.message : String(e)}`)

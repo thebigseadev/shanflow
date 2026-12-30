@@ -2,9 +2,14 @@
 import { execFile } from "child_process";
 import { resolve } from "path";
 import { app, autoUpdater as squirrel } from "electron";
-import { MacUpdater as ElectronMacUpdater } from "electron-updater";
+import { MacUpdater as ElectronMacUpdater, type UpdateDownloadedEvent } from "electron-updater";
+import type { DownloadExecutorResult, DownloadExecutorTask } from "electron-updater/out/AppUpdater";
+import { logger } from "../platform/logger";
 import type { Updater } from "./self-update";
+import { verifyUpdateSignature } from "./update-signature";
 import { prepareUpdater } from "./updater-setup";
+
+const log = logger("updates");
 
 const READ_ONLY = /read-only volume/i;
 
@@ -15,8 +20,25 @@ export const teamSigned = (bundle: string): Promise<boolean> =>
     ),
   );
 
-export function electronMacUpdater(feedUrl: string): Updater {
-  const updater = new ElectronMacUpdater();
+class CheckedUpdater extends ElectronMacUpdater {
+  public constructor(private readonly publicKey: string) {
+    super();
+  }
+
+  protected override executeDownload(task: DownloadExecutorTask): Promise<DownloadExecutorResult> {
+    const done = async (update: UpdateDownloadedEvent & { shanflowSignature?: unknown }): Promise<void> => {
+      const { version, shanflowSignature: signature, downloadedFile: file } = update;
+      const refused = await verifyUpdateSignature({ version, signature, file, publicKey: this.publicKey });
+      if (refused) throw new Error(`update refused: ${refused}`);
+      log.info(`update ${version} signature verified`);
+      await task.done!(update);
+    };
+    return super.executeDownload({ ...task, done });
+  }
+}
+
+export function electronMacUpdater(feedUrl: string, publicKey: string): Updater {
+  const updater = new CheckedUpdater(publicKey);
   prepareUpdater(updater, feedUrl);
   const signed = teamSigned(resolve(app.getPath("exe"), "../../.."));
   let unsigned = false;
