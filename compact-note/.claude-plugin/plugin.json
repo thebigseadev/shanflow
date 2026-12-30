@@ -1,0 +1,5 @@
+{
+  "name": "shanflow-compact",
+  "version": "1.0.0",
+  "description": "ShanFlow: writes the summary of a long session in the background, before its context fills up."
+}

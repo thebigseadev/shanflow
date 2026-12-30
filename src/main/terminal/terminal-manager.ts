@@ -97,7 +97,7 @@ export class TerminalManager {
     proc.onExit((code) => {
       const closed = this.terminals.get(terminalId) !== entry
       this.exited(terminalId, entry, code)
-      onEnd?.({ code, closed, text: excerptTerminal(entry.out.snapshot()).text })
+      onEnd?.({ code, closed, text: () => excerptTerminal(entry.out.snapshot()).text })
     })
     this.startPolling()
     this.host.roster?.(projectId)
@@ -198,9 +198,9 @@ export class TerminalManager {
     return this.terminals.get(terminalId)?.out.attach() ?? null
   }
 
-  public lastLink(terminalId: string): string | null {
+  public lastLink(terminalId: string, offers: (url: string) => boolean = () => true): string | null {
     const lines = this.terminals.get(terminalId)?.screen.lines({ row: 0, col: 0 }) ?? []
-    return lines.map((l) => l.text).join('\n').match(/https:\/\/[^\s'"<>]+/g)?.at(-1) ?? null
+    return lines.map((l) => l.text).join('\n').match(/https:\/\/[^\s'"<>]+/g)?.filter(offers).at(-1) ?? null
   }
 
   public snapshot(terminalId: string): TerminalSnapshot | null {

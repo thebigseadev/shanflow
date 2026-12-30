@@ -76,7 +76,7 @@ export interface ChildReportRow {
   running?: string[] | undefined
 }
 
-export interface ChildWorktree extends Omit<WorktreeFacts, 'branchOnlyCommits'> {
+export interface ChildWorktree extends Omit<WorktreeFacts, 'branchOnlyCommits' | 'otherRepos'> {
   branch: string
   path: string
 }

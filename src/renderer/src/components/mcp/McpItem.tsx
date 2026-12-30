@@ -42,12 +42,9 @@ interface Ctx {
   signIn: SignInShow | null
 }
 
-function localDetail({ t, row, l, roster }: Ctx): Detail | null {
-  if (l.failed) return { detail: t('settings.mcp.saveFailed'), tone: 'err' }
+function localDetail({ t, l }: Ctx): Detail | null {
+  if (l.failed) return { detail: typeof l.failed === 'string' ? l.failed : t('settings.mcp.saveFailed'), tone: 'err' }
   if (l.removed) return { detail: t('settings.mcp.removed') }
-  const signIn = roster.signIns.of(row.name)
-  const terminal = typeof signIn === 'object' && 'terminal' in signIn ? signIn.terminal : l.terminal
-  if (terminal) return { detail: <code data-tip={t('settings.ext.mcp.inTerminal')}>{terminal}</code>, tone: 'ask' }
   return null
 }
 

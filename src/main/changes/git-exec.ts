@@ -4,6 +4,8 @@ import type { BranchInfo } from '@shared/protocol'
 import { logger } from '../platform/logger'
 import { runGit } from '../vcs/git-run'
 
+export { gitElsewhere } from '../vcs/git-run'
+
 export const clog = logger('changes')
 
 export const git = (cwd: string, args: string[]): Promise<string> => runGit(cwd, args)

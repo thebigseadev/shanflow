@@ -5,6 +5,7 @@ import { openAtRef } from '../../lib/openFile'
 import { leafName } from '../../lib/uniqueSuffix'
 import type { ChangesFinding } from '../../changes/findings'
 import { FindingCard } from './FindingCard'
+import { UnlistedIdent } from './UnlistedIdent'
 import type { FindingsView } from './useFindingsView'
 import { useT } from '../../../i18n'
 import { richT } from '../../../i18n/rich'
@@ -12,16 +13,6 @@ import { richT } from '../../../i18n/rich'
 export function openFinding(sessionId: string, it: ChangesFinding, away: string | undefined): void {
   if (away) void openAtRef({ sessionId, ref: away, path: it.path, line: it.line })
   else useStore.getState().browseFile(it.path, it.line)
-}
-
-export function UnlistedIdent({ path }: { path: string }) {
-  const t = useT()
-  return (
-    <span className="fname" data-tip={path}>
-      <span className="b">{leafName(path)}</span>
-      <span className="kind">{t('review.file.notChanged')}</span>
-    </span>
-  )
 }
 
 export function FindingAlone({

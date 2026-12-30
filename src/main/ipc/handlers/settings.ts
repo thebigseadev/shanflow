@@ -41,7 +41,6 @@ export function settingsHandlers(
       if (dropped !== undefined) slog.warn('app: dropped codexBinaryPath (only the Engines dialog sets it)')
       const settings = legal(patch, 'app')
       const next = saving(settings, () => ctx.settingsStore.saveSettings(settings))
-      if ('autoCompactCeiling' in settings) ctx.manager.engine.autoCompactCeilingChanged()
       if ('autoCompactIdle' in settings) ctx.manager.engine.reArmAllAutoCompact()
       if ('language' in settings) ctx.locales.languageSaved()
       if ('updateAutomatically' in settings) ctx.updates.automaticChanged()
@@ -51,14 +50,12 @@ export function settingsHandlers(
     saveProjectSettings: (projectId: string, raw) => {
       const patch = legal(raw, `project ${projectId}`)
       saving(patch, () => ctx.settingsStore.saveProjectSettings(projectId, patch))
-      if ('autoCompactCeiling' in patch) ctx.manager.engine.autoCompactCeilingChanged({ projectId })
       if ('autoCompactIdle' in patch) ctx.manager.engine.reArmAllAutoCompact()
       ctx.reconcileLocalHistory()
     },
     saveSessionOptions: (sessionId: string, raw) => {
       const patch = legal(raw, `session ${sessionId}`)
       saving(patch, () => ctx.settingsStore.saveSessionOptions(sessionId, patch))
-      if ('autoCompactCeiling' in patch) ctx.manager.engine.autoCompactCeilingChanged({ sessionId })
       if ('autoCompactIdle' in patch) ctx.manager.engine.reArmAutoCompact(sessionId)
       if (LISTED.some((k) => k in patch)) ctx.emit({ type: 'sessions.refreshed' })
     },

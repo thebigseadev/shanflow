@@ -207,9 +207,15 @@ const lastMainUuid = (frames: TranscriptFrame[]): string | undefined => {
 
 const resumableChainUuids = (frames: TranscriptFrame[]): string[] => {
   const byUuid = new Map<string, TranscriptFrame>()
+  const copies = new Map<unknown, string>()
   for (const f of frames) {
     const u = frameUuid(f)
     if (u && !byUuid.has(u)) byUuid.set(u, f)
+    if (u && f.copyOf) copies.set(f.copyOf, u)
+  }
+  const newestCopy = (uuid: string): string => {
+    const copy = copies.get(uuid)
+    return copy ? newestCopy(copy) : uuid
   }
   const chain: string[] = []
   const seen = new Set<string>()
@@ -220,7 +226,7 @@ const resumableChainUuids = (frames: TranscriptFrame[]): string[] => {
     seen.add(uuid)
     chain.push(uuid)
     const parent = typeof cur.parentUuid === 'string' ? cur.parentUuid : undefined
-    cur = parent ? byUuid.get(parent) : undefined
+    cur = parent ? byUuid.get(newestCopy(parent)) : undefined
   }
   return chain
 }

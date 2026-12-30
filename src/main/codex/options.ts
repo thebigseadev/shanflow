@@ -137,9 +137,13 @@ export const compactLimitOf = (compactAt: number | undefined, window: number | u
 export const compactConfig = (limit: number | undefined): Record<string, JsonValue> =>
   limit === undefined ? {} : { model_auto_compact_token_limit: limit }
 
+export const trustConfig = (cwd: string, trust: TrustLevel): { projects: Record<string, { trust_level: TrustLevel }> } => ({
+  projects: Object.fromEntries([...trustRoots(cwd), realpathOr(cwd)].map((root) => [root, { trust_level: trust }]))
+})
+
 export function threadConfig(cwd: string, additionalDirectories: string[], trust: TrustLevel): Record<string, JsonValue> {
   return {
-    projects: Object.fromEntries(trustRoots(cwd).map((root) => [root, { trust_level: trust }])),
+    ...trustConfig(cwd, trust),
     'tools.update_plan.enabled': true,
     'sandbox_workspace_write.writable_roots': [...additionalDirectories],
     'features.default_mode_request_user_input': true,

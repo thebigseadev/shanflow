@@ -9,7 +9,7 @@ import {
   type ThinkingMode
 } from './protocol'
 import { ENGINES, modelEngine } from './engines'
-import { modeOnto, runMode, startMode } from './modes'
+import { modeOnto, runMode } from './modes'
 
 export interface OptionLayers {
   app: SessionOptions
@@ -69,7 +69,6 @@ export function resolveSessionOptions(engine: AgentEngine, layers: OptionLayers)
   const defaults = engineDefaults(engine, project, app)
   const model = engineModel(engine, [perCall?.model, session?.model, defaults.model])
   if (engine === 'claude') return { ...resolved, model, network: undefined }
-  const ownMode = perCall?.permissionMode ?? session?.permissionMode
   const compact = ENGINES[engine].settingsKeys!.compact
   return {
     ...resolved,
@@ -77,7 +76,7 @@ export function resolveSessionOptions(engine: AgentEngine, layers: OptionLayers)
     thinking: perCall?.thinking ?? session?.thinking ?? defaults.thinking,
     compactAt: perCall?.compactAt ?? session?.compactAt ?? project?.[compact] ?? (app[compact] || undefined),
     ...(engine === 'codex' && project?.codexSkillsOff ? { codexSkillsOff: project.codexSkillsOff } : {}),
-    permissionMode: ownMode ? runMode(engine, ownMode) : startMode(engine, resolved.permissionMode),
+    permissionMode: runMode(engine, resolved.permissionMode),
     fallbackModel: undefined,
     skills: undefined,
     skillsOff: undefined,

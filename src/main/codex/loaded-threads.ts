@@ -36,8 +36,9 @@ export class LoadedThreads {
     this.shapes.delete(threadId)
   }
 
-  public withoutProject(threadId: string): void {
-    if (!this.told.has(threadId)) this.untold.add(threadId)
+  public withoutProject(threadId: string, off: boolean): void {
+    if (!off) this.untold.delete(threadId)
+    else if (!this.told.has(threadId)) this.untold.add(threadId)
   }
 
   public takeUntold(threadId: string): boolean {

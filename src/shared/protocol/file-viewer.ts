@@ -1,4 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { ChangesSummary } from './changes'
+
 export type FileViewerKind = 'text' | 'binary' | 'image' | 'missing'
 
 export interface InlineDoc {
@@ -12,6 +14,12 @@ export interface ViewerProject {
   name: string
   path: string
   worktree?: FilesWorktree | undefined
+  sessionId?: string | undefined
+}
+
+export interface ViewerGit {
+  root: string
+  summary: ChangesSummary
 }
 
 export interface FilesWorktree {
@@ -76,6 +84,7 @@ export interface FileViewerApi {
   watchViewerFile(path: string): Promise<void>
   unwatchViewerFile(path: string): Promise<void>
   onFileChanged(handler: (change: FileChanged) => void): () => void
+  onViewerGit(handler: (git: ViewerGit) => void): () => void
   mountDemo(path: string): Promise<DemoMount>
   onDemoBlocked(handler: (guestId: number) => void): () => void
   listRootDir(root: string, relDir: string): Promise<DirEntry[]>

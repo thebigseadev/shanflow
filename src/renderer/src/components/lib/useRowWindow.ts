@@ -54,15 +54,21 @@ export function useRowWindow(opts: {
   rowCount: number
   rowHeight: number
   overscan?: number | undefined
+  windowed?: boolean | undefined
 }): RowWindow {
-  const { scrollRef, rowCount, rowHeight, overscan = 8 } = opts
+  const { scrollRef, rowCount, rowHeight, overscan = 8, windowed = true } = opts
   const [range, setRange] = useState<{ first: number; end: number }>({
     first: 0,
     end: Math.min(rowCount, INITIAL_ROWS)
   })
+  const [wasWindowed, setWasWindowed] = useState(windowed)
+  if (windowed !== wasWindowed) {
+    setWasWindowed(windowed)
+    if (!windowed) setRange({ first: 0, end: rowCount })
+  }
 
   useEffect(() => {
-    const el = scrollRef.current
+    const el = windowed ? scrollRef.current : null
     if (!el || rowHeight <= 0) {
       setRange({ first: 0, end: el ? Math.min(rowCount, INITIAL_ROWS) : rowCount })
       return
@@ -79,7 +85,7 @@ export function useRowWindow(opts: {
       el.removeEventListener('scroll', recompute)
       ro.disconnect()
     }
-  }, [scrollRef, rowCount, rowHeight, overscan])
+  }, [scrollRef, rowCount, rowHeight, overscan, windowed])
 
   const first = Math.min(range.first, Math.max(0, rowCount))
   const end = Math.min(range.end, rowCount)

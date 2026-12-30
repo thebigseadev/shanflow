@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import type { AgentEngine, AuthReason, FailureKind, IgnoredSetting } from '@shared/protocol'
 import { FOLDER_GONE } from '@shared/folder-gone'
+import { CODEX_TOO_LARGE_MESSAGE, codexSignInLine } from '@shared/codex'
 import type { MessageKey } from '@shared/i18n'
 import { ANTHROPIC_KEY_OVERRIDDEN, ANTHROPIC_UNREACHABLE } from '@shared/sign-in-title'
 import { useStore, type ThreadItem, type ThreadNotice } from '../../store'
@@ -14,10 +15,10 @@ import { BillingCard, SignInCard } from './SignInCard'
 import { EngineFailureCard, ModelSwitchCard } from './FailureCards'
 import { getT, useT } from '../../i18n'
 
-function ContextNotice({ title, detail, stays }: { title: string; detail?: string | undefined; stays?: true }) {
+function ContextNotice({ title, detail, stays, quiet }: { title: string; detail?: string | undefined; stays?: true; quiet?: true }) {
   const [open, setOpen] = useState(false)
   return (
-    <div className={`ctx-notice${stays ? ' tf-stays' : ''}`}>
+    <div className={`ctx-notice${stays ? ' tf-stays' : ''}${quiet ? ' is-quiet' : ''}`}>
       <button className="ctx-head" onClick={() => setOpen((o) => !o)}>
         <Warn />
         <span>{title}</span>
@@ -79,12 +80,15 @@ export function splitErrorLine(message: string): NoticeHead {
 
 const OWN_LINE: Partial<Record<string, MessageKey>> = {
   [ANTHROPIC_UNREACHABLE]: 'thread.notice.anthropicUnreachable',
-  [ANTHROPIC_KEY_OVERRIDDEN]: 'thread.notice.anthropicKeyOverridden'
+  [ANTHROPIC_KEY_OVERRIDDEN]: 'thread.notice.anthropicKeyOverridden',
+  [CODEX_TOO_LARGE_MESSAGE]: 'thread.notice.codexTooLarge'
 }
 
 function ownHead(message: string): NoticeHead {
   if (message.startsWith(FOLDER_GONE))
     return { title: getT()('thread.notice.folderGone', { path: message.slice(FOLDER_GONE.length) }) }
+  const signIn = codexSignInLine(message, getT())
+  if (signIn) return { title: signIn }
   const key = OWN_LINE[message]
   return splitErrorLine(key ? getT()(key) : message)
 }
@@ -109,26 +113,12 @@ function failureHead(failure: FailureKind, message: string, engine: AgentEngine)
 
 function AuthNotice({ id, message, engine, reason }: { reason: AuthReason | undefined; id: string; message: string; engine: AgentEngine }) {
   const kind = useStore((s) => signInCardKind(engine, reason, s))
-  return kind ? <SignInCard id={id} kind={kind} message={message} /> : <ContextNotice {...splitErrorLine(message)} />
-}
-
-const READABLE: Partial<Record<string, MessageKey>> = {
-  'permissions.allow': 'thread.notice.ignoredAllowRules',
-  hooks: 'thread.notice.ignoredHooks',
-  sandbox: 'thread.notice.ignoredSandbox',
-  skillShellLines: 'thread.notice.ignoredShellLines',
-  enableAllProjectMcpServers: 'thread.notice.ignoredAllServers'
-}
-
-function ignoredName(t: ReturnType<typeof useT>, { name, server }: IgnoredSetting): string {
-  const key = READABLE[name]
-  if (key) return t(key)
-  return server ? `${name} (${server})` : name
+  return kind ? <SignInCard id={id} kind={kind} message={message} /> : <ContextNotice {...ownHead(message)} />
 }
 
 export function ignoredDetail(t: ReturnType<typeof useT>, settings: IgnoredSetting[]): string {
-  const names = settings.map((s) => ignoredName(t, s)).join(', ')
-  return t(settings[0]?.untrusted ? 'thread.notice.settingsUntrustedDetail' : 'thread.notice.settingsIgnoredDetail', { names })
+  const names = settings.map(({ name, server }) => (server ? `${name} (${server})` : name)).join(', ')
+  return t('thread.notice.settingsIgnoredDetail', { names })
 }
 
 export function NoticeRow({ id, notice }: { id: string; notice: ThreadNotice }) {
@@ -159,11 +149,12 @@ export function NoticeRow({ id, notice }: { id: string; notice: ThreadNotice }) 
     case 'compact-failed':
       return <ContextNotice title={t('thread.notice.compactFailed')} detail={notice.error} />
     case 'compact-skipped':
-      return <ContextNotice title={t('thread.notice.compactSkipped')} detail={t('thread.notice.skipDetail')} />
+      return <ContextNotice quiet title={t('thread.notice.compactSkipped')} detail={t('thread.notice.skipDetail')} />
     case 'settings-ignored':
       return (
         <ContextNotice
           stays
+          quiet
           title={t('thread.notice.settingsIgnored')}
           detail={ignoredDetail(t, notice.settings)}
         />

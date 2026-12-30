@@ -10,7 +10,7 @@
 .dc-doc > :last-child {
   margin-bottom: 0;
 }
-.dc-doc :is(h1, h2, h3, h4) {
+.dc-doc :is(h1, h2, h3, h4, h5, h6) {
   font-size: var(--fs-read);
   font-weight: var(--fw-semibold);
 }

@@ -251,16 +251,6 @@ export class TurnEngine {
     this.warmPark.reArmAllAutoCompact()
   }
 
-  public autoCompactCeilingChanged(scope: { projectId?: string; sessionId?: string } = {}): void {
-    for (const s of this.ports.sessionStore.listAllSessions()) {
-      if (s.lastAutoCompactAt === undefined) continue
-      if ((scope.projectId && s.projectId !== scope.projectId) || (scope.sessionId && s.id !== scope.sessionId)) continue
-      delete s.lastAutoCompactAt
-      this.ports.sessionStore.upsertSession(s)
-      this.warmPark.reArmAutoCompact(s.id)
-    }
-  }
-
   public async compactLargeSessions(timeoutMs = 60_000): Promise<void> {
     const batch = this.large.parked().map((id) => {
       this.runner.runTurn({ sessionId: id, prompt: '/compact', perCall: {} })

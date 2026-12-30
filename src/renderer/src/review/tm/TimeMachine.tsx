@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { ReaderPrefs } from '../DiffPane'
 import { tmApi } from './api'
 import type { TimelinePoint, TimelinePointDiff } from './contract'
@@ -18,11 +18,13 @@ const log = trace('tm')
 export function TimeMachine({
   sessionId,
   prefs,
-  onExit
+  onExit,
+  frame
 }: {
   sessionId: string
   prefs: ReaderPrefs
   onExit: () => void
+  frame: (list: ReactNode, reader: ReactNode, shown: string | null) => ReactNode
 }) {
   const t = useT()
   const api = useMemo(
@@ -102,14 +104,14 @@ export function TimeMachine({
     if (selected) setPick({ pointId: selected.pointId, path })
   }
 
-  return (
-    <div className="rev-body">
+  const shownPath = selected ? shownFile(selected, pick) : null
+  return frame(
       <HistoryPane
         allPoints={points}
         points={filtered}
         selIdx={state.sel}
         scope={scope}
-        shownPath={selected ? shownFile(selected, pick) : null}
+        shownPath={shownPath}
         onFile={show}
         onSummarize={summarize}
         transport={{
@@ -147,7 +149,8 @@ export function TimeMachine({
             <HistoryBlank />
           ) : undefined
         }
-      />
+      />,
+    <div className="rev-body md-pane">
       <section className="review-diff tm-reader">
         {selected && (
           <TmPointDiff
@@ -156,12 +159,13 @@ export function TimeMachine({
             prev={filtered[state.sel - 1]}
             turn={scope.kind === 'session' ? state.sel + 1 : null}
             diff={diff}
-            shownPath={selected ? shownFile(selected, pick) : null}
+            shownPath={shownPath}
             onShow={show}
             prefs={prefs}
           />
         )}
       </section>
-    </div>
+    </div>,
+    shownPath
   )
 }

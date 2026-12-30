@@ -18,7 +18,6 @@ export type SignInTarget =
 
 export interface SignInSlice {
   claudeSignedIn: boolean | null
-  claudeCodeInstalled: boolean
   codexFreshLogin: boolean
   codexKeyRejected: boolean
   claudeRefused: ClaudeRefusal | null
@@ -60,7 +59,6 @@ let inFlight: Promise<boolean | null> | null = null
 
 export const createSignInSlice: Slice<SignInSlice> = (set, get) => ({
   claudeSignedIn: null,
-  claudeCodeInstalled: false,
   codexFreshLogin: false,
   codexKeyRejected: false,
   claudeRefused: null,
@@ -73,7 +71,6 @@ export const createSignInSlice: Slice<SignInSlice> = (set, get) => ({
       .then(() => api.getClaudeSignIn(recheck))
       .then((r) => {
         if (!r) return null
-        set({ claudeCodeInstalled: r.claudeCode })
         if (r.signedIn) signedIn(set, get, r.email)
         else set({ claudeSignedIn: false })
         return r.signedIn

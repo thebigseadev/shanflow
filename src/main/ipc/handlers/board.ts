@@ -1,28 +1,16 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { shell } from 'electron'
-import { sessionRoot, type BoardAnswerImage, type BoardCommand, type BoardNamed, type BoardOutputFound, type BoardTarget } from '@shared/protocol'
+import type { BoardAnswerImage, BoardCommand, BoardNamed, BoardOutputFound, BoardTarget } from '@shared/protocol'
 import { BOARD_USER } from '@shared/board/board-defaults'
 import { boardItemByNumber } from '@shared/board/board-read'
-import { underAllowedRoot } from '../../allowed-root'
 import { findBoardNames, findBoardOutputs, type BoardOutputPlaces } from '../../board/board-output-check'
-import { findPath } from '../../file-viewer/resolve-paths'
+import { boardFilePlaces } from '../../file-viewer/board-places'
 import { openBoardInWindow } from '../../windows/board-window'
 import type { HandlerContext, HandlersFor } from '../handler-context'
 
 function boardPlaces(ctx: HandlerContext, projectId: string): BoardOutputPlaces | undefined {
-  const project = ctx.projectStore.getProject(projectId)
-  return (
-    project && {
-      projectFolder: project.path,
-      sessionFolder: (sessionId) => {
-        const session = ctx.sessionStore.getSession(sessionId)
-        return session && sessionRoot(session)
-      },
-      findPath,
-      isInside: (path, folder) => underAllowedRoot(path, [folder]),
-      git: ctx.changes
-    }
-  )
+  const files = boardFilePlaces(ctx, projectId)
+  return files && { ...files, git: ctx.changes }
 }
 
 async function boardOutputs(ctx: HandlerContext, projectId: string, itemNumber: number): Promise<BoardOutputFound[]> {

@@ -10,7 +10,8 @@ import { logRefusalFallback, logRefusalNoFallback } from './refusal-logs'
 import { NoteMapper } from './note-mapper'
 import { LiveFactMapper } from './live-fact-mapper'
 import { AccountWallMapper } from './account-wall-mapper'
-import { CompactionRouter } from './compaction-router'
+import { CompactionRouter, type CompactionDeps } from './compaction-router'
+import { COMPACT_NOTE_ADD_ON } from '../compact-note-tool'
 import { ResultRouter, type ResultDeps } from './result-router'
 import type { ThinkingBlock } from './thinking-accumulator'
 import { StreamEventRouter } from './stream-event-router'
@@ -28,10 +29,9 @@ export interface RouterDeps extends ResultDeps {
     | 'subAgentDroppedTokens'
     | 'onWorktreeMove'
     | 'onSubAgentMessage'
-    | 'consumeAutoInitiator'
-    | 'hasCeiling'
     | 'fallbackModel'
-  >
+  > &
+    CompactionDeps['params']
   actions: ActionTracker
   markFirstToken: () => void
   onSdkInit: (agentSessionId: string) => void
@@ -213,7 +213,7 @@ export class MessageRouter {
     const skills = (msg as { skills?: string[] }).skills
     if (skills) this.deps.onInitSkills?.(skills)
     const plugins = (msg as { plugins?: Array<{ source?: string }> }).plugins
-    const on = plugins?.filter((p) => !p.source?.endsWith('@builtin')).length
+    const on = plugins?.filter((p) => !p.source?.endsWith('@builtin') && p.source !== `${COMPACT_NOTE_ADD_ON}@inline`).length
     if (on !== undefined) this.deps.emit({ type: 'session.plugins', sessionId: this.sessionId, on })
   }
 

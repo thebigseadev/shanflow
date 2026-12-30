@@ -44,6 +44,7 @@ export function reconcileSummary(
     identical &&
     prev.isGit === next.isGit &&
     prev.unreadable === next.unreadable &&
+    prev.gitElsewhere === next.gitElsewhere &&
     prev.additions === next.additions &&
     prev.deletions === next.deletions
   )

@@ -45,9 +45,9 @@ export const appGuidance = (flags: AppToolFlags = {}): string => {
 export const adoptedGuidance = (flags: AppToolFlags = {}): string => `${ADOPTED_INTRO}\n\n${appGuidance(flags)}`
 
 export class DeveloperInstructions {
-  public async forThread(rpc: RpcConnection, cwd: string, flags: AppToolFlags = {}): Promise<ThreadInstructions> {
+  public async forThread(rpc: RpcConnection, cwd: string, flags: AppToolFlags = {}, folderTrusted = false): Promise<ThreadInstructions> {
     const read = await configLayers(rpc, cwd)
-    const [layers, trust] = [read ?? [], projectTrust(cwd, read, !flags.review)]
+    const [layers, trust]: [ConfigLayer[], TrustLevel] = [read ?? [], folderTrusted ? 'trusted' : projectTrust(cwd, read, !flags.review)]
     const trusted = trust === 'trusted'
     const own = effectiveInstructions(trusted ? layers : layers.filter((l) => l.name.type !== 'project'))
     const parts = [own, appGuidance(flags), trusted ? undefined : CODEX_PROJECT_FILES_GUIDANCE]

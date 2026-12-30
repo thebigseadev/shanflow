@@ -23,7 +23,7 @@ export type AsidePage =
   | { at: 'new'; back?: string | undefined; quote?: AsideQuote | undefined }
 
 export interface AsideState {
-  open: boolean
+  at: 'popover' | 'float' | null
   list: Aside[]
   loaded: boolean
   page: AsidePage

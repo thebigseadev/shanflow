@@ -20,7 +20,7 @@ export interface ScopeItem {
 
 const CODE = '\u2063'
 
-const isCommand = (request: PermissionRequest): boolean =>
+export const isCommand = (request: PermissionRequest): boolean =>
   !request.stdin &&
   (request.approvalKind === 'command' || (request.approvalKind === undefined && isShellTool(request.toolName)))
 

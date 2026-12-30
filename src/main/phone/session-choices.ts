@@ -1,20 +1,16 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { capsOf, modelEngine } from '@shared/engines'
-import { runMode } from '@shared/modes'
+import { askMode } from '@shared/modes'
 import type { Translator } from '@shared/i18n'
 import type { AgentEngine, PermissionMode, Session, SessionOptions, SupportedModel } from '@shared/protocol'
 import { parseProviderModel } from '@shared/providers'
 import { effortLineKey, listedModel, MODE_ORDER, modeLineKey, modelWord, modeNameKey, noEffort, rungOnLadder } from '@shared/session-words'
 import type { ModelChoice, SessionChoices } from './wire'
 
-const SAFER: ReadonlySet<PermissionMode> = new Set(['plan', 'default'])
-const ABOVE_ASK: ReadonlySet<PermissionMode> = new Set(['auto', 'bypass'])
-
 type Current = Pick<SessionOptions, 'model' | 'thinking' | 'permissionMode'> & { readOnly?: Session['readOnly'] | undefined }
 
-export function phoneMay(engine: AgentEngine, { permissionMode, readOnly }: Pick<Current, 'permissionMode' | 'readOnly'>, to: PermissionMode): boolean {
-  if (readOnly === 'review') return false
-  return engine === 'codex' ? to === 'acceptEdits' && ABOVE_ASK.has(permissionMode) : SAFER.has(to) && capsOf(engine).modes.includes(to)
+export function phoneMay(engine: AgentEngine, { readOnly }: Pick<Current, 'readOnly'>, to: PermissionMode): boolean {
+  return readOnly !== 'review' && (to === askMode(engine) || (to === 'plan' && capsOf(engine).modes.includes(to)))
 }
 
 export function choicesFor(engine: AgentEngine, current: Current, models: SupportedModel[], t: Translator['t']): SessionChoices {
@@ -29,7 +25,7 @@ export function choicesFor(engine: AgentEngine, current: Current, models: Suppor
   return {
     model: current.model,
     ...(noEffort(current.model, models) ? {} : { effort: rungOnLadder(current.thinking, engine) }),
-    mode: runMode(engine, current.permissionMode),
+    mode: current.permissionMode,
     models: own.map(
       (m): ModelChoice => ({
         id: m.value,

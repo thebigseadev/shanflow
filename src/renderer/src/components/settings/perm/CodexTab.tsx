@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { NetworkMode, PermissionMode, Project } from '@shared/protocol'
 import type { MessageKey } from '@shared/i18n'
-import { startMode } from '@shared/modes'
+import { runMode } from '@shared/modes'
 import { modeWord } from '@shared/session-words'
 import { useT } from '../../../i18n'
 import { richT } from '../../../i18n/rich'
@@ -22,7 +22,7 @@ const CODEX_ROWS: [PermissionMode, MessageKey, MessageKey][] = [
 ]
 
 export function AppCodex() {
-  const mode = startMode('codex', useStore((s) => s.permissionMode))
+  const mode = runMode('codex', useStore((s) => s.permissionMode))
   const t = useT()
   return (
     <>

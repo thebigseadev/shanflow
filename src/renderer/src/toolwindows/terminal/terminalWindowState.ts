@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { create } from 'zustand'
-import type { SmartRunView, TerminalInfo, TerminalItemRef, ToolPush, ToolScope } from '@shared/protocol'
+import type { SmartRunView, TerminalInfo, TerminalItemRef, ToolScope } from '@shared/protocol'
+import type { AppPush } from '../toolPush'
 import { bindTermHosts, disposeHostsWhere, dispatchPty } from '../../components/dock/terminal/termHosts'
 import type { RunPending } from '../../components/smartrun/SmartRunRowView'
 
@@ -10,7 +11,6 @@ export type WindowSel = TerminalItemRef
 
 export interface TerminalWindowState {
   scope: Extract<ToolScope, { kind: 'project' }> | null
-  projectName: string
   terminals: TerminalInfo[]
   runs: SmartRunView[]
   runOutput: Record<string, string>
@@ -18,7 +18,7 @@ export interface TerminalWindowState {
   sel: WindowSel | null
 }
 
-const EMPTY: TerminalWindowState = { scope: null, projectName: '', terminals: [], runs: [], runOutput: {}, pending: {}, sel: null }
+const EMPTY: TerminalWindowState = { scope: null, terminals: [], runs: [], runOutput: {}, pending: {}, sel: null }
 
 export const useTerminalWindow = create<TerminalWindowState>(() => ({ ...EMPTY }))
 
@@ -36,15 +36,15 @@ function stillListed(sel: WindowSel | null, s: Pick<TerminalWindowState, 'termin
   return sel.kind === 'shell' ? s.terminals.some((t) => t.terminalId === sel.id) : s.runs.some((r) => r.id === sel.id)
 }
 
-function applyRoster(projectName: string, terminals: TerminalInfo[]): void {
+function applyRoster(terminals: TerminalInfo[]): void {
   const s = get()
   const live = new Set(terminals.map((t) => t.terminalId))
   disposeHostsWhere((id) => !live.has(id))
   const keep = s.sel?.kind === 'run' || stillListed(s.sel, { terminals, runs: s.runs })
-  set({ projectName, terminals, sel: keep ? s.sel : firstShell(s, terminals) })
+  set({ terminals, sel: keep ? s.sel : firstShell(s, terminals) })
 }
 
-function applyRuns(event: Extract<ToolPush, { tool: 'terminal'; kind: 'smartrun' }>['event']): void {
+function applyRuns(event: Extract<AppPush, { tool: 'terminal'; kind: 'smartrun' }>['event']): void {
   if (event.type === 'smartrun.output') {
     const out = (get().runOutput[event.runId] ?? '') + event.chunk
     return set((s) => ({ runOutput: { ...s.runOutput, [event.runId]: out.slice(-RUN_OUTPUT_CAP) } }))
@@ -59,14 +59,14 @@ function applyRuns(event: Extract<ToolPush, { tool: 'terminal'; kind: 'smartrun'
   set({ runs: event.runs, pending, sel: gone ? firstShell(s, s.terminals) : s.sel })
 }
 
-export function applyTerminalPush(push: ToolPush): void {
+export function applyTerminalPush(push: AppPush): void {
   if (push.tool !== 'terminal') return
   if (push.kind === 'bound') {
     if (push.scope.kind !== 'project' || push.scope.projectId === get().scope?.projectId) return
     disposeHostsWhere(() => true)
     return set({ ...EMPTY, scope: push.scope, sel: push.scope.focus ?? null })
   }
-  if (push.kind === 'roster') return applyRoster(push.projectName, push.terminals)
+  if (push.kind === 'roster') return applyRoster(push.terminals)
   if (push.kind === 'pty') return dispatchPty(push.msg)
   applyRuns(push.event)
 }

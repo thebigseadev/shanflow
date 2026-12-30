@@ -15,7 +15,6 @@ export const engineCommands: { [K in keyof EngineApi]: BridgeFn<K> } = {
   signOutClaude: command('signOutClaude'),
   signOutCodex: command('signOutCodex'),
   signInTerminalLink: command('signInTerminalLink'),
-  claudeCodeFound: command('claudeCodeFound'),
   startCodexSignIn: command('startCodexSignIn'),
   codexSignInEnd: command('codexSignInEnd'),
   cancelCodexSignIn: command('cancelCodexSignIn'),
@@ -25,6 +24,7 @@ export const engineCommands: { [K in keyof EngineApi]: BridgeFn<K> } = {
   cancelEngineDownload: command('cancelEngineDownload'),
   startAgySignInTerminal: command('startAgySignInTerminal'),
   openAgyMcpTerminal: command('openAgyMcpTerminal'),
+  openClaudeTerminal: command('openClaudeTerminal'),
   getEngineLimits: command('getEngineLimits'),
   getEngineLimitHistory: command('getEngineLimitHistory'),
   approveAutoDenial: command('approveAutoDenial')

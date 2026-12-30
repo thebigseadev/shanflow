@@ -16,8 +16,10 @@ import type { StoreApi } from 'zustand'
 import type { HistoryGap } from '../thread-reconcile'
 import { forgetSessions } from '../forget-sessions'
 import { draftsOf } from '../saved-drafts'
+import { keptIds } from '../kept-ids'
 import { nestedUnder } from '../nesting'
 import { trace } from '../../components/lib/trace'
+import { answered } from './folder-trust'
 import type { Slice, StoreSet } from './kit'
 import { listedInPinned } from '../pins'
 import { pinActions, type PinActions } from './pins'
@@ -106,8 +108,7 @@ export interface SessionsSlice extends PinActions {
   forkActive(engine?: AgentEngine): Promise<void>
 }
 
-function setExtraDirs(set: StoreSet, id: string, dirs: string[] | null): void {
-  if (!dirs) return
+function setExtraDirs(set: StoreSet, id: string, dirs: string[]): void {
   set((s) => ({
     sessions: s.sessions.map((x) => {
       if (x.id !== id) return x
@@ -135,7 +136,7 @@ export const createSessionsSlice: Slice<SessionsSlice> = (set, get, store) => ({
   lastSessionId: trackLastSession(store),
   statuses: {},
   localStatusAt: {},
-  unseen: {},
+  unseen: keptIds(store, 'unseenSessions', (s) => s.unseen),
   externalRunning: new Set(),
   presenceLit: {},
   atRiskRoster: [],
@@ -163,11 +164,15 @@ export const createSessionsSlice: Slice<SessionsSlice> = (set, get, store) => ({
     }))
   },
 
-  addSessionDir: async (id, path) => setExtraDirs(set, id, await api.addSessionDir(id, path)),
+  addSessionDir: async (id, path) => {
+    const added = await api.addSessionDir(id, path)
+    if (added && (!added.ask || (await answered(get, added.ask)))) setExtraDirs(set, id, added.dirs)
+  },
   removeSessionDir: async (id, dir) => setExtraDirs(set, id, await api.removeSessionDir(id, dir)),
   addNewDir: async () => {
     const dir = await api.pickFolder()
-    if (dir) set((s) => ({ newDirs: [...new Set([...s.newDirs, dir])] }))
+    const ask = dir && (await api.askNewSessionFolder(dir))
+    if (dir && (!ask || (await answered(get, ask)))) set((s) => ({ newDirs: [...new Set([...s.newDirs, dir])] }))
   },
   removeNewDir: (dir) => set((s) => ({ newDirs: s.newDirs.filter((d) => d !== dir) })),
   setNewCaps: (projectId, patch) =>

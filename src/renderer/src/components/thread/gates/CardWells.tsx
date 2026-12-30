@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useState, type ReactNode } from 'react'
+import { useState, type ComponentType, type ReactNode } from 'react'
 import type { CallValue } from '@shared/card-values'
 import { useT } from '../../../i18n'
+import { PlainText, type CardText } from './CardCode'
 import { Codes } from './HiddenCodes'
 
 const WELL_LINES = 12
@@ -20,14 +21,15 @@ function WellToggle({ open, lines, onToggle }: { open: boolean; lines: number; o
   )
 }
 
-export function ClampedWell({ text }: { text: string }) {
+export function ClampedWell({ text, as: Shown = PlainText }: { text: string; as?: ComponentType<CardText> }) {
   const [open, setOpen] = useState(false)
   const head = headOf(text, WELL_LINES, WELL_CHARS)
   const long = head.length < text.length
+  const isCut = long && !open
   const cut = text[head.length] === '\n' ? head : `${head} …`
   return (
     <div className="dc-well perm-cmd">
-      <Codes text={long && !open ? cut : text} />
+      <Shown text={text} shown={isCut ? cut : text} kept={isCut ? head.length : text.length} />
       {long && <WellToggle open={open} lines={text.split('\n').length} onToggle={() => setOpen(!open)} />}
     </div>
   )

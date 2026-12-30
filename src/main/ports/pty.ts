@@ -18,6 +18,8 @@ export interface PtyCommand {
   readonly env?: NodeJS.ProcessEnv | undefined
 }
 
+export type ClaudeTerminalRun = 'sign-in' | 'claude' | { mcp: 'login' | 'logout'; name: string; approved: boolean }
+
 export interface SignInTerminal {
   shown(): string | null
   type(data: string): void

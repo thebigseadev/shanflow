@@ -13,9 +13,10 @@ export function returnRefusedSteer(seams: Pick<TurnSeams, 'emit' | 'events'>, se
   seams.events.publish('steerRecovered', sessionId, steer)
 }
 
-export const composedSteer = (text: string, { attachments, clientMsgId, mention }: SendExtras): RecoveredSteer => ({
+export const composedSteer = (text: string, { attachments, clientMsgId, mention, fromPhone }: SendExtras): RecoveredSteer => ({
   ...attachments,
   clientMsgId: clientMsgId ?? randomUUID(),
   text,
-  mention
+  mention,
+  fromPhone
 })

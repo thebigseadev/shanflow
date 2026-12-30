@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { QueueItemView } from '@shared/protocol'
 import { useStore } from '../../../store'
+import { onTrust } from '../../../store/slices/folder-trust'
 import { trace } from '../../lib/trace'
 import { QueueRow } from './QueueRow'
 import { reorder } from './reorder'
@@ -109,7 +110,9 @@ export function QueueTail({ sessionId }: { sessionId: string }) {
   const shown = expanded ? items : items.slice(0, VISIBLE)
   const hidden = n - shown.length
 
-  const steerIn = (item: QueueItemView) => {
+  const steerIn = (item: QueueItemView) => onTrust(s.sessionTrusted(sessionId), () => lift(item))
+
+  const lift = (item: QueueItemView) => {
     if (liftTimers.current.has(item.id)) return
     log('steer-in', { sid: sessionId, id: item.id, kind: item.kind })
     setLiftingIds((lifting) => [...lifting, item.id])

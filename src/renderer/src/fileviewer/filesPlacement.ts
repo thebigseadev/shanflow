@@ -2,7 +2,7 @@
 import { useStore } from '../store'
 import type { PlacementMode } from '../components/lib/placement/mode'
 
-export const FILES_RUNGS: PlacementMode[] = ['float', 'dock', 'full', 'window']
+export { FILES_RUNGS } from './filesRungs'
 
 export function useFilesPlacement(): (m: PlacementMode) => void {
   const placeFiles = useStore((s) => s.placeFiles)

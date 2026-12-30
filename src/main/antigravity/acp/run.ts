@@ -86,7 +86,7 @@ export class AcpRun implements AgentRun {
     this.ledger = deps.ledgers.of(this.cid)
     this.window = deps.records.latestUsage(this.cid)?.contextWindow ?? 0
     this.normalizer = newNormalizer({ deps, params, turnId: this.turnId, ledger: this.ledger, cid: () => this.cid })
-    this.prompts = new AcpPrompts({ isEnded: () => this.ended, running: () => !this.ending && !this.abort.signal.aborted, mark: (p) => this.clock.mark(p), end: (e, r) => this.end(e, r), endFailed: (err) => this.endFailed(err), notice: (t) => this.notice(t), passing: (e) => isPassing(spokenEnd(e, this.live?.pipeline)), retrying: (delayMs) => this.emit({ type: 'api.retry', sessionId: params.sessionId, attempt: 1, maxRetries: 1, delayMs }), stallMs: deps.stallMs, retryMs: deps.retryMs, cancelWaitMs: deps.timings?.cancelGraceMs })
+    this.prompts = new AcpPrompts({ isEnded: () => this.ended, running: () => !this.ending && !this.abort.signal.aborted, mark: (p) => this.clock.mark(p), end: (e, r) => this.end(e, r), endFailed: (err) => this.endFailed(err), notice: (t, about) => this.notice(t, about), passing: (e) => isPassing(spokenEnd(e, this.live?.pipeline)), retrying: (delayMs) => this.emit({ type: 'api.retry', sessionId: params.sessionId, attempt: 1, maxRetries: 1, delayMs }), stallMs: deps.stallMs, retryMs: deps.retryMs, cancelWaitMs: deps.timings?.cancelGraceMs })
     this.compaction = new AcpCompaction(compactHost(this.parts()), this.kind === 'compact')
     this.changes = new TurnChanges(params.cwd)
     const steerable = this.kind === 'turn' && !params.attach && deps.profile.steer.reply !== 'rejected'
@@ -148,6 +148,8 @@ export class AcpRun implements AgentRun {
     const live = this.attach(session)
     void session.process.tree.baseline().catch((err: unknown) => log.warn(`no process baseline: ${String(err)}`))
     this.startedAt = Date.now()
+    if (this.kind === 'add-dir') live.pipeline.user(this.params.prompt)
+    if (this.kind === 'add-dir') return this.end({ end: 'completed' })
     this.sendFirst(live)
     this.startedSignal(true)
     this.emit({ type: 'api.requesting', sessionId: this.params.sessionId })
@@ -185,7 +187,7 @@ export class AcpRun implements AgentRun {
     const carry = session.meta.pendingCarry
     const note = this.kind === 'compact' ? undefined : sayRenewed(live, this.entry, (itemId) => this.emit({ type: 'conversation.renewed', sessionId: this.params.sessionId, itemId }))
     const { blocks, imagesLeftOut } = promptBlocks({ text: this.params.prompt, images: this.params.images ?? [], carry: carry ?? note, takesImages: !!session.conn.caps.promptCapabilities?.image })
-    if (imagesLeftOut) this.notice(IMAGES_LEFT_OUT)
+    if (imagesLeftOut) this.notice(IMAGES_LEFT_OUT, 'images')
     if (this.kind === 'compact') this.compaction.trigger()
     else pipeline.user(this.params.prompt)
     if (carry !== undefined) this.prompts.expectCarry()
@@ -264,8 +266,8 @@ export class AcpRun implements AgentRun {
     return { deps, params, turnId, ledger, normalizer, clock, prompts, signal, ended: this.endedPromise, started: this.startedPromise, cid: () => this.cid, live: () => this.live, mode: () => this.mode, running: () => !this.ending && !signal.aborted, emit: (e) => this.emit(e), side: (u) => this.side(u), end: (e) => this.end(e), nextQuestionId: () => `${turnId}:${++this.questions}`, lost: (why) => this.lost(why) }
   }
 
-  private notice(text: string): void {
-    this.emit({ type: 'turn.notice', sessionId: this.params.sessionId, failed: false, text })
+  private notice(text: string, about?: 'images'): void {
+    this.emit({ type: 'turn.notice', sessionId: this.params.sessionId, failed: false, text, ...(about ? { about } : {}) })
   }
 
   private emit(e: AgentEvent): void {

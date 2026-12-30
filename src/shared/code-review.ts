@@ -244,8 +244,11 @@ export function scopeForTarget(t: CodeReviewTarget | undefined, current: string 
 }
 
 export function findingPath(file: string, root: string): string {
-  const rel = file.startsWith(`${root}/`) ? file.slice(root.length + 1) : file
-  return rel.replace(/^\.\//, '')
+  const windows = /^([a-z]:|\\\\)/i.test(root)
+  const path = windows ? file.replaceAll('\\', '/') : file
+  const folder = `${windows ? root.replaceAll('\\', '/') : root}/`
+  const inside = windows ? path.toLowerCase().startsWith(folder.toLowerCase()) : path.startsWith(folder)
+  return (inside ? path.slice(folder.length) : path).replace(/^\.\//, '')
 }
 
 const REVIEW_PROMPT = new RegExp(

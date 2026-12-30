@@ -17,9 +17,11 @@ export function checkoutRoots(cwd: string): [string, ...string[]] {
   }
 }
 
+export class GitElsewhereError extends Error {}
+
 export function placeIn(folder: string, path: string): string {
   const place = resolve(folder, path.trim())
-  if (onOtherComputer(path, folder) || leadsAway(place)) throw new Error('fatal: the project’s git files point to another computer')
+  if (onOtherComputer(path, folder) || leadsAway(place)) throw new GitElsewhereError('fatal: the project’s git files point to another computer')
   return place
 }
 
@@ -52,6 +54,14 @@ function entryKind(path: string): 'dir' | 'file' | undefined {
     return stat.isFile() ? 'file' : undefined
   } catch {
     return undefined
+  }
+}
+
+export function nativeRealpathOr(path: string): string {
+  try {
+    return realpathSync.native(path)
+  } catch {
+    return path
   }
 }
 

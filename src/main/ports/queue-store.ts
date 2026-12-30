@@ -32,6 +32,7 @@ export interface OwnQueued {
   pageNotes?: PageNotesPart | undefined
   mention?: SendMention | undefined
   answer?: QuestionAnswer | undefined
+  fromPhone?: true | undefined
   seq: number
   restored?: true
 }

@@ -136,7 +136,7 @@ function claudeAction(toolName: string): Action {
   }
 }
 
-const terminalTool = (request: PermissionRequest): string =>
+export const terminalTool = (request: PermissionRequest): string =>
   request.toolName.slice(request.toolName.lastIndexOf('__') + 2)
 
 function terminalAction(request: PermissionRequest): Action {

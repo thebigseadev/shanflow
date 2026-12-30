@@ -3,6 +3,7 @@ import type { InAppPlacement } from '@shared/protocol'
 import type { ReviewOpenIntent, State } from '../types'
 import { isDockShownView, panelOpen, reviewDockShown } from '../dock-visibility'
 import { filesGiveWay } from './files-place'
+import { keepOpen } from '../keep-open'
 import { registerToolSlot } from '../tool-slot'
 import { trace } from '../../components/lib/trace'
 import type { Slice, StoreGet, StoreSet } from './kit'
@@ -26,7 +27,7 @@ export interface ChangesPlaceSlice {
   reviewFull: boolean
   reviewFloat: boolean
   reviewDocked: boolean
-  reviewKept: { sid: string; file: string } | null
+  reviewKept: string | null
 
   openReview(intent?: ReviewOpenIntent, keepReader?: boolean): Promise<void>
   closeReview(): void
@@ -84,7 +85,12 @@ function showAt(set: StoreSet, get: StoreGet, at: InAppPlacement): void {
   if (at === 'dock') get().revealFacet('changes')
 }
 
-export const createChangesPlaceSlice: Slice<ChangesPlaceSlice> = (set, get) => ({
+export const createChangesPlaceSlice: Slice<ChangesPlaceSlice> = (set, get, store) => {
+  keepOpen(store, (s) => s.activeId, { reviewKept: null }, (left) => ({ reviewKept: changesShownAt(left) ? readingFile(left) : left.reviewKept }))
+  return changesPlace(set, get)
+}
+
+const changesPlace = (set: StoreSet, get: StoreGet): ChangesPlaceSlice => ({
   pendingReviewOpen: null,
   reviewFull: false,
   reviewFloat: false,
@@ -133,7 +139,7 @@ export const createChangesPlaceSlice: Slice<ChangesPlaceSlice> = (set, get) => (
       reviewFloat: false,
       pendingReviewOpen: null,
       gitHistory: null,
-      ...(changesShownAt(s) ? { reviewKept: file && s.activeId ? { sid: s.activeId, file } : null } : {})
+      ...(changesShownAt(s) ? { reviewKept: file } : {})
     })
     s.claimReviewVcs(null)
   },
@@ -150,10 +156,8 @@ export const createChangesPlaceSlice: Slice<ChangesPlaceSlice> = (set, get) => (
   }
 })
 
-function keptFile(s: State): string | null {
-  const k = s.reviewKept
-  if (!k || k.sid !== s.activeId) return null
-  return s.changes[k.sid]?.files.some((f) => f.path === k.file) ? k.file : null
+export function keptFile(s: State): string | null {
+  return s.changes[s.activeId!]?.files.some((f) => f.path === s.reviewKept) ? s.reviewKept : null
 }
 
 registerToolSlot('changes', {

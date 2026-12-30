@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { AppToolHost } from '../ports'
+import type { AppToolHost, FolderTrusted } from '../ports'
 import type { GuidedThreads } from './adopted-threads'
 import type { GroupSignal, ProcessTable } from './command-reaper'
 import type { CodexDownloads } from './download/installer'
@@ -24,6 +24,7 @@ export interface CodexEngineDeps {
   guidedThreads?: GuidedThreads | undefined
   launch?: LaunchOverrides | undefined
   folderGone?: ((cwd: string) => boolean) | undefined
+  folderTrusted: FolderTrusted
   remoteIntent?: RemoteIntentStore | undefined
   modelsFile?: string | undefined
   modelWindows?: (() => Map<string, number>) | undefined

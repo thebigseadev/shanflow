@@ -10,6 +10,7 @@ import type { FrameContentBlock, FrameMessage, FrameOrigin, TranscriptFrame } fr
 import { parseInjectPrompt } from './inject-frame'
 import { parseNestPrompt, splitAttachedReport } from './nest-frame'
 import { parseCarryFrame, type CarryFrame } from './carry-frame'
+import { isCompactSummary } from './compact-note-frame'
 
 const IMG_REF_RE = /\[Image:\s*source:\s*[^\]]+?\s*\]/g
 
@@ -18,8 +19,6 @@ const TOOL_DENIAL_INTERRUPT_TEXT = '[Request interrupted by user for tool use]'
 const INTERRUPT_RE = /^\[Request interrupted by user(?: for tool use)?\]$/
 
 export const isInterruptNotice = (text: string): boolean => INTERRUPT_RE.test(text.trim())
-
-export const COMPACT_CONTINUATION_PREFIX = 'This session is being continued from a previous conversation'
 
 const WORKFLOW_TASK_TAG = '[Workflow harness — computed task]'
 
@@ -97,7 +96,7 @@ export function classifyQueuedCommandFrame(frame: TranscriptFrame): ClassifiedUs
 
 export function classifyUserFrame(frame: TranscriptFrame): ClassifiedUserFrame | null {
   if (frame.type !== 'user') return null
-  if (frame.isCompactSummary)
+  if (isCompactSummary(frame))
     return classified('compact-summary', { text: extractText(frame.message?.content) })
   const content = frame.message?.content
   if (frame.origin?.kind === 'task-notification' || onlyNotifications(content))

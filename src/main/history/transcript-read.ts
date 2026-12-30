@@ -3,6 +3,8 @@ import {
   chainFrames,
   classifyUserFrame,
   dedupeTranscriptFrames,
+  isCompactNote,
+  isKeptCopy,
   pruneDeadBranches,
   readTranscript,
   resumeLeafFromFrames,
@@ -71,7 +73,7 @@ const REPLAY_MAX_FRAMES = 800
 
 function replayable(frame: TranscriptFrame): boolean {
   if (frame.isSidechain === true || frame.isMeta === true) return false
-  if (!REPLAY_TYPES.has(frame.type ?? '')) return false
+  if (!REPLAY_TYPES.has(frame.type ?? '') || isKeptCopy(frame) || isCompactNote(frame)) return false
   return !commandEcho(frame)
 }
 

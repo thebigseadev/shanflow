@@ -144,12 +144,20 @@
   position: relative;
   margin: 0 0 0.65em;
 }
+.mag-content .md-table {
+  margin: 0.8em 0;
+}
+.mag-content table {
+  font-size: 1em;
+}
+.mag-content :is(th, td) {
+  padding: 0.5em 0.8em;
+  min-width: 8ch;
+}
 .mag-content pre {
   margin: 0;
 }
-.mag-content h1,
-.mag-content h2,
-.mag-content h3 {
+.mag-content :is(h1, h2, h3, h4, h5, h6) {
   font-weight: var(--fw-semibold);
   margin: 0.9em 0 0.45em;
 }
@@ -161,6 +169,9 @@
 }
 .mag-content h3 {
   font-size: 1.05em;
+}
+.mag-content :is(h4, h5, h6) {
+  font-size: 1em;
 }
 .mag-content a {
   color: inherit;

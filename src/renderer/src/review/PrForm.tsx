@@ -164,7 +164,7 @@ export function PrForm({
       </div>
       {previewOn ? (
         <div className="pf-in pf-rendered">
-          {body.trim() ? <MarkdownText text={body} /> : <p className="pf-empty">{t('review.pr.nothingToPreview')}</p>}
+          {body.trim() ? <MarkdownText text={body} formulas={false} /> : <p className="pf-empty">{t('review.pr.nothingToPreview')}</p>}
         </div>
       ) : (
         <textarea

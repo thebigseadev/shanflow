@@ -1,10 +1,11 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useState, type ReactNode } from 'react'
 import { useT } from '../../../i18n'
+import { cx } from '../../controls/Button'
 import { ChevronRight } from '../../icons'
 import { boardThingKey, type BoardGroup, type BoardRowOf, type BoardThingRow } from './board-item-outputs'
 import { BoardItemGlyph } from './BoardItemGlyphs'
-import { useThingFace } from './BoardItemOutput'
+import { BoardOutputAbout, useThingFace } from './BoardItemOutput'
 import { BoardItemRecord } from './BoardItemRecord'
 
 interface GroupedRowProps {
@@ -12,14 +13,15 @@ interface GroupedRowProps {
   row: BoardThingRow
   open: (() => void) | undefined
   tip: string | undefined
+  missing?: boolean | undefined
   children: ReactNode
 }
 
-function GroupedRow({ itemNumber, row, open, tip, children }: GroupedRowProps) {
+function GroupedRow({ itemNumber, row, open, tip, missing, children }: GroupedRowProps) {
   const t = useT()
   return (
     <li>
-      <BoardItemRecord itemNumber={itemNumber} outputs={row.numbers} remove={t('board-item.output.remove')} open={open} className="bdi-o bdi-in" tip={tip}>
+      <BoardItemRecord itemNumber={itemNumber} outputs={row.numbers} remove={t('board-item.output.remove')} open={open} className={cx('bdi-o bdi-in', missing && 'bdi-gone')} tip={tip}>
         {children}
         {open && <ChevronRight className="bdi-chev" />}
       </BoardItemRecord>
@@ -28,12 +30,15 @@ function GroupedRow({ itemNumber, row, open, tip, children }: GroupedRowProps) {
 }
 
 function CommitRow({ itemNumber, row }: { itemNumber: number; row: BoardRowOf<'commit'> }) {
-  const { what, which, open } = useThingFace(itemNumber, row)
+  const { what, which, open, missing } = useThingFace(itemNumber, row)
   const { sha, about } = row.thing
   const tip = [typeof what === 'string' && what, about, [sha, ...row.stages].join(' · ')].filter(Boolean).join('\n')
   return (
-    <GroupedRow itemNumber={itemNumber} row={row} open={open} tip={tip}>
-      <span className="bdi-ox bdi-what">{what}</span>
+    <GroupedRow itemNumber={itemNumber} row={row} open={open} tip={tip} missing={missing}>
+      <span className="bdi-ox">
+        <span className="bdi-what">{what}</span>
+        {missing && <BoardOutputAbout missing about={about} />}
+      </span>
       {which}
     </GroupedRow>
   )
@@ -45,7 +50,7 @@ function TestRunRow({ itemNumber, row }: { itemNumber: number; row: BoardRowOf<'
     <GroupedRow itemNumber={itemNumber} row={row} open={open} tip={tip}>
       <span className="bdi-ox">
         <span className="bdi-what">{what}</span>
-        {row.thing.about && <span className="bdi-ab">{row.thing.about}</span>}
+        <BoardOutputAbout about={row.thing.about} />
       </span>
     </GroupedRow>
   )

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { AppSettings, DiffIgnore, DiffLayout, DiffScope, MdView, RecapMode } from '@shared/protocol'
+import type { AppSettings, CommitCarry, DiffIgnore, DiffLayout, DiffScope, MdView, RecapMode } from '@shared/protocol'
 import {
   markReviewWindowReady,
   onReviewSignal,
@@ -16,7 +16,7 @@ export function reviewHandlers(
   ctx: HandlerContext
 ): HandlersFor<'openReviewWindow' | 'reviewWindowReady' | 'readReviewFile' | 'saveReviewViewPrefs'> {
   return {
-    openReviewWindow: (sessionId: string, file?: string) => openReviewWindow(sessionId, file),
+    openReviewWindow: (sessionId: string, file?: string, carry?: CommitCarry) => openReviewWindow(sessionId, file, carry),
     reviewWindowReady: () => markReviewWindowReady(),
     readReviewFile: (sessionId: string, relPath: string) => ctx.readReviewFile(sessionId, relPath),
     saveReviewViewPrefs: (prefs: {

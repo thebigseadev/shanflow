@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type { NextStep, NextStepButton } from '@shared/protocol'
 import { nextStepReplyLabel, nextStepReplyText } from '@shared/next-step'
 import { useStore } from '../../../store'
+import { onTrust } from '../../../store/slices/folder-trust'
 import { vcsOf } from '../../../store/slices/review-vcs'
 import { useThreadSession } from '../thread-engine'
 import { useT } from '../../../i18n'
@@ -89,9 +90,11 @@ export function NextStepForm({
   const press = (b: NextStepButton): void => {
     log('next-step', { sessionId, id, button: 'label' in b ? 'reply' : b.action })
     if ('label' in b) {
-      setReplied(true)
-      void useStore.getState().sendComposed({ sessionId, text: nextStepReplyText(step, b.label) })
-      return
+      const { sessionTrusted, sendComposed } = useStore.getState()
+      return onTrust(sessionTrusted(sessionId), () => {
+        setReplied(true)
+        void sendComposed({ sessionId, text: nextStepReplyText(step, b.label) })
+      })
     }
     remember(CLICKED_KEY, id)
     setDone(true)

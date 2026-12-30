@@ -1,10 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { useContext } from 'react'
 import { useListToggle } from '../lib/placement/ListToggle'
 import { useListStop } from '../lib/placement/ListStop'
 import { toolListWidth } from '../lib/placement/widths'
 import { useShallow } from 'zustand/react/shallow'
 import { useStore } from '../../store'
 import { turnRunning } from '../../store/session-status'
+import { CloseReachContext } from '../lib/placement/closeReach'
 import { PlacementSwitcher } from '../lib/placement/PlacementSwitcher'
 import { TASKS_MODES } from './tasks-modes'
 import { stopTasksWith } from '../../tasks/stop-tasks'
@@ -18,6 +20,7 @@ export function TasksHeadControls() {
   const placement = useStore((s) => s.tasksAt ?? 'dock')
   const place = useStore((s) => s.placeTasks)
   const close = useStore((s) => s.closeTasks)
+  const reach = useContext(CloseReachContext)(placement)
   return (
     <>
       <PlacementSwitcher
@@ -26,7 +29,7 @@ export function TasksHeadControls() {
         onPlacement={place}
         label={t('schedules.bg.placement')}
       />
-      <button className="x-btn" onClick={close} aria-label={t('common.close')} data-tip={t('common.close')}>
+      <button className="x-btn" onClick={close} aria-label={t('common.close')} data-tip={t('common.close')} data-tip-more={reach}>
         ✕
       </button>
     </>

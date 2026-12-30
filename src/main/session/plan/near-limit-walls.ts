@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { NearLimitWarning } from '@shared/protocol'
+import type { AgentEngine, ModelId, NearLimitWarning } from '@shared/protocol'
 import type { NearLimitWarned } from '../../ports/near-limit-ledger'
 import { limitWarning, type PlanWall } from './limit-reading'
 
@@ -9,6 +9,17 @@ export function sameCycle(a: NearLimitWarning, b: NearLimitWarning): boolean {
   if (a.windowId !== b.windowId) return false
   return a.resetsAt === b.resetsAt || Math.abs(Date.parse(a.resetsAt) - Date.parse(b.resetsAt)) < SAME_CYCLE_MS
 }
+
+const WEEK_MS = 7 * 24 * 3_600_000
+
+export const isStanding = ({ warning, at }: NearLimitWarned, now: number): boolean =>
+  warning.resetsAt ? Date.parse(warning.resetsAt) > now : now - at < WEEK_MS
+
+export const coversModel = (modelLabel: string | undefined, model: ModelId): boolean =>
+  modelLabel === undefined || model.toLowerCase().includes(modelLabel.toLowerCase())
+
+export const nearLimitFor = (entries: readonly NearLimitWarned[], engine: AgentEngine, model: ModelId, now: number): boolean =>
+  entries.some((e) => e.warning.engine === engine && isStanding(e, now) && coversModel(e.warning.modelLabel, model))
 
 export const resetIso = (at: number | undefined): string =>
   at === undefined ? '' : new Date(at < 1e12 ? at * 1000 : at).toISOString()

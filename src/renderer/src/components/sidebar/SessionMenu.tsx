@@ -13,6 +13,7 @@ import { GroupChoices } from './GroupChoices'
 import { RowSheet, type RowSheetKind } from './FamilySheets'
 import { moveHeld, moveHeldTip, moveHold } from '../../store/worktree-move'
 import { ForkToWorktreeItem } from '../worktree/ForkToWorktreeItem'
+import { noGitPhrase } from '../lib/noGit'
 import { trace } from '../lib/trace'
 import { getT, useT } from '../../i18n'
 
@@ -90,14 +91,15 @@ function GroupBand({ session, onClose }: { session: Session; onClose: () => void
 
 function MoveToWorktreeItem({ session, onClose }: { session: Session; onClose: () => void }) {
   const held = useStore((s) => moveHold(s, session.id))
-  const noGit = useStore((s) => s.gitInfo[session.projectId]?.isGit === false)
+  const git = useStore((s) => s.gitInfo[session.projectId])
+  const noGit = git?.isGit === false
   const startMoveToWorktree = useStore((s) => s.startMoveToWorktree)
   const t = useT()
   return (
     <button
       disabled={noGit}
       aria-disabled={held ? true : undefined}
-      data-tip={noGit ? t('chrome.git.notRepo') : held ? moveHeldTip(held) : undefined}
+      data-tip={noGit ? noGitPhrase(git, t) : held ? moveHeldTip(held) : undefined}
       onClick={() => {
         if (held) return
         onClose()

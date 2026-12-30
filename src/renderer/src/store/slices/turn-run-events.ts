@@ -15,10 +15,10 @@ import { keyFoldedSteer } from '../steer-state'
 
 const evlog = trace('event')
 
-function unaskedPatch(s: State, sid: string, mode: PermissionMode): Partial<State> {
+function notePatch(s: State, sid: string, note: { commandsUnasked: PermissionMode } | { folderNotAdded: true }): Partial<State> {
   const items = s.threads[sid] ?? []
   const last = items.at(-1)
-  return last?.role === 'user' ? { threads: { ...s.threads, [sid]: items.with(-1, { ...last, commandsUnasked: mode }) } } : {}
+  return last?.role === 'user' ? { threads: { ...s.threads, [sid]: items.with(-1, { ...last, ...note }) } } : {}
 }
 
 export const runEvents: EventHandlers<
@@ -42,7 +42,8 @@ export const runEvents: EventHandlers<
     evlog('turn.started', { sid, wake: !!e.wake })
     if (e.wake) appendItem(set, sid, { id: e.turnId, role: 'wake', tasks: e.wake, at: Date.now() })
     const { steerTraits: traits, commandsUnasked } = e
-    if (commandsUnasked) set((s) => unaskedPatch(s, sid, commandsUnasked))
+    if (commandsUnasked) set((s) => notePatch(s, sid, { commandsUnasked }))
+    if (e.folderNotAdded) set((s) => notePatch(s, sid, { folderNotAdded: true }))
     if (traits) set((s) => ({ steerTraits: { ...s.steerTraits, [sid]: traits } }))
     set((s) => {
       const resolved = resolveForecast(s, sid)

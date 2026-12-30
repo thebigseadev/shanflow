@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { ReactNode } from 'react'
+import { useContext, type ReactNode } from 'react'
+import { CloseReachContext } from './closeReach'
 import { PlacementSwitcher, type PlacementWaiting } from './PlacementSwitcher'
 import type { PlacementMode } from './mode'
 
@@ -40,6 +41,7 @@ export function SurfaceHead({
   onClose?: (() => void) | undefined
   closeTitle?: string | undefined
 }): React.JSX.Element {
+  const reach = useContext(CloseReachContext)(placement)
   return (
     <div className={dock ? 'ladder-head dock' : 'ladder-head'}>
       {lead}
@@ -64,7 +66,7 @@ export function SurfaceHead({
           {...(waiting ? { waiting } : {})}
         />
         {onClose && (
-          <button className="x-btn" data-tip={closeTitle} aria-label={closeTitle} onClick={onClose}>
+          <button className="x-btn" data-tip={closeTitle} data-tip-more={reach} aria-label={closeTitle} onClick={onClose}>
             ✕
           </button>
         )}

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ColdWriteRisk } from './cost'
 import type { AgentEngine, EngineScope } from './domain'
+import type { OpenTerminalResult } from './terminal'
 
 export type McpConfigScope = 'user' | 'local' | 'project'
 
@@ -132,7 +133,7 @@ export interface McpRoster {
 export type McpAuthOutcome =
   | { kind: 'signed-in'; newSessionsOnly?: true }
   | { kind: 'signed-out' }
-  | { kind: 'use-terminal'; command: string; cwd: string }
+  | { kind: 'use-terminal' }
   | { kind: 'failed'; error?: string; reason?: 'needs-https' }
 
 export interface McpCatalogInput {
@@ -176,6 +177,7 @@ export interface McpApi {
   signInMcpServer(projectId: string, name: string, scope?: EngineScope): Promise<McpAuthOutcome>
   signOutMcpServer(projectId: string, name: string): Promise<McpAuthOutcome>
   reconnectProjectMcpServer(projectId: string, name: string): Promise<McpServerStatus | null>
+  openClaudeMcpTerminal(projectId: string, name: string, verb: 'login' | 'logout'): Promise<OpenTerminalResult>
   predictColdWrite(sessionId: string): Promise<ColdWriteRisk>
   testMcpServer(projectId: string, scope: McpConfigScope, name: string): Promise<McpServerStatus>
 }

@@ -12,7 +12,7 @@ body,
 }
 :is(.tw-frame, .tw-frame:not(.has-aside) > .tw-main) > .ladder-head {
   container-type: inline-size;
-  padding-left: 80px;
+  padding-left: var(--tw-lead, 80px);
   -webkit-app-region: drag;
 }
 :is(.tw-frame, .tw-frame:not(.has-aside) > .tw-main) > .ladder-head :is(button, .vm, .head-find) {
@@ -22,9 +22,7 @@ body,
   flex-direction: row;
 }
 .tw-aside {
-  flex: none;
-  min-height: 0;
-  display: flex;
+  display: contents;
 }
 .tw-main {
   flex: 1;
@@ -41,12 +39,21 @@ body,
   -webkit-app-region: no-drag;
 }
 .tw-aside .ladder-head {
-  padding-left: 80px;
+  padding-left: var(--tw-lead, 80px);
 }
 .tw-main > .ladder-head {
   container-type: inline-size;
 }
+[data-platform='win32'] .tw-frame {
+  --tw-lead: var(--sp-3);
+}
+[data-platform='win32'] :is(.tw-frame, .tw-main) > .ladder-head {
+  padding-right: calc(138px / var(--doc-zoom, 1) + 8px);
+}
 .tw-title {
+  display: flex;
+  min-width: 0;
+  white-space: nowrap;
   font-size: var(--fs-label);
   font-weight: var(--fw-semibold);
   color: var(--text);

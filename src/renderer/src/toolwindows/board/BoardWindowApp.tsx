@@ -36,7 +36,7 @@ export function BoardWindowApp({ scope }: { scope: ToolScope | null }): React.JS
           tool="board"
           scope={scope}
           offered={['float', 'dock', 'full']}
-          title={<BoardTitle board={board} inWindow />}
+          title={<BoardTitle board={board} />}
           actions={<BoardActions board={board} />}
           lead={frame.lead}
         >

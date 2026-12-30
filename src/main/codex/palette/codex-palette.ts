@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AgentSummary, EngineSkill } from '@shared/protocol'
-import type { EnginePalette } from '../../ports'
+import type { EnginePalette, FolderTrusted } from '../../ports'
 import type { SkillMetadata } from '../server/protocol/v2/SkillMetadata'
 import type { RpcConnection } from '../server/rpc'
 import { CodexAgentRoles } from './agent-roles'
@@ -17,8 +17,8 @@ const skillOf = (s: SkillMetadata): EngineSkill => ({
 export class CodexPalette implements EnginePalette {
   private readonly roles: CodexAgentRoles
 
-  public constructor(private readonly rpc: () => Promise<RpcConnection>) {
-    this.roles = new CodexAgentRoles(rpc)
+  public constructor(private readonly rpc: () => Promise<RpcConnection>, folderTrusted: FolderTrusted) {
+    this.roles = new CodexAgentRoles(rpc, folderTrusted)
   }
 
   public async skills(cwd: string): Promise<EngineSkill[]> {

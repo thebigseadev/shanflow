@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import { useStore } from '../../store'
 import { toolInWindow } from '../../store/tool-scope'
 import { useFloatClickAway } from '../lib/placement/floatClickAway'
+import { useStillFrame } from '../lib/placement/panelStill'
 import { ToolEdge } from '../lib/placement/ToolEdge'
 import { usePopoverMotion } from '../lib/placement/popoverMotion'
 import { floatWidth } from '../lib/placement/widths'
@@ -19,6 +20,7 @@ export function TasksOverlay() {
   const close = useStore((s) => s.closeTasks)
   const held = useStore((s) => toolInWindow(s, 'tasks'))
   useFloatClickAway(at === 'float' && !held, close)
+  useStillFrame(ref, at)
   const motion = usePopoverMotion(ref, t('schedules.bg.title'), at === 'popover' ? { draggable: true, resizable: true } : {}, '.bt-list-head, .bt-head')
   useEffect(() => {
     if (held) useStore.getState().dismissTool('tasks')

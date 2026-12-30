@@ -1,0 +1,38 @@
+/* Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0. */
+.formula:not(.as-written) .katex {
+  font-size: 1.15em;
+}
+.formula.as-written {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.has-formula {
+  overflow: auto hidden;
+}
+li > .has-formula + p {
+  margin-top: 11px;
+}
+div.formula {
+  margin: 12px 0;
+  line-height: var(--lh-read);
+}
+div.formula:not(.as-written) {
+  padding: 2px 0;
+  overflow: auto hidden;
+}
+:not(li) > div.formula:first-child {
+  margin-top: 0;
+}
+:not(li) > div.formula:last-child {
+  margin-bottom: 0;
+}
+div.formula .katex-display {
+  margin: 0;
+  padding-right: 2px;
+}
+div.formula .katex-display > .katex {
+  text-align: left;
+}
+.formula .katex span :is(.eqn-num, .mml-eqn-num)::before {
+  content: none;
+}

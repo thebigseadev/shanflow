@@ -24,26 +24,6 @@ export interface Magnified {
   id?: string | undefined
 }
 
-interface ProjectDockPrefs {
-  collapsed?: boolean
-  facet?: PanelFacet
-}
-
-function readDockPrefs(projectId: string): ProjectDockPrefs {
-  try {
-    const prefs = JSON.parse(localStorage.getItem(`dockState.${projectId}`) ?? '{}') as ProjectDockPrefs
-    if (['agents', 'plan'].includes(prefs.facet as string)) delete prefs.facet
-    return prefs
-  } catch {
-    return {}
-  }
-}
-
-function writeDockPrefs(projectId: string | undefined, patch: ProjectDockPrefs): void {
-  if (!projectId) return
-  localStorage.setItem(`dockState.${projectId}`, JSON.stringify({ ...readDockPrefs(projectId), ...patch }))
-}
-
 export interface ShellSlice {
   sidebarOpen: boolean
   panelFacet: PanelFacet
@@ -66,7 +46,6 @@ export interface ShellSlice {
   showFacet(f: PanelFacet): void
   revealFacet(f: PanelFacet): void
   toggleDockCollapsed(): void
-  applyProjectDockPrefs(projectId: string): void
   openMagnify(m: Magnified): void
   closeMagnify(): void
   stepMagnify(delta: number): void
@@ -83,11 +62,6 @@ export interface ShellSlice {
   disarmEscStop(): void
   confirmQuit(action: 'quit' | 'compact-then-quit'): void
   dismissQuitSheet(): void
-}
-
-function activeProjectId(get: () => { sessions: { id: string; projectId: string }[]; activeId: string | null }): string | undefined {
-  const s = get()
-  return s.sessions.find((x) => x.id === s.activeId)?.projectId
 }
 
 const ESC_STOP_MS = 2000
@@ -123,7 +97,7 @@ function fullGivesWay(s: State, facet: PanelFacet): Partial<State> {
 export const createShellSlice: Slice<ShellSlice> = (set, get) => ({
   sidebarOpen: localStorage.getItem('sidebarOpen') !== 'false',
   panelFacet: 'changes',
-  dockCollapsed: localStorage.getItem('dockCollapsed') !== 'false',
+  dockCollapsed: true,
   magnify: null,
   magnifySizeIdx: 1,
   settingsOpen: false,
@@ -144,14 +118,13 @@ export const createShellSlice: Slice<ShellSlice> = (set, get) => ({
       return { sidebarOpen }
     }),
   setPanelFacet: (panelFacet) => {
-    writeDockPrefs(activeProjectId(get), { facet: panelFacet })
     const s = get()
     s.showSide()
     set({
       panelFacet,
       ...(panelFacet !== 'files' ? filesGiveWay(s) : {}),
       ...(reviewDockShown(s) ? { reviewDocked: false } : {}),
-      ...(panelFacet !== 'changes' ? { reviewFull: false, reviewFloat: false } : {}),
+      ...(panelFacet !== 'changes' ? { reviewFull: false, reviewFloat: false, reviewDocked: false } : {}),
       ...(s.browserFull && panelFacet !== 'browser' ? { browserFull: false } : {}),
       ...fullGivesWay(s, panelFacet)
     })
@@ -171,21 +144,7 @@ export const createShellSlice: Slice<ShellSlice> = (set, get) => ({
     s.setPanelFacet(id)
     if (s.dockCollapsed) s.toggleDockCollapsed()
   },
-  toggleDockCollapsed: () =>
-    set((s) => {
-      const dockCollapsed = !s.dockCollapsed
-      localStorage.setItem('dockCollapsed', String(dockCollapsed))
-      writeDockPrefs(activeProjectId(get), { collapsed: dockCollapsed })
-      return { dockCollapsed }
-    }),
-
-  applyProjectDockPrefs: (projectId) => {
-    const prefs = readDockPrefs(projectId)
-    const patch: Partial<ShellSlice> = {}
-    if (prefs.collapsed !== undefined) patch.dockCollapsed = prefs.collapsed
-    if (prefs.facet !== undefined && !get().reviewFull) patch.panelFacet = prefs.facet
-    if (Object.keys(patch).length) set(patch)
-  },
+  toggleDockCollapsed: () => set((s) => ({ dockCollapsed: !s.dockCollapsed })),
 
   openMagnify: (m) => set({ magnify: m }),
   closeMagnify: () => set({ magnify: null }),

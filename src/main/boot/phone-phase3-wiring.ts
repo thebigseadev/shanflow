@@ -16,12 +16,18 @@ export function withPhase3(desktop: () => DesktopHandlers, ctx: () => Ctx, emit:
   return () =>
     (all ??= {
       ...desktop(),
+      ...phoneSend(ctx()),
       ...phase3Handlers(phase3Deps(ctx(), desktop(), emit)),
       ...phase4(ctx(), emit),
       getSessionLabels: labels(ctx()),
       getWorkspaces: () => ctx().workspaceStore.listWorkspaces()
     })
 }
+
+export const phoneSend = (c: Pick<Ctx, 'manager'>): Pick<PhoneHandlers, 'sendPrompt'> => ({
+  sendPrompt: (sessionId, prompt, { attachments, clientMsgId, steer } = {}) =>
+    c.manager.engine.sendPrompt(sessionId, prompt, {}, { attachments, clientMsgId, delivery: steer ? 'steer' : 'queue', fromPhone: true })
+})
 
 function labels(c: Ctx): PhoneOnlyHandlers['getSessionLabels'] {
   return async (sessions) => {
@@ -66,7 +72,7 @@ async function engines(c: Ctx): ReturnType<Phase3Deps['engines']> {
   const external = { codex: c.codexEngine, antigravity: c.antigravityEngine }
   return Promise.all(
     ENGINE_IDS.map(async (engine) => {
-      if (engine === 'claude') return { engine, installed: claude?.claudeCode !== false, signedIn: !!claude?.signedIn || c.providers.hasKey('claude') }
+      if (engine === 'claude') return { engine, installed: true, signedIn: !!claude?.signedIn || c.providers.hasKey('claude') }
       const state = (await external[engine]?.auth().catch(() => null))?.state
       return { engine, installed: !!state && state !== 'missing', signedIn: state === 'ready' }
     })

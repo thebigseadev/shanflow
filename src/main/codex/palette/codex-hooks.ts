@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ConfigHook, ConfigOrigin, ConfigScope, HooksAndCommands } from '@shared/protocol'
+import type { FolderTrusted } from '../../ports'
 import type { EngineHooks } from '../../ports/engine-hooks'
 import type { RpcConnection } from '../server/rpc'
 import type { HookMetadata } from '../server/protocol/v2/HookMetadata'
@@ -37,8 +38,8 @@ const byOrigin = <T extends { origin: ConfigOrigin }>(a: T, b: T): number => ORD
 export class CodexHooks implements EngineHooks {
   private readonly roles: CodexAgentRoles
 
-  public constructor(private readonly rpc: () => Promise<RpcConnection>) {
-    this.roles = new CodexAgentRoles(rpc)
+  public constructor(private readonly rpc: () => Promise<RpcConnection>, folderTrusted: FolderTrusted) {
+    this.roles = new CodexAgentRoles(rpc, folderTrusted)
   }
 
   public async list(cwd: string, scope: ConfigScope): Promise<HooksAndCommands> {

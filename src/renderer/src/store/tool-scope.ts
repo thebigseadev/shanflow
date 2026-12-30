@@ -28,7 +28,18 @@ export function toolInWindow(s: ScopeState & Pick<State, 'toolWindows'>, tool: T
   return s.toolWindows.some((w) => w.tool === tool && windowHolds(s, w))
 }
 
-export const viewerOpen = (s: Pick<State, 'viewerWindows'>, tool: ToolWindowTool): boolean => s.viewerWindows.some((v) => v === tool)
+export function viewerOpen(s: ScopeState & Pick<State, 'viewerWindows'>, tool: ToolWindowTool): boolean {
+  const here = toolScope(s, tool)
+  const of = here?.kind === 'project' ? here.projectId : here?.sessionId
+  return s.viewerWindows.some((v) => v.tool === tool && (v.of === null || v.of === of))
+}
+
+export function windowElsewhere(s: ScopeState & Pick<State, 'toolWindows' | 'viewerWindows' | 'projects'>, tool: ToolWindowTool): string | undefined {
+  if (railHeld(s, tool)) return undefined
+  const scope = s.toolWindows.find((w) => w.tool === tool)?.scope
+  const of = scope ? (scope.kind === 'project' ? scope.projectId : scope.sessionId) : s.viewerWindows.find((v) => v.tool === tool)?.of
+  return s.projects.find((p) => p.id === of)?.name ?? s.sessions.find((x) => x.id === of)?.title
+}
 
 export function railHeld(s: ScopeState & Pick<State, 'toolWindows' | 'viewerWindows'>, tool: ToolWindowTool): boolean {
   return toolInWindow(s, tool) || viewerOpen(s, tool)

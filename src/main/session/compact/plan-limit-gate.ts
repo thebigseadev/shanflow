@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ModelId } from '@shared/protocol'
-import { planWindows, type PlanWindow } from '@shared/plan-windows'
+import { planWindows } from '@shared/plan-windows'
 import type { Ports } from '../../ports'
+import { coversModel } from '../plan/near-limit-walls'
 import { PARK_TTL_MS, PLAN_RESET_GRACE_MS } from '../warm/warm-park-timing'
 import { logger } from '../../platform/logger'
 
@@ -39,13 +40,10 @@ export class PlanLimitGate {
   private usedUpUntil(model: ModelId): number {
     const usage = this.ports.planUsageCache?.get()?.usage
     if (!usage || this.ports.providers?.hasKey('claude')) return 0
-    const usedUp = planWindows(usage).filter((w) => w.bucket.utilization >= 100 && limits(w, model))
+    const usedUp = planWindows(usage).filter((w) => w.bucket.utilization >= 100 && coversModel(w.modelLabel, model))
     return Math.max(0, ...usedUp.map((w) => Date.parse(w.bucket.resetsAt) || 0))
   }
 }
-
-const limits = (w: PlanWindow, model: ModelId): boolean =>
-  w.modelLabel === undefined || model.toLowerCase().includes(w.modelLabel.toLowerCase())
 
 function epochMs(at: number): number {
   return at < 1e12 ? at * 1000 : at

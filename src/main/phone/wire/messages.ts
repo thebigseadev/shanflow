@@ -200,13 +200,18 @@ export interface NewSessionSetup {
   engines: EngineChoice[]
 }
 
+export const PHOTOS_CAP = 'photos'
+export const PHOTOS_MAX = 5
+export const PHOTO_MAX_CHARS = 2_000_000
+export const PHOTO_MAX_SIDE = 2_000
+
 export interface PhoneCalls {
   listProjects: { args: []; result: Project[] }
   listSessions: { args: []; result: PhoneSession[] }
   listRunning: { args: []; result: string[] }
   history: { args: [sessionId: string, opts: { before?: string; limit: number }]; result: HistoryReply }
   sendPrompt: {
-    args: [sessionId: string, prompt: string, params: { clientMsgId: string; steer?: boolean }]
+    args: [sessionId: string, prompt: string, params: { clientMsgId: string; steer?: boolean; photos?: string[] }]
     result: SendReceipt
   }
   interrupt: { args: [sessionId: string]; result: void }

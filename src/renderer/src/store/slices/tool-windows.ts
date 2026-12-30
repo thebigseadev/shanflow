@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { PlaceToolResult, TerminalItemRef, ToolPlaced, ToolWindowState, ToolWindowTool, ViewerWindow } from '@shared/protocol'
+import type { PlaceToolResult, TerminalItemRef, ToolPlaced, ToolWindowState, ToolWindowTool, ViewerWindowState } from '@shared/protocol'
 import { trace } from '../../components/lib/trace'
 import { runToolAct } from '../tool-acts'
 import { seedTasksWindow } from './tasks-surface'
@@ -13,7 +13,7 @@ const log = trace('store')
 
 export interface ToolWindowsSlice {
   toolWindows: ToolWindowState[]
-  viewerWindows: ViewerWindow[]
+  viewerWindows: ViewerWindowState[]
   hydrateToolWindows(): Promise<void>
   placeToolWindow(tool: ToolWindowTool, focus?: TerminalItemRef): Promise<PlaceToolResult>
   pressHeldTool(tool: ToolWindowTool): boolean

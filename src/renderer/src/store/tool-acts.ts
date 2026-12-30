@@ -1,5 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { asProjectId, type BrowserMarksAct, type ToolAct } from '@shared/protocol'
+import { docAtRef } from '../components/lib/docAtRef'
+import { filesProjectOf, filesRoot } from './files-root'
 import { trace } from '../components/lib/trace'
 import type { StoreGet, StoreSet } from './slices/kit'
 import { ensureSubAgentRuns } from './slices/subagent-runs'
@@ -23,6 +25,46 @@ export async function redirectFromWindow(set: StoreSet, get: StoreGet, sessionId
   s.requestRestore(redirectPrefill(sessionEngineOf(s, sessionId), view?.subject ?? 'delegated', task))
 }
 
+async function changesFromWindow(get: StoreGet, act: Extract<ToolAct, { kind: 'place-changes' }>): Promise<void> {
+  const s = get()
+  if (act.file) {
+    s.rememberPlacement('changes', act.placement)
+    s.hideChanges()
+    await get().openReview({ file: act.file })
+  } else s.showChanges(act.placement)
+  get().takeCommitCarry(act.sessionId, act.carry)
+}
+
+async function fileFromWindow(get: StoreGet, act: Extract<ToolAct, { kind: 'open-file' }>): Promise<void> {
+  const found = act.ref ? await docAtRef({ ...act, ref: act.ref }) : null
+  if (found) get().glanceInline(found.label, found.doc, act.line)
+  else get().browseFile(act.path, act.line)
+}
+
+type ScopedAct = Extract<ToolAct, { sessionId: string }>
+
+async function showScope(get: StoreGet, act: ScopedAct): Promise<void> {
+  if (act.kind === 'place-files' && filesRoot(get(), filesProjectOf(get())) === act.root) return
+  if (get().activeId !== act.sessionId) await get().openSession(act.sessionId)
+}
+
+type ViewerAct = Extract<ToolAct, { kind: 'place-files' | 'place-changes' | 'open-file' | 'open-change' | 'code-review' }>
+
+function runViewerAct(get: StoreGet, act: ViewerAct): Promise<unknown> | void {
+  switch (act.kind) {
+    case 'place-files':
+      return get().placeFiles(act.placement, act.file)
+    case 'place-changes':
+      return changesFromWindow(get, act)
+    case 'open-file':
+      return fileFromWindow(get, act)
+    case 'open-change':
+      return get().openReview({ file: act.file, change: act.change })
+    case 'code-review':
+      return get().sendComposed({ sessionId: act.sessionId, text: act.text })
+  }
+}
+
 export async function runToolAct(set: StoreSet, get: StoreGet, act: ToolAct): Promise<void> {
   log('toolWindows.act', { kind: act.kind })
   if (act.kind === 'open-settings') {
@@ -32,7 +74,7 @@ export async function runToolAct(set: StoreSet, get: StoreGet, act: ToolAct): Pr
   if (act.kind === 'file-commit') return get().showFileCommit(act.path, act.commit)
   if (act.kind === 'browse-file') return get().openFileInBrowser(act.path)
   if (act.kind === 'project-change') return showProjectChange(get, act.projectId, act.change)
-  if (get().activeId !== act.sessionId) await get().openSession(act.sessionId)
+  await showScope(get, act)
   switch (act.kind) {
     case 'quote':
       return get().quoteToComposer(act.text)
@@ -50,5 +92,7 @@ export async function runToolAct(set: StoreSet, get: StoreGet, act: ToolAct): Pr
       return get().showAgentStack(act.stack)
     case 'open-session':
       return
+    default:
+      await runViewerAct(get, act)
   }
 }

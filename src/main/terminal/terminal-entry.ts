@@ -25,5 +25,5 @@ export interface TerminalEntry {
 export interface CommandEnd {
   code: number | null
   closed: boolean
-  text: string
+  text: () => string
 }

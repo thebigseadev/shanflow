@@ -8,7 +8,6 @@ import { ENGINE_MARK } from '../../icons'
 import { listedModel, modelShortLabel } from '../../lib/model-label'
 import { effortPillLabel, isWorkflowTier, rungsFor } from '../../composer/effort-rungs'
 import { engineModels } from '../../composer/engine-models'
-import { runMode } from '@shared/modes'
 import { modeWord } from '@shared/session-words'
 import { modePicks } from '../../composer/mode-options'
 import { Choice, Pick } from './CardControls'
@@ -136,8 +135,8 @@ function AccessRow({ proposal, setup, onChange }: RowProps) {
       <span className="dc-facts">
         <Pick
           label={t('thread.start.access')}
-          value={runMode(setup.engine, setup.mode)}
-          options={modePicks(t, setup.engine, proposal.plan)}
+          value={setup.mode}
+          options={modePicks(setup.engine)}
           onPick={(v) => onChange({ ...setup, mode: v as PermissionMode })}
         />
       </span>

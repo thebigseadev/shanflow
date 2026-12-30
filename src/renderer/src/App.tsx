@@ -8,6 +8,7 @@ import { NewSession } from './components/NewSession'
 import { History } from './components/History'
 import { Thread } from './components/thread'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { CloseReach } from './components/dock/CloseReach'
 import { RightDock } from './components/RightDock'
 import { BrowserHost } from './components/browser/BrowserHost'
 import { MagnifySheet } from './components/thread/prose/MagnifySheet'
@@ -20,6 +21,7 @@ import { UpdateSheet } from './components/titlebar/UpdateSheet'
 import { SignInSheet } from './components/signin/SignInSheet'
 import { KeySheet } from './components/signin/KeySheet'
 import { NearLimitSheet } from './components/near-limit/NearLimitSheet'
+import { TrustSheet } from './components/trust/TrustSheet'
 import { useGlobalShortcuts } from './keymap'
 import { useFocusAfterSwitch } from './session-nav'
 import { useNavRecorder } from './place-nav'
@@ -115,9 +117,11 @@ export default function App() {
           {view === 'session' && <SelectionToolbar />}
         </div>
 
-        {dockShown && <RightDock />}
-        {}
-        {view === 'session' && <AsidesView />}
+        <CloseReach>
+          {dockShown && <RightDock />}
+          {}
+          {view === 'session' && <AsidesView />}
+        </CloseReach>
       </div>
       <BrowserHost away={browserAway} />
       <Suspense fallback={null}>
@@ -141,6 +145,7 @@ export default function App() {
       </Suspense>
       <UpdateSheet />
       <ExitSheet />
+      <TrustSheet />
       <HintToast />
       <HouseTooltip />
     </div>

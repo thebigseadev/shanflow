@@ -17,7 +17,6 @@ const LINE: Record<Initiator, { word: MessageKey; tip?: MessageKey }> = {
   'auto-cap': { word: 'thread.compact.auto', tip: 'thread.compact.hitThreshold' },
   'auto-window': { word: 'thread.compact.auto', tip: 'thread.compact.windowFull' },
   'auto-ttl': { word: 'thread.compact.autoIdle', tip: 'thread.compact.beforeExpiry' },
-  'auto-fill': { word: 'thread.compact.autoIdle', tip: 'thread.compact.nearlyFull' },
   auto: { word: 'thread.compact.auto' }
 }
 

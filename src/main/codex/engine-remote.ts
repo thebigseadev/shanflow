@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ProcessTable } from '../platform/process-table'
-import type { CodexRemotePort, ForeignTurn } from '../ports'
+import type { CodexRemotePort, FolderTrusted, ForeignTurn } from '../ports'
 import type { AccountGate } from './account'
 import { codexDesktopRunning } from './codex-desktop'
 import type { EngineFeed, ServerAccess } from './m3-seams'
@@ -11,6 +11,7 @@ import type { ThreadRouter } from './thread-router'
 
 export interface EngineRemoteParts {
   access: ServerAccess
+  folderTrusted: FolderTrusted
   account: Pick<AccountGate, 'read' | 'invalidate'>
   store: RemoteIntentStore | undefined
   upkeep: { recycleWhenIdle(): void; cancelRecycle(): void; releaseThread(threadId: string): void }
@@ -47,6 +48,7 @@ export class EngineRemote {
       respawnMs: parts.respawnMs
     })
     this.watcher = new RemoteWatch({
+      folderTrusted: parts.folderTrusted,
       held: () => this.control.held(),
       current: () => access.current(),
       loaded: parts.loaded,

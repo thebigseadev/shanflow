@@ -37,6 +37,7 @@ function fullGivesWay(s: State, prev: State): void {
 
 export function bindSideSlot(store: Pick<StoreApi<State>, 'subscribe'>): void {
   store.subscribe((s, prev) => {
+    if (s.activeId !== prev.activeId) return
     fullGivesWay(s, prev)
     const float = floatedFacet(s)
     const dock = dockedFacet(s)

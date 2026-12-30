@@ -34,7 +34,7 @@ export interface UpdateHooks {
 const platformUpdater = (): Updater =>
   process.platform === "win32"
     ? electronWinUpdater(__UPDATE_FEED_URL__, __UPDATE_PUBLIC_KEY__)
-    : electronMacUpdater(__UPDATE_FEED_URL__);
+    : electronMacUpdater(__UPDATE_FEED_URL__, __UPDATE_PUBLIC_KEY__);
 
 function skippedVersionFile(): SkippedVersion {
   const file = join(app.getPath("userData"), "update-skipped.txt");

@@ -19,7 +19,7 @@ export function ReviewDockReader({ placement }: { placement: 'dock' | 'float' | 
   const full = placement === 'full'
   const onPlacement = usePlaceChanges(rx.tmOn || history ? null : (rx.selected?.path ?? null))
   const close = useReaderClose(rx, full)
-  const head = useFileHead(rx)
+  const head = useFileHead(rx, history)
   const t = useT()
   const stop = useListStop()!
   const back = history && !stop.wide
@@ -65,5 +65,5 @@ function SoloButton({ stop }: { stop: ListStop }): React.JSX.Element | null {
 function ReaderPane(p: { rx: ReviewVM; history: boolean; listBeside: boolean; openRef: MutableRefObject<(() => void) | null> }): React.JSX.Element {
   if (p.history) return <HistoryReaderPane />
   if (p.rx.tmOn) return <TmReaderPane />
-  return <ReviewBody rx={p.rx} dock listBeside={p.listBeside} openRef={p.openRef} />
+  return <ReviewBody rx={p.rx} listBeside={p.listBeside} openRef={p.openRef} />
 }

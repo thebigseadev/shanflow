@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { McpAuthOutcome, McpServerStatus } from '@shared/protocol'
-import { mcpCliCommand } from '@shared/mcp'
 import type { ExternalUrlOpener, McpAuthStart } from '../ports'
 import { isTimeout, withTimeout } from '../platform/with-timeout'
 import { logger } from '../platform/logger'
@@ -70,9 +69,7 @@ async function openPage(opener: ExternalUrlOpener, name: string, url: string): P
   step(name, 'browser opened')
 }
 
-function inTerminal(verb: 'login' | 'logout', name: string, cwd: string): McpAuthOutcome {
-  return { kind: 'use-terminal', command: mcpCliCommand(verb, name), cwd }
-}
+const IN_TERMINAL: McpAuthOutcome = { kind: 'use-terminal' }
 
 async function reconnectAll(handles: McpRuntime[], name: string): Promise<void> {
   await Promise.allSettled(
@@ -101,14 +98,14 @@ export class McpProjectAuth {
 
   public signIn(projectId: string, projectPath: string, name: string): Promise<McpAuthOutcome> {
     const opener = this.opener
-    if (!opener) return Promise.resolve(inTerminal('login', name, projectPath))
+    if (!opener) return Promise.resolve(IN_TERMINAL)
     const t0 = Date.now()
     step(name, 'start')
     return this.handles
       .use(projectId, projectPath, async (first): Promise<McpAuthOutcome> => {
         const start: McpAuthStart = (await this.answer(first.mcpAuthenticate?.(name))) ?? { kind: 'unavailable' }
         step(name, 'engine answered ' + start.kind)
-        if (start.kind === 'unavailable' || start.kind === 'browser') return inTerminal('login', name, projectPath)
+        if (start.kind === 'unavailable' || start.kind === 'browser') return IN_TERMINAL
         if (start.kind === 'callback') {
           step(name, 'callback on port ' + redirectPort(start.url))
           await openPage(opener, name, start.url)
@@ -128,7 +125,7 @@ export class McpProjectAuth {
   public signOut(projectId: string, projectPath: string, name: string): Promise<McpAuthOutcome> {
     return this.handles
       .use(projectId, projectPath, async (first): Promise<McpAuthOutcome> => {
-        if ((await this.answer(first.mcpClearAuth?.(name))) !== 'cleared') return inTerminal('logout', name, projectPath)
+        if ((await this.answer(first.mcpClearAuth?.(name))) !== 'cleared') return IN_TERMINAL
         await reconnectAll(this.othersThan(first), name)
         return { kind: 'signed-out' }
       })

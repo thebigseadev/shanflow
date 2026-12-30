@@ -2,7 +2,7 @@
 import type { State } from './store/types'
 import { reviewDockShown } from './store/dock-visibility'
 
-type DockToolState = Pick<State, 'panelFacet' | 'reviewDocked' | 'placements' | 'activeId' | 'view'>
+type DockToolState = Pick<State, 'panelFacet' | 'reviewDocked' | 'reviewFloat' | 'activeId' | 'view'>
 
 export function dockTool(s: DockToolState): string {
   if (reviewDockShown(s)) return 'changes'

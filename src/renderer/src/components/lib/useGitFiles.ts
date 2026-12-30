@@ -6,9 +6,12 @@ import type { ChangesSummary, FileChange } from '@shared/protocol'
 export interface GitFilesSource {
   root: string | null
   summary?: ChangesSummary | undefined
+  openChange?: ((file: string, change: number) => void) | undefined
 }
 
 export const GitFilesContext = createContext<GitFilesSource>({ root: null })
+
+export const useOpenChange = (): GitFilesSource['openChange'] => useContext(GitFilesContext).openChange
 
 export function useGitFiles(): (absPath: string | undefined) => FileChange | undefined {
   const { root, summary } = useContext(GitFilesContext)

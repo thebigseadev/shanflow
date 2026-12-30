@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useState } from 'react'
 import type { ToolScope, ToolWindowTool } from '@shared/protocol'
+import { WindowOfContext } from '../components/lib/placement/WindowOf'
 import { HouseTooltip } from '../components/lib/overlay/HouseTooltip'
 import { startToolPush } from './toolPush'
 import { TerminalWindowApp } from './terminal/TerminalWindowApp'
@@ -23,11 +24,12 @@ function ToolApp({ tool, scope }: { tool: HostedTool; scope: ToolScope | null })
 
 export function ToolWindowRoot({ tool }: { tool: HostedTool }): React.JSX.Element {
   const [scope, setScope] = useState<ToolScope | null>(null)
-  useEffect(() => startToolPush(setScope), [])
+  const [name, setName] = useState('')
+  useEffect(() => startToolPush(setScope, setName), [])
   return (
-    <>
+    <WindowOfContext.Provider value={name}>
       <ToolApp tool={tool} scope={scope} />
       <HouseTooltip />
-    </>
+    </WindowOfContext.Provider>
   )
 }

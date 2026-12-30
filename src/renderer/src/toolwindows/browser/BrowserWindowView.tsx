@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect } from 'react'
-import type { BrowserPage, ToolPush } from '@shared/protocol'
+import type { BrowserPage } from '@shared/protocol'
 import { pageTitle } from '../../components/browser/address'
 import { BrowserHost } from '../../components/browser/BrowserHost'
 import { brwClass, useBrowserListToggle } from '../../components/browser/useBrowserListToggle'
@@ -11,7 +11,8 @@ import { useLocalListSplit } from '../../components/lib/placement/ListLayout'
 import { engineName } from '../../components/browser/state/bound'
 import { browserShownId } from '../../components/browser/state/shown'
 import { pressed } from '../toolKeys'
-import { useToolPush } from '../toolPush'
+import { type AppPush, useToolPush } from '../toolPush'
+import { WindowOf } from '../../components/lib/placement/WindowOf'
 import { ToolWindowFrame } from '../ToolWindowFrame'
 import { applyPush, handOff, handOffNow, hydrate, useWindowBrowser as useStore } from './windowBrowser'
 import { useT } from '../../i18n'
@@ -39,7 +40,12 @@ export function BrowserWindowView({ sessionId }: { sessionId: string }): React.J
       <ToolWindowFrame
         tool="browser"
         scope={{ kind: 'session', sessionId }}
-        title={<span className="bw-title">{page ? pageTitle(page) : mode === 'beside' ? t('files.browser.newPage') : t('files.browser.title')}</span>}
+        title={
+          <>
+            {t('files.browser.title')}
+            <WindowOf />
+          </>
+        }
         offered={['dock', 'full']}
         waiting={reason ? { dock: reason, full: reason } : undefined}
         beforeBack={() => handOff(sessionId)}
@@ -69,7 +75,7 @@ function useWindowSession(sessionId: string): void {
       void handOff(sessionId)
     }
   }, [sessionId])
-  useToolPush((push: ToolPush) => {
+  useToolPush((push: AppPush) => {
     if (push.tool === 'browser' && push.kind !== 'bound') applyPush(sessionId, push, (code) => runKey(sessionId, code))
   })
   useEffect(() => {

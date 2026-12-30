@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { MessageKey } from './i18n'
 import type { AuthReason } from './protocol'
 
 export const CLAUDE_SIGNED_OUT_TITLE = 'Claude is signed out'
@@ -27,10 +28,10 @@ export const subscriptionPastDue = (message: string): boolean => /can[’']t use
 
 export type CodexSignInKind = 'signed-out' | 'expired' | 'key'
 
-export const CODEX_SIGN_IN_TITLE: Record<CodexSignInKind, string> = {
-  'signed-out': 'Codex is signed out',
-  'expired': 'Codex’s sign-in expired',
-  'key': 'Codex turned down the API key'
+export const CODEX_SIGN_IN_TITLE: Record<CodexSignInKind, MessageKey> = {
+  'signed-out': 'thread.signIn.codexSignedOut',
+  'expired': 'thread.signIn.codexExpired',
+  'key': 'thread.signIn.codexKeyTurnedDown'
 }
 
 export function codexSignInKind(reason: AuthReason | undefined, apiKeyLogin: boolean): CodexSignInKind | null {

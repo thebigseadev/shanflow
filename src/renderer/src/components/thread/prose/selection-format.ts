@@ -25,6 +25,7 @@ function mdInline(c: Inline[]): string {
       if (x.t === 'text') return escapeMd(x.v)
       if (x.t === 'br') return '\n'
       if (x.t === 'code') return codeSpan(x.v)
+      if (x.t === 'formula') return x.v
       if (x.t === 'link') return sameAddress(x.href, x.c) ? x.href : `[${mdInline(x.c)}](${x.href})`
       return `${MD_MARK[x.t]}${mdInline(x.c)}${MD_MARK[x.t]}`
     })
@@ -34,7 +35,7 @@ function mdInline(c: Inline[]): string {
 function plainInline(c: Inline[]): string {
   return c
     .map((x) => {
-      if (x.t === 'text' || x.t === 'code') return x.v
+      if (x.t === 'text' || x.t === 'code' || x.t === 'formula') return x.v
       if (x.t === 'br') return '\n'
       if (x.t === 'link') return sameAddress(x.href, x.c) ? x.href : `${plainInline(x.c)} (${x.href})`
       return plainInline(x.c)
@@ -46,6 +47,7 @@ function htmlInline(c: Inline[]): string {
   return c
     .map((x) => {
       if (x.t === 'text') return escapeHtml(x.v)
+      if (x.t === 'formula') return escapeHtml(x.v).replace(/\n/g, '<br>')
       if (x.t === 'br') return '<br>'
       if (x.t === 'code') return `<code>${escapeHtml(x.v)}</code>`
       if (x.t === 'link') return `<a href="${escapeHtml(x.href)}">${htmlInline(x.c)}</a>`

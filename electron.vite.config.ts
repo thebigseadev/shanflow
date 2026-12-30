@@ -6,6 +6,7 @@ import { defineConfig, externalizeDepsPlugin, type UserConfig } from 'electron-v
 import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { bundledPackages } from './vite-plugins/bundled-packages'
+import { katexCssPlugin } from './vite-plugins/katex-css'
 import { yamlPlugin } from './vite-plugins/yaml'
 import { commentStripper } from './vite-plugins/strip-comments.mjs'
 
@@ -129,11 +130,13 @@ const configFor = (command: string): UserConfig => ({
     },
     plugins: [
       react({ babel: { plugins: ['babel-plugin-react-compiler'] } }),
+      katexCssPlugin(),
       recordPackages(),
       ...(isShipping(command) ? [stripRendererComments()] : [])
     ],
     worker: { plugins: () => [recordPackages()] },
     build: {
+      assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined),
       rollupOptions: {
         input: {
           index: resolve('src/renderer/index.html'),

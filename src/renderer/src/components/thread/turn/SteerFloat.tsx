@@ -5,6 +5,7 @@ import { prefersReducedMotion, steerTraitsOf } from '../../../store/helpers'
 import { Check, Clock, SendNow, TakeBack } from '../../icons'
 import { trace } from '../../lib/trace'
 import { useT } from '../../../i18n'
+import { InlineImage } from '../prose/InlineImage'
 
 const log = trace('steer')
 
@@ -43,6 +44,21 @@ export function SteerFloat({ sessionId }: { sessionId: string }) {
         ))}
       </div>
     </div>
+  )
+}
+
+function SteerBody({ item }: { item: UserItem }) {
+  return (
+    <>
+      {!!item.images?.length && (
+        <div className="pc-imgs">
+          {item.images.map((src, i) => (
+            <InlineImage key={i} src={src} />
+          ))}
+        </div>
+      )}
+      {item.text && <div className="sf-text">{item.text}</div>}
+    </>
   )
 }
 
@@ -94,7 +110,7 @@ function FloatItem({ sessionId, item, tools, sending, onSendNow }: FloatItemProp
   const live = !taken && !sending && phase !== 'out'
   return (
     <div className={`sf-item${phase === 'in' ? ' in' : phase === 'out' ? ' out' : ''}`}>
-      <div className="sf-text">{item.text}</div>
+      <SteerBody item={item} />
       <div className="sf-line">
         <span
           className="sf-wait"

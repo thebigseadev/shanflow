@@ -131,6 +131,7 @@ class GroupReplay {
     const rows = promptItems(text, entry?.images ?? [], { id: anchor, at, anchor: opening ? anchor : undefined })
     const last = rows.at(-1)
     if (last && entry?.commandsUnasked) last.commandsUnasked = entry.commandsUnasked
+    if (last && entry?.folderNotAdded) last.folderNotAdded = true
     for (const row of rows) this.push(row)
     if (opening) this.answeredFirst()
   }
