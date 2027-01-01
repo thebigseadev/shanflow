@@ -6,13 +6,13 @@ export interface SessionMapDiff {
   readonly added: string[]
   readonly dispatcher?: { readonly was: string | null; readonly now: string | null } | undefined
   readonly guided: SessionMapGuideline[]
-  readonly reworded: { readonly guideline: SessionMapGuideline; readonly before: string }[]
+  readonly reworded: { readonly guideline: SessionMapGuideline; readonly before: SessionMapGuideline }[]
   readonly unguided: SessionMapGuideline[]
   readonly takenOff: string[]
 }
 
-const wordsOf = (map: SessionMapContent, { from, to }: SessionMapGuideline): string | undefined =>
-  map.guidelines.find((g) => g.from === from && g.to === to)?.words
+const standingIn = (map: SessionMapContent, { from, to }: SessionMapGuideline): SessionMapGuideline | undefined =>
+  map.guidelines.find((g) => g.from === from && g.to === to)
 
 export function mapDiff(before: SessionMapContent, after: SessionMapContent): SessionMapDiff {
   const { dispatcher: was } = before
@@ -21,12 +21,12 @@ export function mapDiff(before: SessionMapContent, after: SessionMapContent): Se
   return {
     added: after.boxes.filter((b) => !isOnMap(before, b.sessionId)).map((b) => b.sessionId),
     ...(was !== now && !wentWithIts ? { dispatcher: { was, now } } : {}),
-    guided: after.guidelines.filter((g) => wordsOf(before, g) === undefined),
+    guided: after.guidelines.filter((g) => !standingIn(before, g)),
     reworded: after.guidelines.flatMap((guideline) => {
-      const old = wordsOf(before, guideline)
-      return old === undefined || old === guideline.words ? [] : [{ guideline, before: old }]
+      const old = standingIn(before, guideline)
+      return !old || (old.words === guideline.words && old.description === guideline.description) ? [] : [{ guideline, before: old }]
     }),
-    unguided: before.guidelines.filter((g) => wordsOf(after, g) === undefined && isOnMap(after, g.from) && isOnMap(after, g.to)),
+    unguided: before.guidelines.filter((g) => !standingIn(after, g) && isOnMap(after, g.from) && isOnMap(after, g.to)),
     takenOff: before.boxes.filter((b) => !isOnMap(after, b.sessionId)).map((b) => b.sessionId)
   }
 }

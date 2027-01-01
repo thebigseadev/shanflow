@@ -5,6 +5,7 @@ import { parseStartResult } from '@shared/nesting'
 import { formatClock } from '@shared/schedule-time'
 import { absoluteTime, useStore, type ThreadItem } from '../../../store'
 import { NestDown } from '../../icons'
+import { SessionName } from '../SessionName'
 import { ActionRow } from '../actions/ActionRow'
 import { FactDot, Facts } from '../../lib/FactDot'
 import type { MessageKey } from '@shared/i18n'
@@ -41,7 +42,7 @@ export function StartRecordLine({ record, at }: { record: StartRecord; at?: numb
       <span className="nr-t">
         {t(VERB[record.verb])}
         <FactDot />
-        <b>{record.title}</b>
+        <b>{started ? <SessionName id={record.childId} title={record.title} /> : record.title}</b>
         <Facts text={facts} />
         {started && at !== undefined && (
           <span data-tip={absoluteTime(at)}>

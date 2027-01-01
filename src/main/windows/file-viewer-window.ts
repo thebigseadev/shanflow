@@ -17,6 +17,7 @@ import { forwardAppChords } from '../menu/forward-app-chords'
 import { viewerWindowClosed, viewerWindowOf, viewerWindowOpened, viewerWindowShows } from './viewer-windows'
 import { TOOL_WINDOW_MIN } from './tool-window-size'
 import { keepViewerFrame, viewerFrame } from './viewer-frames'
+import { logPanelWindow } from './renderer-log'
 import { ViewerGitFeed, type ViewerGitDeps } from './viewer-git'
 
 let fileViewerWindow: BrowserWindow | null = null
@@ -24,6 +25,7 @@ let shownPage: WebContents | null = null
 let viewerReady = false
 let pendingOpen: FileOpenRequest | null = null
 let shownProject: ViewerProject | undefined
+let shownFile: FileOpenRequest | null = null
 
 let git: ViewerGitFeed
 
@@ -59,10 +61,12 @@ function createFileViewerWindow(): void {
     fileViewerWindow = null
     viewerReady = false
     pendingOpen = null
+    shownFile = null
     git.stop()
   })
 
   openLinksExternally(fileViewerWindow.webContents)
+  logPanelWindow(fileViewerWindow.webContents)
 
   if (isDev) {
     fileViewerWindow.loadURL(`${process.env['ELECTRON_RENDERER_URL']}/fileviewer.html`)
@@ -126,15 +130,15 @@ export function openFileViewer(req: FileOpenRequest): void {
 }
 
 function deliver(win: BrowserWindow, req: FileOpenRequest): void {
+  if (req.path) shownFile = req
   win.webContents.send(CHANNELS.fileOpen, req)
   if (req.project?.sessionId) git.show(req.project.sessionId)
 }
 
 export function markViewerReady(): void {
+  const req = pendingOpen ?? (viewerReady ? { ...shownFile, project: shownProject } : null)
   viewerReady = true
-  if (pendingOpen && fileViewerWindow) {
-    deliver(fileViewerWindow, pendingOpen)
-  }
+  if (req && fileViewerWindow) deliver(fileViewerWindow, req)
   pendingOpen = null
 }
 

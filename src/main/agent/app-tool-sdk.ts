@@ -14,7 +14,7 @@ export function sdkTools(server: AppToolServer, sessionId: string) {
   return server.tools.map((def: AppToolDef) =>
     tool(
       def.name,
-      def.description,
+      (server.startOfDescription?.(sessionId, def.name) ?? '') + def.description,
       def.shape,
       async (args, extra) => toolResult(await server.call(sessionId, def.name, args, signalOf(server.name, extra))),
       { annotations: def.annotations, ...(def.alwaysLoad ? { alwaysLoad: true } : {}) }

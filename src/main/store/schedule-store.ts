@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ScheduledTask, ScheduleId } from '@shared/protocol'
+import type { SavedRows } from '../ports/saved-rows'
 import type { ScheduleStore } from '../ports/schedule-store'
-import { atomicWriteSync, loadJsonFileSync } from '../platform/atomic-write'
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -28,11 +28,14 @@ function isTask(value: unknown): value is ScheduledTask {
   return ids && typeof prompt === 'string' && isWhen(when) && isTarget(target)
 }
 
-export class ScheduleJsonStore implements ScheduleStore {
+export class SavedSchedules implements ScheduleStore {
   private tasks: ScheduledTask[]
 
-  public constructor(private readonly file: string) {
-    this.tasks = this.load()
+  public constructor(private readonly rows: SavedRows<ScheduledTask>) {
+    this.tasks = rows
+      .all()
+      .filter(isTask)
+      .map((task) => ({ ...task, runs: Array.isArray(task.runs) ? task.runs : [] }))
   }
 
   public list(): ScheduledTask[] {
@@ -47,23 +50,11 @@ export class ScheduleJsonStore implements ScheduleStore {
     const i = this.tasks.findIndex((t) => t.id === task.id)
     if (i >= 0) this.tasks[i] = task
     else this.tasks.push(task)
-    this.save()
+    this.rows.put(task.id, task)
   }
 
   public delete(id: ScheduleId): void {
-    const kept = this.tasks.filter((t) => t.id !== id)
-    if (kept.length === this.tasks.length) return
-    this.tasks = kept
-    this.save()
-  }
-
-  private load(): ScheduledTask[] {
-    const loaded = loadJsonFileSync<unknown>(this.file)
-    if (!loaded.present || !Array.isArray(loaded.value)) return []
-    return loaded.value.filter(isTask).map((t) => ({ ...t, runs: Array.isArray(t.runs) ? t.runs : [] }))
-  }
-
-  private save(): void {
-    atomicWriteSync(this.file, JSON.stringify(this.tasks, null, 2))
+    this.tasks = this.tasks.filter((t) => t.id !== id)
+    this.rows.delete(id)
   }
 }

@@ -32,6 +32,7 @@ import type {
   SendOutcome,
   SentMark,
   SentPageNote,
+  SessionId,
   StartProposal,
   StartRecord,
   TerminalOutputPart,
@@ -103,6 +104,7 @@ export type ThreadItem =
       send?:
         | {
             sendId: string
+            targetId: SessionId
             targetTitle: string
             outcome: SendOutcome
             at: number
@@ -160,6 +162,7 @@ export type ThreadItem =
   | {
       id: string
       role: 'sent'
+      targetId: SessionId
       targetTitle: string
       outcome: SendOutcome
       sendId: string

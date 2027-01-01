@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { SessionMap, SessionMapAuthor, SessionMapBox, SessionMapCommand, SessionMapRefusalReason } from '../protocol'
+import type { SessionMap, SessionMapAuthor, SessionMapBox, SessionMapCommand, SessionMapGuideline, SessionMapRefusalReason } from '../protocol'
 import { mapWith, type BoxOf } from './map-family'
-import { GUIDELINE_MAX_CHARS } from './map-limits'
+import { GUIDELINE_DESCRIPTION_MAX_CHARS, GUIDELINE_MAX_CHARS } from './map-limits'
 
 export type SessionMapContent = Omit<SessionMap, 'undoSteps'>
 export type SessionMapRuling = SessionMapContent | { refused: SessionMapRefusalReason }
@@ -12,19 +12,30 @@ export interface SessionMapRuleContext {
   readonly boxOf: BoxOf
 }
 
+export interface GuidelineSaid {
+  readonly words: string
+  readonly description: string
+}
+
 type Command<Op extends SessionMapCommand['op']> = Extract<SessionMapCommand, { op: Op }>
 
 export const EMPTY_SESSION_MAP: SessionMapContent = { boxes: [], guidelines: [], dispatcher: null }
 
 export const isMapRefusal = (ruling: SessionMapRuling): ruling is { refused: SessionMapRefusalReason } => 'refused' in ruling
 
-export const guidelineWords = (raw: string): string => raw.replace(/\s+/g, ' ').trim()
+const oneLine = (raw: string): string => raw.replace(/\s+/g, ' ').trim()
 
-export function guidelineWordsRefusal(raw: string): 'needs_words' | 'too_long' | undefined {
-  const { length } = [...guidelineWords(raw)]
+export const guidelineLength = (raw: string): number => [...oneLine(raw)].length
+
+export function guidelineRefusal({ words, description }: GuidelineSaid): 'needs_words' | 'too_long' | 'description_too_long' | undefined {
+  const length = guidelineLength(words)
   if (length === 0) return 'needs_words'
-  return length > GUIDELINE_MAX_CHARS ? 'too_long' : undefined
+  if (length > GUIDELINE_MAX_CHARS) return 'too_long'
+  return guidelineLength(description) > GUIDELINE_DESCRIPTION_MAX_CHARS ? 'description_too_long' : undefined
 }
+
+export const saysTheSame = ({ words, description = '' }: SessionMapGuideline, said: GuidelineSaid): boolean =>
+  words === oneLine(said.words) && description === oneLine(said.description)
 
 export const isOnMap = (map: Pick<SessionMap, 'boxes'>, sessionId: string): boolean => map.boxes.some((b) => b.sessionId === sessionId)
 
@@ -65,14 +76,14 @@ function place(map: SessionMapContent, { boxes }: Command<'place'>, boxOf: BoxOf
 
 function guide(map: SessionMapContent, command: Command<'guide'>, { by, at, boxOf }: SessionMapRuleContext): SessionMapRuling {
   const { from, to } = command
-  const refused =
-    guidelineWordsRefusal(command.words) ?? (from === to ? 'same_session' : undefined) ?? notShown(map, from, boxOf) ?? notShown(map, to, boxOf)
-  if (refused) return { refused }
-  const words = guidelineWords(command.words)
   const old = map.guidelines.find((g) => g.from === from && g.to === to)
-  if (old?.words === words) return map
-  const said = { from, to, words, madeAt: old?.madeAt ?? at, by, saidAt: at }
-  return { ...map, guidelines: old ? map.guidelines.map((g) => (g === old ? said : g)) : [...map.guidelines, said] }
+  const said = { words: command.words ?? old?.words ?? '', description: command.description ?? old?.description ?? '' }
+  const refused = guidelineRefusal(said) ?? (from === to ? 'same_session' : undefined) ?? notShown(map, from, boxOf) ?? notShown(map, to, boxOf)
+  if (refused) return { refused }
+  if (old && saysTheSame(old, said)) return map
+  const description = oneLine(said.description)
+  const written = { from, to, words: oneLine(said.words), ...(description && { description }), madeAt: old?.madeAt ?? at, by, saidAt: at }
+  return { ...map, guidelines: old ? map.guidelines.map((g) => (g === old ? written : g)) : [...map.guidelines, written] }
 }
 
 function unguide(map: SessionMapContent, { from, to }: Command<'unguide'>): SessionMapContent {

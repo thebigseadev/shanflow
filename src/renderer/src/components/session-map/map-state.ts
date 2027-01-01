@@ -13,6 +13,7 @@ import type {
 } from '@shared/protocol'
 import type { SessionMapTotals } from '@shared/session-map/map-counts'
 import type { MapFilter, MapPair } from '@shared/session-map/map-pairs'
+import type { GuidelineSaid } from '@shared/session-map/map-rules'
 import type { MenuPos } from '../sidebar/RailMenu'
 import type { Size } from './geometry/shapes'
 
@@ -139,7 +140,7 @@ export interface MapActing {
   moveBox(sessionId: string, to: SessionMapPoint): Promise<void>
   takeOff(sessionId: string): Promise<void>
   toggleDispatcher(sessionId: string): Promise<void>
-  guide(from: string, to: string, words: string): Promise<boolean>
+  guide(from: string, to: string, said: GuidelineSaid): Promise<boolean>
   unguide(from: string, to: string): Promise<void>
 }
 

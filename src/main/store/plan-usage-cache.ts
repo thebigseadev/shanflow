@@ -12,7 +12,7 @@ export class PlanUsageCacheStore {
 
   public save(cached: CachedPlanUsage): void {
     this.persist.data.lastPlanUsage = cached
-    this.persist.flush()
+    this.persist.saveValue('lastPlanUsage')
   }
 
   public getHistory(): PlanUsageSample[] {
@@ -21,6 +21,6 @@ export class PlanUsageCacheStore {
 
   public saveHistory(samples: PlanUsageSample[]): void {
     this.persist.data.planUsageHistory = samples
-    this.persist.flush()
+    this.persist.saveValue('planUsageHistory')
   }
 }

@@ -4,31 +4,17 @@ import { homedir } from 'os'
 import type { PushFailure } from '@shared/protocol'
 import { programPath } from '../../platform/program-path'
 import type { PushFixOutcome } from '../../ports/vcs-service'
+import { hostToolEnv } from './host-tool-env'
 import { DIAG_TIMEOUT_MS, runTool, toolEnv, type GitRun } from './net-env'
+import { cached, clearGhCache } from './tool-cache'
 
-const GH_TTL_MS = 60_000
+const QUIET = { NO_COLOR: '1', GIT_TERMINAL_PROMPT: '0', GH_NO_UPDATE_NOTIFIER: '1' }
 const CODE_TIMEOUT_MS = 15_000
 const SIGN_IN_TIMEOUT_MS = 15 * 60_000
 
-export async function ghEnv(): Promise<NodeJS.ProcessEnv> {
-  return { ...(await toolEnv()), NO_COLOR: '1', GIT_TERMINAL_PROMPT: '0', GH_NO_UPDATE_NOTIFIER: '1' }
-}
-
 export async function gh(args: string[], opts: { cwd?: string; timeoutMs?: number } = {}): Promise<GitRun> {
-  return runTool('gh', args, { cwd: opts.cwd ?? homedir(), env: await ghEnv(), timeoutMs: opts.timeoutMs ?? DIAG_TIMEOUT_MS })
+  return runTool('gh', args, { cwd: opts.cwd ?? homedir(), env: { ...(await hostToolEnv('gh')), ...QUIET }, timeoutMs: opts.timeoutMs ?? DIAG_TIMEOUT_MS })
 }
-
-const cache = new Map<string, { val: boolean; at: number }>()
-
-export async function cached(key: string, probe: () => Promise<boolean>): Promise<boolean> {
-  const hit = cache.get(key)
-  if (hit && Date.now() - hit.at < GH_TTL_MS) return hit.val
-  const val = await probe()
-  cache.set(key, { val, at: Date.now() })
-  return val
-}
-
-export const clearGhCache = (): void => cache.clear()
 
 export const ghInstalled = (): Promise<boolean> =>
   cached('installed', async () => (await gh(['--version'], { timeoutMs: 5_000 })).ok)
@@ -63,7 +49,7 @@ const notFinished = (remote: string): PushFixOutcome => ({
 
 export async function startSignIn(remote: string): Promise<PushFixOutcome> {
   cancelSignIn()
-  const env = await ghEnv()
+  const env = { ...(await toolEnv()), ...QUIET }
   const child = spawn(programPath('gh', env), ['auth', 'login', '--web', '-h', 'github.com', '-p', 'https'], {
     env,
     stdio: ['pipe', 'pipe', 'pipe'],

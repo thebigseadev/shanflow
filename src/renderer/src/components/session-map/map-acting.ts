@@ -2,7 +2,7 @@
 import type { SessionMapCommand } from '@shared/protocol'
 import { BUSIEST_TO_ADD } from '@shared/session-map/map-limits'
 import { arrangeBoxes, placeSessions } from '@shared/session-map/map-placing'
-import { guidelineWords, isOnMap } from '@shared/session-map/map-rules'
+import { isOnMap, saysTheSame } from '@shared/session-map/map-rules'
 import { getT } from '../../i18n'
 import { nameIn, placingOf, rootIn, settled } from './map-facts'
 import { NOTHING_FILTERED, type MapSlice } from './map-kit'
@@ -69,9 +69,9 @@ export const createMapActing: MapSlice<MapActing> = (set, get) => {
       const notice = dispatcherNotice(nameIn(sessions, sessionId), was, marking)
       await send([{ op: 'mark_dispatcher', sessionId: marking ? sessionId : null }], () => ({ notice }))
     },
-    guide: async (from, to, words) => {
+    guide: async (from, to, said) => {
       const old = get().shown.guidelines.find((g) => g.from === from && g.to === to)
-      const saved = old?.words === guidelineWords(words) || (await send([{ op: 'guide', from, to, words }]))
+      const saved = (old && saysTheSame(old, said)) || (await send([{ op: 'guide', from, to, ...said }]))
       if (saved) get().selectPair(from, to)
       return saved
     },

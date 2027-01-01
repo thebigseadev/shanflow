@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { type Project } from '@shared/protocol'
+import { dropRows } from './row-keys'
 import type { Persistence } from './store'
 
 export class ProjectsStore {
@@ -25,15 +26,14 @@ export class ProjectsStore {
     const i = this.data.projects.findIndex((p) => p.id === project.id)
     if (i >= 0) this.data.projects[i] = project
     else this.data.projects.push(project)
-    this.persist.flush()
+    this.persist.save('projects', project.id)
   }
 
   public deleteProject(id: string): void {
-    this.data.projects = this.data.projects.filter((p) => p.id !== id)
-    this.data.sessions = this.data.sessions.filter((s) => s.projectId !== id)
-    this.data.groups = this.data.groups.filter((g) => g.projectId !== id)
-    this.data.projectLinks = this.data.projectLinks.filter((l) => l.a !== id && l.b !== id)
-    this.data.worktrees = this.data.worktrees.filter((w) => w.projectId !== id)
-    this.persist.flush()
+    dropRows(this.persist, 'projects', (p) => p.id === id)
+    dropRows(this.persist, 'sessions', (s) => s.projectId === id)
+    dropRows(this.persist, 'groups', (g) => g.projectId === id)
+    dropRows(this.persist, 'projectLinks', (l) => l.a === id || l.b === id)
+    dropRows(this.persist, 'worktrees', (w) => w.projectId === id)
   }
 }

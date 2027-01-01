@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { AgentEvent, ColdWriteReason, LastBurn, Session } from '@shared/protocol'
+import type { AgentEvent, ColdWriteReason, LastBurn } from '@shared/protocol'
 import { COLD_WRITE_NOTICE_TOKENS, SCHEMA_VERSION } from '@shared/protocol'
 import type { Ports } from '../../ports'
 
@@ -19,7 +19,11 @@ export class UsageRecorder {
       s.lastModelWindow = e.contextWindow
       persist = true
     }
-    if (e.contextTokens !== undefined && noteContext(s, e.contextTokens)) persist = true
+    if (e.contextTokens !== undefined) {
+      s.lastContextTokens = e.contextTokens
+      s.lastContextAt = Date.now()
+      persist = true
+    }
     if (e.coldWriteTokens !== undefined) {
       persist = true
       if (e.coldWriteTokens >= COLD_WRITE_NOTICE_TOKENS) {
@@ -31,11 +35,4 @@ export class UsageRecorder {
     }
     if (persist) this.ports.sessionStore.upsertSession(s)
   }
-}
-
-function noteContext(s: Session, tokens: number): boolean {
-  const dropped = s.lastContextTokens !== tokens && tokens < (s.lastContextTokens ?? Number.POSITIVE_INFINITY)
-  s.lastContextTokens = tokens
-  s.lastContextAt = Date.now()
-  return dropped
 }

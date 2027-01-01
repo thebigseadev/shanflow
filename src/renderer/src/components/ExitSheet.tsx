@@ -6,7 +6,6 @@ import { ScheduleClock } from './icons'
 import { useConfirmKeys } from './lib/overlay/useConfirmKeys'
 import { factsLine } from './sidebar/FamilySheets'
 import { nextInLine, quitScheduledLine, quitScheduledTip } from './sidebar/schedule-words'
-import { ESC } from './lib/keyHint'
 import { QuitSessionRow, useFadeMore, useQuitCompaction, useQuitRoster, useQuitRows } from './quit/QuitRows'
 import type { QuitRow } from './quit/quit-rows'
 import { QuitProcessRow, useQuitProcesses } from './quit/QuitProcessRow'
@@ -123,7 +122,7 @@ function QuitSheet({
           </ul>
         )}
         <div className="sheet-actions">
-          <Button variant="default" keys={ESC} ref={cancel} autoFocus onClick={dismiss}>
+          <Button variant="default" aria-keyshortcuts="Escape" ref={cancel} autoFocus onClick={dismiss}>
             {t('common.cancel')}
           </Button>
           {waiting && (

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { defaultWorktreeBranch } from '@shared/worktree-names'
+import { dropRows } from './row-keys'
 import type { Persistence } from './store'
 
 export interface PersistedWorktree {
@@ -49,11 +50,10 @@ export class WorktreesMetaStore {
     const i = this.data.worktrees.findIndex((w) => w.path === meta.path)
     if (i >= 0) this.data.worktrees[i] = meta
     else this.data.worktrees.push(meta)
-    this.persist.flush()
+    this.persist.save('worktrees', meta.path)
   }
 
   public deleteWorktreeMeta(path: string): void {
-    this.data.worktrees = this.data.worktrees.filter((w) => w.path !== path)
-    this.persist.flush()
+    dropRows(this.persist, 'worktrees', (w) => w.path === path)
   }
 }

@@ -10,8 +10,8 @@ import { FailMark } from '../actions/StatusMarks'
 import { LivePhrase, VerbTarget } from '../actions/VerbTarget'
 import { useOpenSteps, useThreadSession } from '../thread-engine'
 import type { ActionItem } from '../units'
-import { MapChangeList } from './MapChangeList'
-import { mapRowLines, mapRowOpens, mapRowTarget, type MapUpdateFacts } from './map-row-lines'
+import { MapCallDetail } from './MapChangeList'
+import { mapRowOpens, mapRowTarget, type MapUpdateFacts } from './map-row-lines'
 import { readWords, updateWords } from './map-row-words'
 
 function MapRow({ item, children }: { item: ActionItem; children: ReactNode }) {
@@ -69,7 +69,7 @@ function UpdateRow({ item, facts }: { item: ActionItem; facts: MapUpdateFacts })
           <FoldChevron open={open} label={t(open ? 'thread.action.hideDetails' : 'thread.action.showDetails')} chevClass="act-chev" onToggle={toggle} />
         )}
       </div>
-      {open && <MapChangeList lines={mapRowLines(facts)} />}
+      {open && <MapCallDetail facts={facts} />}
     </div>
   )
 }

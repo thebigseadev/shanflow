@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { create } from 'zustand'
-import type { State, View } from './store/types'
+import type { State } from './store/types'
+import { landOn } from './store/landing'
+import { PAGE } from './failed/page-id'
 import { applyTheme, resolveTheme, applyDensity } from './store/helpers'
 import { createHandleEvent, createHandleEvents } from './store/events'
 import { applyDocZoom, applyFontSizes } from './fontScale'
@@ -33,6 +35,7 @@ import { createSearchSlice } from './store/slices/search'
 import { createSettingsSlice } from './store/slices/settings'
 import { createThreadDisplaySlice } from './store/slices/thread-display'
 import { settingsState } from './store/settings-state'
+import { unloadOldThreads } from './store/unload-threads'
 import { createInsightsSlice } from './store/slices/insights'
 import { createWorktreeSlice } from './store/slices/worktree'
 import { createRemoteSyncSlice } from './store/slices/remote-sync'
@@ -200,13 +203,7 @@ export const useStore = create<State>((set, get, store) => ({
     applyFontSizes(settings)
     applyMutedContrast(settings.mutedTextContrast)
 
-    const lastActive = [...sessions]
-      .filter((s) => !s.archived)
-      .sort((a, b) => b.lastActiveAt - a.lastActiveAt)[0]
-    const landing: View = projects.length === 0 ? 'firstrun' : lastActive ? 'session' : 'new'
-
-    const resumedProject = lastActive ? projects.find((p) => p.id === lastActive.projectId) : undefined
-    const activeWorkspaceId = resumedProject?.workspaceId ?? workspaceTabs.activeId
+    const { opens, ...landing } = landOn(projects, sessions, workspaceTabs.activeId)
 
     set({
       projects,
@@ -215,18 +212,16 @@ export const useStore = create<State>((set, get, store) => ({
       sendTrust: seedSendTrust({}, sessions),
       groups,
       workspaces,
-      activeWorkspaceId,
       account,
       ...seedStatuses(sessions),
       unseen: Object.fromEntries(sessions.filter((x) => get().unseen[x.id]).map((x) => [x.id, true])),
       theme,
       ...settingsState(settings),
-      view: landing === 'session' ? 'new' : landing,
-      selectedProjectId: lastActive?.projectId ?? projects[0]?.id ?? null,
-      navPlaces: landing === 'new' ? [{ view: 'new' }] : [],
-      navAt: landing === 'new' ? 0 : -1
+      ...landing,
+      navPlaces: landing.view === 'new' && !opens ? [{ view: 'new' }] : [],
+      navAt: landing.view === 'new' && !opens ? 0 : -1
     })
-    if (landing === 'session' && lastActive) get().openSession(lastActive.id)
+    if (opens) get().openSession(opens)
     const carried = carryFoldDefault(localStorage)
     if (carried && carried !== settings.workedSections) get().setWorkedSections(carried)
     void get().loadWorktrees()
@@ -256,7 +251,7 @@ export const useStore = create<State>((set, get, store) => ({
       if (m.kind === 'opened') get().addTerminal(m.info)
       if (m.kind === 'reveal') get().revealAgentTerminal(m.sessionId, m.terminalId)
     })
-    api.rendererReady()
+    api.rendererReady(PAGE)
     void get().hydrateBrowser().catch(() => {})
     void get().hydrateToolWindows().catch(() => {})
     api.listRunning().then((ids) => get().applyPresence(ids))
@@ -279,6 +274,7 @@ export const useStore = create<State>((set, get, store) => ({
 }))
 
 relistOnLeavingCopy(useStore)
+unloadOldThreads(useStore)
 
 bindBrowserStore(useStore, {
   overlayAbove: () => overlayAbove(useStore.getState()),

@@ -4,6 +4,7 @@ import ReactDOM from 'react-dom/client'
 import { FileViewerApp } from './fileviewer/FileViewerApp'
 import { applyToolWindowSettings } from './toolwindows/windowSettings'
 import { trace } from './components/lib/trace'
+import { panelWindowFailed } from './failed/panel-window'
 import { initI18n } from './i18n'
 import { loadKeyboardLayout } from './components/lib/chords'
 import { runMenuCommands } from './shortcuts/window-bindings'
@@ -26,7 +27,7 @@ runMenuCommands()
 bindWebLinkCopy()
 document.documentElement.dataset.platform = window.api.platform
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
+ReactDOM.createRoot(document.getElementById('root')!, { onUncaughtError: (error) => panelWindowFailed(error, 'card') }).render(
   <React.StrictMode>
     <FileViewerApp />
   </React.StrictMode>

@@ -93,7 +93,7 @@ export class AcpCompaction {
   private resizeFrom: number | undefined
   private summary = ''
   private summaryOf: string | undefined
-  private error: string | undefined
+  private failure: { error?: string } | undefined
   private finished = false
   private reported = false
   private done: RecordedCompaction | undefined
@@ -115,8 +115,9 @@ export class AcpCompaction {
 
   public begin(): boolean {
     this.emit({ type: 'compaction.started', sessionId: this.host.sessionId, initiator: this.initiator })
-    this.pre = this.recordedFill()
-    if (this.pre !== undefined) return true
+    const fill = this.recordedFill()
+    this.pre = fill || undefined
+    if (fill !== undefined) return true
     this.reported = true
     this.emit({ type: 'compaction.ended', sessionId: this.host.sessionId, result: 'skipped', initiator: this.initiator })
     return false
@@ -134,7 +135,7 @@ export class AcpCompaction {
     if (update.sessionUpdate === 'compaction_summary_chunk') return this.chunk(update)
     if (update.summary !== undefined) this.summary = update.summary ? textOf(update.summary) : ''
     if (update.status === 'completed') this.complete()
-    else if (update.status !== 'in_progress') this.error = update.error ?? undefined
+    else if (update.status !== 'in_progress') this.failure = update.error ? { error: update.error } : {}
   }
 
   public usage(used: number): void {
@@ -146,13 +147,16 @@ export class AcpCompaction {
     this.resizeFrom = undefined
   }
 
-  public finish(completed: boolean): void {
+  public finish(completed: boolean, why?: string): void {
     if (!this.manual || this.reported) return
-    if (completed && !this.finished && this.fillDropped()) {
-      this.complete()
-      this.post = this.fill
-    }
+    if (why) this.failure ??= { error: why }
+    if (completed && !this.finished && !this.failure) this.complete()
     this.report()
+  }
+
+  public contextAfter(turnFill: number | undefined): number | undefined {
+    if (!this.manual) return turnFill
+    return this.done && (this.post ?? 0)
   }
 
   public record(rec: AgyTurnRecord): AgyTurnRecord {
@@ -184,7 +188,7 @@ export class AcpCompaction {
     const { sessionId } = this.host
     const stepItemId = this.host.normalizer.compactionItemId
     if (!this.finished || stepItemId === undefined) {
-      return this.emit({ type: 'compaction.ended', sessionId, result: 'failed', initiator: this.initiator, ...(this.error ? { error: this.error } : {}) })
+      return this.emit({ type: 'compaction.ended', sessionId, result: 'failed', initiator: this.initiator, ...this.failure })
     }
     const facts = this.sizes()
     this.done = { stepItemId, summary: this.summary, initiator: this.initiator, ...facts }
@@ -193,10 +197,6 @@ export class AcpCompaction {
 
   private sizes(): { preTokens?: number; postTokens?: number } {
     return { ...(this.pre !== undefined ? { preTokens: this.pre } : {}), ...(this.post !== undefined ? { postTokens: this.post } : {}) }
-  }
-
-  private fillDropped(): boolean {
-    return this.pre !== undefined && this.fill !== undefined && this.fill < this.pre
   }
 
   private recordedFill(): number | undefined {

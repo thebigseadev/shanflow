@@ -53,15 +53,25 @@
   background: var(--surface-hover);
 }
 .smt-what,
+.smt-about,
 .smt-before {
   overflow-wrap: anywhere;
 }
 .smt-said {
   color: var(--text);
 }
-.smt-before {
+.smt-change > :is(.smt-about, .smt-before) {
   grid-column: 2;
+}
+.smt-before {
   color: var(--text-3);
+}
+.smt-rest {
+  display: grid;
+  padding: 4px 8px 10px 20px;
+  color: var(--text-2);
+  font-size: var(--fs-read);
+  line-height: var(--lh-ui);
 }
 .smt-all {
   grid-column: 1 / -1;

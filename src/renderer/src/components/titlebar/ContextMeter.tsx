@@ -70,7 +70,8 @@ export function ContextMeter() {
     }
   }, [burn?.tokens, activeId])
 
-  if (!usage || !activeId) return null
+  const sizeUnknown = engine === 'antigravity' && usage?.contextTokens === 0
+  if (!usage || !activeId || sizeUnknown) return null
   const readout = contextReadout(usage, ceiling, engine, compactAt)
   const tokens = fmtCount(usage.contextTokens)
 

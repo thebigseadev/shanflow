@@ -285,6 +285,8 @@
   "nest.noLongerReports": "it no longer reports here",
   "nest.detachedFrom": "Detached from {peer}",
   "nest.open": "Open “{name}”",
+  "nest.archived": "(archived)",
+  "nest.deleted": "(deleted)",
   "schedule.mode": "Mode",
   "schedule.noBypass": "{agent} can’t set Bypass",
   "schedule.createBypassTip": "Agent-made tasks can’t run in Bypass",

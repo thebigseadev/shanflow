@@ -17,6 +17,7 @@ type SenderAware =
   | 'popupAppMenu'
   | 'watchViewerFile'
   | 'unwatchViewerFile'
+  | 'windowFailed'
 const SENDER_AWARE: Partial<Record<CommandName, number>> = {
   enterTimeMachine: 1,
   leaveTimeMachine: 1,
@@ -26,7 +27,8 @@ const SENDER_AWARE: Partial<Record<CommandName, number>> = {
   browserShown: 1,
   popupAppMenu: 1,
   watchViewerFile: 1,
-  unwatchViewerFile: 1
+  unwatchViewerFile: 1,
+  windowFailed: 1
 } satisfies { [K in SenderAware]: Parameters<Api[K]>['length'] }
 
 const SENDS: ReadonlySet<CommandName> = new Set(['sendPrompt', 'runCommand', 'sendQueuedNow', 'deliverInbound'])

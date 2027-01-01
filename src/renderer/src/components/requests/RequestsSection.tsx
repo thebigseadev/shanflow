@@ -6,6 +6,7 @@ import { useT } from '../../i18n'
 import { RequestRow } from './RequestRow'
 import { UnreadWhy } from './UnreadWhy'
 import { useRequestReads } from './useRequestReads'
+import { useBranchUnread, useUnread } from './useUnread'
 
 const SHOWN = 4
 
@@ -21,22 +22,26 @@ export function RequestsSection({ sessionId, projectId, wholeOpen, onWhole }: {
   const [more, setMore] = useState(false)
   const t = useT()
   const any = mine.length > 0
-  useRequestReads('session', sessionId)
+  const readRows = useRequestReads('session', sessionId)
+  const listed = useUnread(mine)
+  const branch = useBranchUnread(sessionId, !any)
+  const unread = listed ?? branch.unread
+  const host = mine[0]?.host ?? unread?.host
+  const shown = !!host
   useEffect(() => {
-    if (any) void loadHome(projectId)
-  }, [any, projectId, loadHome])
-  if (!any) return null
+    if (shown) void loadHome(projectId)
+  }, [shown, projectId, loadHome])
+  if (!host) return null
   const folds = mine.length > SHOWN + 1
-  const { host } = mine[0]!
   return (
-    <section className="dtl-sec">
+    <section className="dtl-sec" onPointerEnter={unread ? (any ? readRows : branch.read) : undefined}>
       <div className="dtl-sh">
         {t('chrome.requests.head', prHost(host === 'gitlab'))}
         <button type="button" className="act" aria-haspopup="dialog" aria-expanded={wholeOpen} onClick={(e) => onWhole(e.currentTarget)}>
           {t('chrome.requests.whole')}
         </button>
       </div>
-      <UnreadWhy host={host} />
+      {unread && <UnreadWhy unread={unread} />}
       {(folds && !more ? mine.slice(0, SHOWN) : mine).map((r) => (
         <RequestRow key={r.url} request={r} />
       ))}

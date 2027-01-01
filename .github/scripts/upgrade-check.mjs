@@ -90,9 +90,9 @@ if (mode === 'make') {
     await window.api.createSession(p.id, 'Kept session', undefined, { model: 'haiku' })`).catch((e) => fail(e.message))
   const made = await evaluate(READ)
   if (made.projects.length !== 1 || made.sessions.length !== 1) fail(`the old version kept ${JSON.stringify(made)}`)
-  // The app is ended by force below, so wait until its files hold everything.
+  // The app is ended by force below, so wait until its files hold everything: app.json, or the database newer versions keep.
   await until('saved session', async () =>
-    readdirSync(profile).some((f) => f.endsWith('.json') && f !== 'upgrade-check.json' && readFileSync(join(profile, f), 'utf8').includes(made.sessions[0].id))
+    readdirSync(profile).some((f) => /^(app\.json|shanflow\.db(-wal)?)$/.test(f) && readFileSync(join(profile, f)).includes(made.sessions[0].id))
   )
   await sleep(2000)
   writeFileSync(EXPECTED, JSON.stringify(made))

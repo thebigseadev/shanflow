@@ -7,7 +7,7 @@ import { CODEX_PLAN_GUIDANCE } from '../prompts/plan-guidance'
 import { CODEX_TERMINAL_GUIDANCE } from '../prompts/terminal-guidance'
 import { CODEX_REVIEW_GUIDANCE } from '../prompts/codex-review'
 import { CODEX_BOARD_GUIDANCE } from '../prompts/board-guidance'
-import { CODEX_SESSION_MAP_GUIDANCE } from '../prompts/session-map-guidance'
+import { CODEX_SESSION_MAP_GUIDANCE, SESSION_MAP_ADVICE } from '../prompts/session-map-guidance'
 import { CODEX_PROJECT_FILES_GUIDANCE } from '../prompts/codex-project-files'
 import { configLayers, projectTrust, type TrustLevel } from './project-trust'
 import type { AppToolFlags } from './mcp/thread-mcp-config'
@@ -39,7 +39,8 @@ const ADOPTED_INTRO = [
 export const appGuidance = (flags: AppToolFlags = {}): string => {
   const base = flags.chromeExtension ? baseGuidance(true) : BASE_GUIDANCE
   const steps = flags.nextStepsOff ? base : `${base}\n\n${NEXT_STEP_GUIDANCE}\n${CODEX_WRAP_UP_LINE}`
-  return [steps, ...(flags.board ? [CODEX_BOARD_GUIDANCE] : []), ...(flags.sessionMap ? [CODEX_SESSION_MAP_GUIDANCE] : []), ...(flags.review ? [CODEX_REVIEW_GUIDANCE] : [])].join('\n\n')
+  const map = [...(flags.sessionMap ? [CODEX_SESSION_MAP_GUIDANCE] : []), ...(flags.sessionMap === 'advised' ? [SESSION_MAP_ADVICE] : [])]
+  return [steps, ...(flags.board ? [CODEX_BOARD_GUIDANCE] : []), ...map, ...(flags.review ? [CODEX_REVIEW_GUIDANCE] : [])].join('\n\n')
 }
 
 export const adoptedGuidance = (flags: AppToolFlags = {}): string => `${ADOPTED_INTRO}\n\n${appGuidance(flags)}`

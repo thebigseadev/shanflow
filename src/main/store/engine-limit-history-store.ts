@@ -11,6 +11,6 @@ export class EngineLimitHistoryStore {
 
   public save(engine: ExternalEngine, samples: PlanUsageSample[]): void {
     this.persist.data.engineLimitHistory = { ...this.persist.data.engineLimitHistory, [engine]: samples }
-    this.persist.flush()
+    this.persist.saveValue('engineLimitHistory')
   }
 }

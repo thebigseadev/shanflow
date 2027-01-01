@@ -4,7 +4,17 @@ import type { MessageKey } from '@shared/i18n'
 import { useStore } from '../../../store'
 import { useT, type T } from '../../../i18n'
 import { activateProps } from '../../lib/activate'
-import { pairTarget, type MapRowLine } from './map-row-lines'
+import {
+  guidelineNotes,
+  isGuideline,
+  mapRowLines,
+  onlyGuideline,
+  pairTarget,
+  type MapGuidelineChange,
+  type MapRowLine,
+  type MapRowNote,
+  type MapUpdateFacts
+} from './map-row-lines'
 import { pairWords, whyNotMade } from './map-row-words'
 
 const FIRST_LINES = 10
@@ -40,6 +50,20 @@ function whatOf(t: T, line: MapRowLine): ReactNode {
   }
 }
 
+function noteText(t: T, { said, text }: MapRowNote): string {
+  if (said === 'removed') return t('session-map.list.descriptionRemoved')
+  return said === 'before' ? t('session-map.list.before', { words: text }) : text
+}
+
+function Notes({ change }: { change: MapGuidelineChange }) {
+  const t = useT()
+  return guidelineNotes(change).map((note, i) => (
+    <span key={i} className={note.said === 'before' ? 'smt-before' : 'smt-about'}>
+      {noteText(t, note)}
+    </span>
+  ))
+}
+
 function ChangeLine({ line }: { line: MapRowLine }) {
   const t = useT()
   const show = useStore((s) => s.showSessionMap)
@@ -47,7 +71,7 @@ function ChangeLine({ line }: { line: MapRowLine }) {
     <>
       <span>{t(DONE[line.kind])}</span>
       <span className="smt-what">{whatOf(t, line)}</span>
-      {line.kind === 'guideline_changed' && <span className="smt-before">{t('session-map.list.before', { words: line.before })}</span>}
+      {isGuideline(line) && <Notes change={line} />}
     </>
   )
   if (line.kind !== 'guideline_added' && line.kind !== 'guideline_changed') return <div className="smt-change">{cells}</div>
@@ -58,7 +82,17 @@ function ChangeLine({ line }: { line: MapRowLine }) {
   )
 }
 
-export function MapChangeList({ lines }: { lines: readonly MapRowLine[] }) {
+export function MapCallDetail({ facts }: { facts: MapUpdateFacts }) {
+  const only = onlyGuideline(facts)
+  if (!only) return <MapChangeList lines={mapRowLines(facts)} />
+  return (
+    <div className="smt-rest">
+      <Notes change={only} />
+    </div>
+  )
+}
+
+function MapChangeList({ lines }: { lines: readonly MapRowLine[] }) {
   const t = useT()
   const [all, setAll] = useState(false)
   const shown = all ? lines : lines.slice(0, FIRST_LINES)

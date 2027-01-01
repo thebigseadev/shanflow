@@ -10,12 +10,13 @@ import {
   SETTINGS_SCHEMA_VERSION,
   WORKSPACE_COLORS,
   type AppSettings,
+  type Project,
   type Session,
   type Workspace,
   type WorkspaceColor
 } from '@shared/protocol'
 import { logger } from '../platform/logger'
-import type { StoreShape } from './store'
+import type { CollectionName, StoreShape, ValueName } from './store'
 
 const stlog = logger('store')
 
@@ -32,28 +33,24 @@ const MODEL_ALIAS_MIGRATION: Record<string, string> = {
 const migrateModelId = (m: string | undefined): string | undefined =>
   m && m in MODEL_ALIAS_MIGRATION ? MODEL_ALIAS_MIGRATION[m] : m
 
-const isWorkflowTier = isRunOnlyEffort
-
-export function withoutEphemeralWorkflowTier(data: StoreShape): StoreShape {
-  const settings = data.settings as ThinkingTier
-  const appTier = hasWorkflowTier(settings)
-  const sessionTier = data.sessions.some((s) => isWorkflowTier(s.options?.thinking))
-  const projectTier = data.projects.some((p) => p.settings !== undefined && hasWorkflowTier(p.settings))
-  if (!appTier && !sessionTier && !projectTier) return data
-  const copy = structuredClone(data)
-  clearWorkflowTiers(copy.settings as ThinkingTier)
-  for (const s of copy.sessions) if (s.options && isWorkflowTier(s.options.thinking)) s.options.thinking = 'high'
-  for (const p of copy.projects) if (p.settings) clearWorkflowTiers(p.settings)
-  return copy
-}
-
 type ThinkingTier = { thinking?: string | undefined; codexThinking?: string | undefined; antigravityThinking?: string | undefined }
 const THINKING_KEYS = ['thinking', 'codexThinking', 'antigravityThinking'] as const
 
-const hasWorkflowTier = (tier: ThinkingTier): boolean => THINKING_KEYS.some((k) => isWorkflowTier(tier[k]))
+function withoutRunOnlyEffort<Tier extends ThinkingTier>(tier: Tier): Tier {
+  const runOnly = THINKING_KEYS.filter((key) => isRunOnlyEffort(tier[key]))
+  return runOnly.length === 0 ? tier : { ...tier, ...Object.fromEntries(runOnly.map((key) => [key, 'high'])) }
+}
 
-function clearWorkflowTiers(tier: ThinkingTier): void {
-  for (const k of THINKING_KEYS) if (isWorkflowTier(tier[k])) tier[k] = 'high'
+export function savedForm(name: CollectionName | ValueName, value: unknown): unknown {
+  if (name === 'settings') return withoutRunOnlyEffort(value as ThinkingTier)
+  if (name === 'sessions') return withTierSaved(value as Session, 'options')
+  if (name === 'projects') return withTierSaved(value as Project, 'settings')
+  return value
+}
+
+function withTierSaved<Row extends { [Key in Name]?: ThinkingTier | undefined }, Name extends string>(row: Row, name: Name): Row {
+  const tier = row[name]
+  return tier === undefined ? row : { ...row, [name]: withoutRunOnlyEffort(tier) }
 }
 
 function migrateLegacyContextWindow(session: Session): boolean {
@@ -226,11 +223,6 @@ function dropRetiredQueueAutomation(data: StoreShape): boolean {
 
 function dropRetiredLensState(data: StoreShape): boolean {
   let dropped = false
-  const root = data as StoreShape & { windowBounds?: unknown }
-  if (root.windowBounds !== undefined) {
-    delete root.windowBounds
-    dropped = true
-  }
   for (const session of data.sessions) {
     const legacy = session as Session & { lensPrefs?: unknown }
     if (legacy.lensPrefs === undefined) continue

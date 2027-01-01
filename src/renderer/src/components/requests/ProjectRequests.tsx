@@ -11,6 +11,7 @@ import { OutGlyph } from './glyphs'
 import { RequestRow } from './RequestRow'
 import { UnreadWhy } from './UnreadWhy'
 import { useRequestReads } from './useRequestReads'
+import { useUnread } from './useUnread'
 
 const NEWEST = 20
 
@@ -31,15 +32,16 @@ export function ProjectRequests({ projectId, onClose }: { projectId: string; onC
   const name = useStore((s) => s.projects.find((p) => p.id === projectId)?.name ?? '')
   const rows = useMemo(() => all.filter((r) => r.projectId === projectId).slice(0, NEWEST), [all, projectId])
   const t = useT()
-  useRequestReads('project', projectId)
+  const read = useRequestReads('project', projectId)
+  const unread = useUnread(rows)
   const host = rows[0]?.host ?? home?.host ?? 'github'
   const word = prHost(host === 'gitlab')
   return (
-    <div className="rq-pop" role="dialog" aria-label={t('chrome.requests.inProject', { ...word, project: name })}>
+    <div className="rq-pop" onPointerEnter={unread ? read : undefined} role="dialog" aria-label={t('chrome.requests.inProject', { ...word, project: name })}>
       <div className="cap">{t('chrome.requests.inProject', { ...word, project: name })}</div>
       {rows.length ? (
         <>
-          <UnreadWhy host={host} />
+          {unread && <UnreadWhy unread={unread} />}
           <div className="ls">
             {rows.map((r) => (
               <ProjectRow key={r.url} request={r} onClose={onClose} />

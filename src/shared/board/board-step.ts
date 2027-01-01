@@ -14,7 +14,7 @@ import type {
 } from '@shared/protocol'
 import { newBoardOutputs, splitRepeatedOutputs } from './board-outputs'
 import { boardRefusal } from './board-refusals'
-import { boardItemByNumber, boardStageRecord, nextBoardStage } from './board-read'
+import { boardItemByNumber, boardStageIndex, boardStageRecord, nextBoardStage } from './board-read'
 
 export interface BoardApplyContext {
   readonly at: number
@@ -100,6 +100,11 @@ export function thenApply(first: BoardApplied, next: (board: Board) => BoardRuli
 
 export function patchStageRecord(item: BoardItem, stageId: string, patch: Partial<BoardStageRecord>): BoardItem {
   return { ...item, stages: { ...item.stages, [stageId]: { ...boardStageRecord(item, stageId), ...patch } } }
+}
+
+export function withoutMoveSkips(board: Board, item: BoardItem, fromStageId: string): BoardItem {
+  const ahead = board.stages.slice(boardStageIndex(board, fromStageId))
+  return ahead.filter(({ id }) => item.stages[id]?.skipped?.byMove).reduce((next, { id }) => patchStageRecord(next, id, { skipped: undefined }), item)
 }
 
 export function addOutputsToStage(step: BoardStep, item: BoardItem, stageId: string, drafts: readonly BoardOutputDraft[]): BoardItem {

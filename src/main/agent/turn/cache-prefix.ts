@@ -10,7 +10,7 @@ import { CLAUDE_FILE_EDIT_GUIDANCE } from '../../prompts/file-edit-guidance'
 import { NEXT_STEP_GUIDANCE } from '../../prompts/next-step-guidance'
 import { CLAUDE_PLAN_GUIDANCE } from '../../prompts/plan-guidance'
 import { CLAUDE_BOARD_GUIDANCE } from '../../prompts/board-guidance'
-import { CLAUDE_SESSION_MAP_GUIDANCE } from '../../prompts/session-map-guidance'
+import { CLAUDE_SESSION_MAP_GUIDANCE, SESSION_MAP_ADVICE } from '../../prompts/session-map-guidance'
 import { CLAUDE_REVIEW_GUIDANCE } from '../../prompts/claude-review'
 import { BOARD_SERVER, BROWSER_SERVER, CHROME_EXT_SERVER, COMPUTER_SERVER, DIAGRAM_SERVER, MESSAGE_BUS_SERVER, SESSION_MAP_SERVER, TERMINAL_SERVER } from '../../app-mcp-names'
 import { resolveClaudeBinary } from '../env'
@@ -40,6 +40,7 @@ export interface CachePrefixInputs {
   chromeExt?: McpSdkServerConfigWithInstance | undefined
   board?: McpSdkServerConfigWithInstance | undefined
   sessionMap?: McpSdkServerConfigWithInstance | undefined
+  mapAdvice?: boolean | undefined
   disallowedTools?: string[] | undefined
   skills?: string[] | undefined
   chrome?: boolean | undefined
@@ -71,6 +72,7 @@ function promptAppend(inputs: CachePrefixInputs): string {
     ...(inputs.chromeExt ? [CLAUDE_OWN_BROWSER_GUIDANCE] : []),
     ...(inputs.board ? [CLAUDE_BOARD_GUIDANCE] : []),
     ...(inputs.sessionMap ? [CLAUDE_SESSION_MAP_GUIDANCE] : []),
+    ...(inputs.mapAdvice ? [SESSION_MAP_ADVICE] : []),
     ...(inputs.review ? [CLAUDE_REVIEW_GUIDANCE] : []),
     ...(inputs.forkedFolderNote ? [inputs.forkedFolderNote] : [])
   ].join('\n\n')

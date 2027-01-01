@@ -8,6 +8,8 @@ import { logger } from '../platform/logger'
 import { isDev, openLinksExternally, quitOnCtrlQ, sharedWindowOptions } from './window-shared'
 import { CrashLoopTracker, memoryNote, pickRendererMemory, type RendererMemory } from './web-containment'
 import { CrashRecord } from './crash-record'
+import { failedPage } from './failed-page'
+import { logRenderer } from './renderer-log'
 import { askAfterCrashes, askingAfterCrashes } from './crash-message'
 import { onViewerWindows } from './viewer-windows'
 import { routeAppCommands } from '../menu/app-command'
@@ -65,8 +67,9 @@ export const forgetSession = (sessionId: string): void => ledgers.forget(session
 
 onViewerWindows((open) => emit({ type: 'toolWindows.viewers', open }))
 
-export function markRendererReady(): void {
+export function markRendererReady(page: string): void {
   rendererDead = false
+  failedPage.ready(page)
   emitGate.markReady(ledgers.snapshot())
   hooks.onRendererReady()
 }
@@ -174,6 +177,7 @@ function sampleRendererMemory(): void {
 }
 
 function onRendererGone(details: Electron.RenderProcessGoneDetails): void {
+  failedPage.left()
   emitGate.suspend()
   shownSession.set(null)
   const now = Date.now()
@@ -230,12 +234,14 @@ export function createWindow(): void {
       e.preventDefault()
       return
     }
+    if (!quits && failedPage.shown) app.quit()
     windowClosing = true
     closeOtherWindows()
   })
   mainWindow.on('closed', () => {
     clearInterval(memoryTimer)
     mainWindow = null
+    failedPage.left()
     emitGate.close()
     shownSession.set(null)
     hooks.onClosed()
@@ -244,6 +250,7 @@ export function createWindow(): void {
   mainWindow.webContents.on('did-start-navigation', (details) => {
     if (isRendererReload(details)) {
       crashRecord.loadBegan()
+      failedPage.left()
       emitGate.suspend()
       shownSession.set(null)
       if (loaded) hooks.onRendererReload()
@@ -253,25 +260,7 @@ export function createWindow(): void {
   mainWindow.webContents.on('render-process-gone', (_e, details) => onRendererGone(details))
   memoryTimer = setInterval(sampleRendererMemory, MEMORY_SAMPLE_MS)
   memoryTimer.unref()
-  mainWindow.webContents.on('console-message', (...a: unknown[]) => {
-    const d = a[1]
-    let level: string | number = ''
-    let message = ''
-    let loc = ''
-    if (d && typeof d === 'object') {
-      const o = d as { level?: string; message?: string; lineNumber?: number; sourceId?: string }
-      level = o.level ?? ''
-      message = o.message ?? ''
-      loc = `${o.sourceId ?? ''}:${o.lineNumber ?? ''}`
-    } else {
-      level = (a[1] as number) ?? 0
-      message = (a[2] as string) ?? ''
-      loc = `${(a[4] as string) ?? ''}:${(a[3] as number) ?? ''}`
-    }
-    if (level === 'error' || level === 3) rlog.error(`[renderer] ${message}  (${loc})`)
-    else if (level === 'warning' || level === 2) rlog.warn(`[renderer] ${message}  (${loc})`)
-  })
-
+  logRenderer(mainWindow.webContents)
   openLinksExternally(mainWindow.webContents)
 
   if (isDev) {

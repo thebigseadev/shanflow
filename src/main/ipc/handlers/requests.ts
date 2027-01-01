@@ -4,11 +4,12 @@ import type { HandlerContext, HandlersFor } from '../handler-context'
 
 export function requestHandlers(
   ctx: HandlerContext
-): HandlersFor<'listRequests' | 'refreshRequests' | 'requestsHome' | 'openRequest'> {
+): HandlersFor<'listRequests' | 'refreshRequests' | 'requestsHome' | 'openRequest' | 'branchSignedOut'> {
   return {
     listRequests: () => ctx.requests.list(),
     refreshRequests: (scope: RequestScope) => ctx.requests.refresh(scope),
     requestsHome: (projectId: string) => ctx.requests.home(projectId),
-    openRequest: (sessionId: string) => ctx.requests.openOn(sessionId)
+    openRequest: (sessionId: string) => ctx.requests.openOn(sessionId),
+    branchSignedOut: (sessionId: string) => ctx.requests.signedOutOn(sessionId)
   }
 }

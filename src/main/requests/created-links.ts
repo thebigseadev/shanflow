@@ -19,20 +19,33 @@ const CREATES: readonly RegExp[] = [
   postsToList(String.raw`(?:gh|glab)(?:\.exe)?\s+api`, String.raw`-[fF]\b|--(?:field|raw-field|input)\b`)
 ]
 
+const PYTHON = String.raw`python[\d.]*`
+const RUNS_PYTHON = at(PYTHON)
+const NAMES_LIST = /\/(?:merge_requests|pulls)["']/
+const SENDS = /["']POST["']|\.post\(|\b(?:data|json)\s*=(?!\s*None\b)/
+const TO_ONE_REQUEST = /["'](?:PUT|PATCH)["']|\.(?:put|patch)\(|["']\/\d+["'/]/
+
+export const pythonCreates = (code: string): boolean => NAMES_LIST.test(code) && SENDS.test(code) && !TO_ONE_REQUEST.test(code)
+
 export const createsRequest = (command: string): boolean => {
   const flat = flatten(command)
-  return CREATES.some((rule) => rule.test(flat))
+  return CREATES.some((rule) => rule.test(flat)) || (pythonCreates(flat) && RUNS_PYTHON.test(flat))
 }
 
-const SCRIPT = String.raw`[^\s"';&|()<>{}]+\.sh(?![\w.])`
-const RUNS_SCRIPT: readonly RegExp[] = [at('bash|sh|zsh|source', String.raw`(?:\s+-\w+)*\s+["']?${SCRIPT}`), at(String.raw`[^\s"';&|()<>{}/]+\.sh`)]
+export const scriptCreates = (path: string, text: string): boolean => (path.endsWith('.py') ? pythonCreates(text) : createsRequest(text))
+
+const SCRIPT = String.raw`[^\s"';&|()<>{}]+\.(?:sh|py)(?![\w.])`
+const RUNS_SCRIPT: readonly RegExp[] = [
+  at(`bash|sh|zsh|source|${PYTHON}`, String.raw`(?:\s+-\w+)*\s+["']?${SCRIPT}`),
+  at(String.raw`[^\s"';&|()<>{}/]+\.(?:sh|py)`)
+]
 
 export const scriptsRun = (command: string): string[] => {
   const flat = flatten(command)
   return RUNS_SCRIPT.flatMap((rule) => [...flat.matchAll(new RegExp(rule, 'g'))].map(([run]) => /[^\s"';&|({`]+$/.exec(run)![0]))
 }
 
-const CONNECTOR_CREATE = /^mcp__.+__create_pull_request$/
+const CONNECTOR_CREATE = /^mcp__.+__create_(?:pull|merge)_request$/
 
 export const isConnectorCreate = (tool: string): boolean => CONNECTOR_CREATE.test(tool)
 

@@ -1085,20 +1085,15 @@
   justify-content: center;
   gap: 12px;
   height: 100%;
-  color: var(--text-dim);
+  padding: 0 20px;
+  box-sizing: border-box;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--text-2);
   font-size: var(--fs-ui);
 }
-.render-fault button {
-  padding: 5px 16px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: var(--fs-caption);
-  cursor: pointer;
-}
-.render-fault button:hover {
-  border-color: var(--text-dim);
+.render-fault p {
+  margin: 0;
 }
 
 .chip {

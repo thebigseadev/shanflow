@@ -4,9 +4,9 @@ import { join } from 'path'
 import type { FrameContentBlock } from '../history/transcript-frame'
 import { isKeptCopy } from '../transcript'
 import { streamTranscriptFrames, yieldToEventLoop } from '../transcript/stream'
-import { createsRequest, isConnectorCreate, requestLinks, scriptsRun, type Made } from './created-links'
+import { createsRequest, isConnectorCreate, pythonCreates, requestLinks, scriptCreates, scriptsRun, type Made } from './created-links'
 
-const CREATE_WORDS = ['.sh', 'merge_request', 'pull', ' pr', ' mr']
+const CREATE_WORDS = ['.sh', '.py', 'merge_request', 'pull', ' pr', ' mr']
 const LINK_WORDS = ['merge_requests/', '/pull/']
 
 const mentions = (line: Buffer, words: string[]): boolean => words.some((word) => line.includes(word))
@@ -23,7 +23,8 @@ function createCheck(): (block: FrameContentBlock) => boolean {
     const viaScript = scriptsRun(command).some((path) => written.some((text) => text.includes(path)))
     const itself = createsRequest(command)
     const file = textOf(input?.file_path)
-    if (itself || (file.endsWith('.sh') && createsRequest(textOf(input?.content)))) written.push(`${file}\n${command}`)
+    const writes = pythonCreates(command) || (/\.(?:sh|py)$/.test(file) && scriptCreates(file, textOf(input?.content)))
+    if (itself || writes) written.push(`${file}\n${command}`)
     return itself || viaScript || isConnectorCreate(name ?? '')
   }
 }

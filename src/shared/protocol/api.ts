@@ -52,7 +52,8 @@ export interface CoreApi {
   readonly folderQuestion: boolean
   pathForFile(file: File): string
 
-  rendererReady(): Promise<void>
+  rendererReady(page: string): Promise<void>
+  windowFailed(page: string): Promise<{ working: boolean }>
 
   confirmQuit(action: 'quit' | 'compact-then-quit'): Promise<void>
   dismissQuit(): Promise<void>

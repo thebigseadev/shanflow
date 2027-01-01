@@ -89,7 +89,10 @@ export class TurnRunner {
     }
     this.parts.spawner.dropWarmNewAgentId(sessionId)
     letGoneConversationGo(this.ports, session)
-    if (isUntitled(session.title)) session.title = placeholderTitle(prompt)
+    if (isUntitled(session.title)) {
+      session.title = placeholderTitle(prompt)
+      this.ports.sessionStore.upsertSession(session)
+    }
     const autoContinued = req.continuation?.autoContinued ?? false
     this.beginTurn(session, { prompt, perCall, images, autoContinued, predictedReason, idleCompaction }, config.model, fingerprint)
     this.warmPark.recordFingerprint(sessionId, fingerprint)

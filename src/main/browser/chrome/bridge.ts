@@ -1,12 +1,11 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { randomBytes, timingSafeEqual } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import net from 'node:net'
-import { join } from 'node:path'
 import { EXTENSION_BROWSERS, type ChromeExtensionStatus, type ExtensionStore } from '@shared/protocol'
 import type { ChromeExtension, ProfileLink } from '../../ports'
-import { atomicWriteSync } from '../../platform/atomic-write'
 import { logger } from '../../platform/logger'
+import type { ExtensionMemory } from './extension-memory'
 import { HostConnection } from './host-connection'
 import { frame } from './host-framing'
 import { ProfileBook, type ProfileRecord } from './profile-book'
@@ -24,6 +23,7 @@ export { ChromeCommandError, ChromeUnavailable } from './host-connection'
 export interface ChromeBridgeOptions {
   userData: string
   folder: string
+  memory: ExtensionMemory
   stores?: StorePages | undefined
   appOf?: ((store: ExtensionStore) => string | undefined) | undefined
   ownNamesOf?: ((rows: readonly ProfileRecord[]) => Promise<Record<string, string>>) | undefined
@@ -35,7 +35,6 @@ export interface ChromeBridgeOptions {
 export class ChromeBridge implements ChromeExtension {
   private readonly platform: NodeJS.Platform
   private readonly channel: string
-  private readonly knownFile: string
   private isKnown: boolean
   private server: net.Server | undefined
   private enabled = true
@@ -48,9 +47,8 @@ export class ChromeBridge implements ChromeExtension {
   public constructor(private readonly opts: ChromeBridgeOptions) {
     this.platform = opts.platform ?? process.platform
     this.channel = opts.channel ?? channelPath(opts.userData, this.platform)
-    this.knownFile = join(opts.userData, 'browser-extension-known')
-    this.isKnown = existsSync(this.knownFile)
-    this.book = new ProfileBook(profileFile(join(opts.userData, 'browser-profiles.json')))
+    this.isKnown = opts.memory.isKnown()
+    this.book = new ProfileBook(opts.memory)
     this.seats = new ProfileSeats(this.book, opts.waits ?? SEAT_WAITS, () => this.changed())
   }
 
@@ -187,7 +185,7 @@ export class ChromeBridge implements ChromeExtension {
     this.seats.greet(connection)
     if (this.isKnown) return
     this.isKnown = true
-    writeFileSync(this.knownFile, '')
+    this.opts.memory.know()
   }
 
   private tokenHolds(msg: Record<string, unknown>): boolean {
@@ -218,19 +216,5 @@ export class ChromeBridge implements ChromeExtension {
     const status = this.status()
     log.info(`extension: ${status.profiles.filter((p) => p.connected).length} connected`)
     for (const cb of this.statusListeners) cb(status)
-  }
-}
-
-function profileFile(path: string): ConstructorParameters<typeof ProfileBook>[0] {
-  return {
-    read: () => {
-      try {
-        const rows = JSON.parse(readFileSync(path, 'utf8')) as ProfileRecord[]
-        return Array.isArray(rows) ? rows : []
-      } catch {
-        return []
-      }
-    },
-    write: (rows) => atomicWriteSync(path, JSON.stringify(rows))
   }
 }

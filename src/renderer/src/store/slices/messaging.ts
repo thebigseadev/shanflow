@@ -143,6 +143,7 @@ export const messagingEvents: EventHandlers<
     const sid = e.sessionId
     const send = {
       sendId: e.sendId,
+      targetId: e.targetId,
       targetTitle: e.targetTitle,
       outcome: e.outcome,
       at: Date.now(),

@@ -26,6 +26,7 @@ import {
   thenApply,
   withAnyItem,
   withOpenItem,
+  withoutMoveSkips,
   type BoardRuling,
   type BoardStep
 } from './board-step'
@@ -211,20 +212,14 @@ export function removeBoardOutputs(step: BoardStep, command: Command<'remove_out
 }
 
 export function cancelBoardItem(step: BoardStep, command: Command<'cancel'>): BoardRuling {
-  return withOpenItem(step, command.itemNumber, (item) => {
+  return withAnyItem(step, command.itemNumber, (item) => {
+    if (item.closed?.kind === 'cancelled') return refuseBoard('closed')
     const over = boardReasonRefusal(command.reason, 'The reason')
     if (over) return { refused: over }
     const reason = command.reason.trim()
     const closed = { kind: 'cancelled', at: step.context.at, reason } as const
-    return itemApplied(step, { ...item, closed, holder: undefined, hold: undefined }, [historyLine(step, item, 'Cancelled', reason)])
-  })
-}
-
-export function reopenBoardItem(step: BoardStep, command: Command<'reopen'>): BoardRuling {
-  return withAnyItem(step, command.itemNumber, (item) => {
-    if (!item.closed) return refuseBoard('not_closed')
-    const reopened = { ...item, ...BOARD_UNBLOCKED, closed: undefined, hold: undefined, status: 'in_progress' as const }
-    return itemApplied(step, reopened, [historyLine(step, item, 'Reopened')])
+    const left = withoutMoveSkips(step.board, item, item.stageId)
+    return itemApplied(step, { ...left, closed, holder: undefined, hold: undefined }, [historyLine(step, item, 'Cancelled', reason)])
   })
 }
 

@@ -30,12 +30,15 @@ const SENTENCES: readonly (readonly [RegExp, DidKey])[] = [
   [/^Type changed to (?<name>.+) \(type removed\)$/, 'board-item.history.did.typeRemoved'],
   [/^Added to a topic$/, 'board-item.history.did.addedToTopic'],
   [/^Moved to another topic$/, 'board-item.history.did.movedTopic'],
+  [/^Moved to (?<name>.+)$/, 'board-item.history.did.movedTo'],
+  [/^Marked Done$/, 'board-item.history.did.markedDone'],
   [/^Taken out of its topic$/, 'board-item.history.did.leftTopic'],
   [/^Topic deleted$/, 'board-item.history.did.topicDeleted'],
   [/^Edited$/, 'board-item.history.did.edited'],
   [/^Reordered$/, 'board-item.history.did.reordered'],
   [/^Cancelled$/, 'board-item.history.did.cancelled'],
-  [/^Reopened$/, 'board-item.history.did.reopened']
+  [/^Reopened$/, 'board-item.history.did.reopened'],
+  [/^Reopened in (?<name>.+)$/, 'board-item.history.did.reopenedIn']
 ]
 
 const TOLD = /^(?<action>.+) · told (?<name>.+)$/

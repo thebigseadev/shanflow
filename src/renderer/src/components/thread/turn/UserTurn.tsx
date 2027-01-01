@@ -20,6 +20,7 @@ import { RewindConfirm, type PopAt } from './RewindConfirm'
 import { PromptTime } from './PromptTime'
 import { usePromptView, type ViewState } from './usePromptView'
 import { PhoneVia } from '../PhoneVia'
+import { SessionGone, SessionLink, SessionName } from '../SessionName'
 import { useThreadSession } from '../thread-engine'
 import type { NextReply } from './next-step'
 import { parseFixMessage } from '@shared/code-review'
@@ -45,7 +46,8 @@ function FromTag({ item }: { item: UserItem }) {
     <div className="from-tag">
       <Mail />{' '}
       <span>
-        {t('thread.user.messageFrom', { name: item.from.title })}
+        {richT(t, 'thread.user.messageFrom', { name: <SessionLink {...item.from} /> })}
+        <SessionGone {...item.from} />
         {item.delivery && (
           <>
             <FactDot />
@@ -65,23 +67,12 @@ function FromTag({ item }: { item: UserItem }) {
 }
 
 function StartedBy({ parentId, parentTitle, at }: { parentId: string; parentTitle: string; at?: number | undefined }) {
-  const parent = useStore((s) => s.sessions.find((x) => x.id === parentId))
-  const openSession = useStore((s) => s.openSession)
   const t = useT()
-  const name = parent?.title ?? parentTitle
   return (
     <div className="from-tag brief">
       <NestDown />
       <span>
-        {richT(t, 'thread.user.startedBy', {
-          name: parent ? (
-            <button type="button" data-tip={t('thread.nest.open', { name })} onClick={() => void openSession(parentId)}>
-              {name}
-            </button>
-          ) : (
-            name
-          )
-        })}
+        {richT(t, 'thread.user.startedBy', { name: <SessionName id={parentId} title={parentTitle} /> })}
         {at !== undefined && (
           <span data-tip={absoluteTime(at)}>
             <FactDot />
