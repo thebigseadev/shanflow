@@ -50,6 +50,9 @@ function endTurnPlan(s: State, sid: string): Partial<State> {
   return ended === items ? s : { threads: { ...s.threads, [sid]: ended! } }
 }
 
+const unsaved = (e: { checkpointUuid?: string; unsaved?: true }): { unsaved?: true } =>
+  e.unsaved || !e.checkpointUuid ? { unsaved: true } : {}
+
 export const terminalEvents: EventHandlers<
   'turn.interrupted' | 'turn.unsend' | 'turn.completed' | 'turn.error' | 'turn.work'
 > = {
@@ -67,7 +70,7 @@ export const terminalEvents: EventHandlers<
     set((s) => ({ ...endRunPatch(s, sid, 'stopped'), ...dropAbandonedPlan(s, sid) }))
     set((s) => stopPlan(s, sid))
     set((s) => settleSteers(s, sid))
-    if (!get().unsending[sid]) appendItem(set, sid, { id: e.itemId ?? `${e.turnId}:stopped`, role: 'notice', turnId: e.turnId, notice: { kind: 'stopped' } })
+    if (!get().unsending[sid]) appendItem(set, sid, { id: e.itemId ?? `${e.turnId}:stopped`, role: 'notice', turnId: e.turnId, notice: { kind: 'stopped' }, ...unsaved(e) })
     if (e.checkpointUuid) stampAnchor(set, sid, e.turnId, e.checkpointUuid)
   },
 
@@ -115,7 +118,8 @@ export const terminalEvents: EventHandlers<
       role: 'notice',
       turnId: e.turnId,
       notice: { kind: 'failed', failure: e.failure, authReason: e.authReason, message: e.message, ...(e.planLimit ? { planLimit: true } : {}) },
-      ...(CARD_FAILURES.has(e.failure) ? { live: true } : {})
+      ...(CARD_FAILURES.has(e.failure) ? { live: true } : {}),
+      ...unsaved(e)
     })
     if (e.checkpointUuid) stampAnchor(set, sid, e.turnId, e.checkpointUuid)
     if (e.failure === 'auth') set(signInFailed(get(), e))

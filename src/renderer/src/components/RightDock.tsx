@@ -1,8 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useStore, termDockShown, filesFullShown, panelOpen, browserOnScreen, reviewDockShown } from '../store'
+import type { ReactNode } from 'react'
 import type { State } from '../store/types'
+import type { PanelFacet } from '../store/surface-types'
+import type { InWindowPlacement } from './lib/placement/mode'
 import { termShown } from '../store/term-items'
 import { PanelBody } from './dock/PanelBody'
+import { PanelGuard } from './dock/PanelGuard'
 import { SmartRunPopup } from './smartrun/SmartRunPopup'
 import { TerminalSurface } from './dock/terminal/TerminalSurface'
 import { FilesOver } from '../fileviewer/FilesOver'
@@ -33,9 +37,15 @@ function termOverAt(s: State): 'popover' | 'float' | 'full' | null {
   return s.termAt ?? (s.termPop && termDockShown(s) && termShown(s) ? 'popover' : null)
 }
 
+const guarded = (tool: PanelFacet, at: InWindowPlacement, panel: ReactNode): React.JSX.Element => (
+  <PanelGuard tool={tool} at={at}>
+    {panel}
+  </PanelGuard>
+)
+
 function TermAtBottom() {
   const bottom = useStore((s) => s.termBottom && s.view === 'session')
-  return bottom ? <TerminalSurface placement="bottom" /> : null
+  return bottom ? guarded('terminal', 'bottom', <TerminalSurface placement="bottom" />) : null
 }
 
 function OverThread() {
@@ -44,22 +54,22 @@ function OverThread() {
   const termAt = useStore(termOverAt)
   const browserAt = useStore(browserOverAt)
   const detailsAt = useStore((s) => s.detailsAt)
-  const tasksOver = useStore((s) => s.tasksAt !== null)
+  const tasksAt = useStore((s) => s.tasksAt)
   const boardAt = useStore((s) => s.boardAt)
   const sessionMapAt = useStore((s) => s.sessionMapAt)
   const messagesAt = useStore((s) => s.messagesAt)
   const filesFloat = useStore((s) => s.filesAt === 'float')
   return (
     <>
-      {reviewFloat && <ChangesOver key={activeId} placement="float" />}
-      {filesFloat && <FilesOver key={activeId} placement="float" />}
-      {termAt && <TerminalSurface placement={termAt} />}
-      {browserAt && <BrowserSurface placement={browserAt} />}
-      {detailsAt && <DetailsSurface placement={detailsAt} />}
-      {tasksOver && <TasksOverlay />}
-      {boardAt && <BoardPanel placement={boardAt} />}
-      {sessionMapAt && <SessionMapPanel placement={sessionMapAt} />}
-      {messagesAt && activeId && <MessagesPanel placement={messagesAt} />}
+      {reviewFloat && guarded('changes', 'float', <ChangesOver key={activeId} placement="float" />)}
+      {filesFloat && guarded('files', 'float', <FilesOver key={activeId} placement="float" />)}
+      {termAt && guarded('terminal', termAt, <TerminalSurface placement={termAt} />)}
+      {browserAt && guarded('browser', browserAt, <BrowserSurface placement={browserAt} />)}
+      {detailsAt && guarded('details', detailsAt, <DetailsSurface placement={detailsAt} />)}
+      {tasksAt && guarded('tasks', tasksAt, <TasksOverlay />)}
+      {boardAt && guarded('board', boardAt, <BoardPanel placement={boardAt} />)}
+      {sessionMapAt && guarded('sessionMap', sessionMapAt, <SessionMapPanel placement={sessionMapAt} />)}
+      {messagesAt && activeId && guarded('messages', messagesAt, <MessagesPanel placement={messagesAt} />)}
     </>
   )
 }
@@ -86,8 +96,8 @@ export function RightDock() {
         </aside>
       )}
 
-      {changesSheet && <ChangesOver placement="full" stage={changesSheet} />}
-      {filesSheet && <FilesOver placement="full" stage={filesSheet} />}
+      {changesSheet && guarded('changes', 'full', <ChangesOver placement="full" stage={changesSheet} />)}
+      {filesSheet && guarded('files', 'full', <FilesOver placement="full" stage={filesSheet} />)}
 
       <SmartRunPopup />
 

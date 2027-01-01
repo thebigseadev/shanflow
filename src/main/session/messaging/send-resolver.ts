@@ -15,17 +15,18 @@ import { familyRelation } from '@shared/nesting'
 import type { PeerSendOptions, Ports } from '../../ports'
 import type { ConfirmVerdict, MessagingBroker, SendDraft } from './messaging'
 import { agentSessionList, type AgentSessionList } from './session-list'
+import type { GuidelineNotes } from './guideline-notes'
 import type { TurnHost } from './turn-host'
 import { UnifiedQueue, type QueuedMessage } from './message-queue'
 import type { PeerLoopGuard } from './peer-loop-guard'
 import type { UnavailableCheck } from './engine-unavailable'
 import type { Carried, InjectedMessage } from './message-delivery'
 import { sentRow } from './report-message'
-import { outcomeSaid } from './send-outcome'
+import { outcomeSaid, sendNotes } from './send-outcome'
 import { offeredFor, pickTarget } from './target-match'
 import { liveSteering } from '../turn/live-steering'
 import { messageTitle } from '../../transcript'
-import { FAMILY_NOTE, sendHeld, TRUSTED_NOTE } from '../../message-card'
+import { sendHeld } from '../../message-card'
 import { logger } from '../../platform/logger'
 
 const dlog = logger('send-resolver')
@@ -40,13 +41,11 @@ interface ConfirmedSend {
   needsResponse: boolean | undefined
   delivery: SendDelivery
   heldId?: string | undefined
+  byName: boolean
 }
 
 const skipMark = (auto: boolean, relation: FamilyRelation | undefined): { relation?: FamilyRelation; trusted?: true } =>
   !auto ? {} : relation ? { relation } : { trusted: true }
-
-const skipNote = (auto: boolean, relation: FamilyRelation | undefined): string =>
-  !auto ? '' : relation ? FAMILY_NOTE[relation] : TRUSTED_NOTE
 
 type SendResolverPorts = Pick<Ports, 'sessionStore' | 'projectStore' | 'projectLinks' | 'chatStore' | 'usage' | 'answeredQuestions'>
 
@@ -57,6 +56,7 @@ export interface SendResolverDeps {
   emit: (event: AgentEvent) => void
   queue: UnifiedQueue
   loop: PeerLoopGuard
+  guidelines: Pick<GuidelineNotes, 'afterSend'>
   bumpInbox: (targetId: string, fromId: string) => void
   unavailable: UnavailableCheck
   wake: (targetId: string, message: InjectedMessage, unavailable: string | undefined) => Carried
@@ -141,7 +141,7 @@ export class SendResolver {
     const mentioned = pinned && pinned.id !== targetId ? pinned.title : undefined
     const delivery = options.delivery ?? (familyRelation(from, targetSession) === 'child' ? 'steer' : 'queue')
     const verdict = await this.confirmSend(from, targetSession, { body, title, needsResponse, mentioned, delivery }, signal)
-    const send = { from, target: targetSession, body, title, needsResponse, delivery }
+    const send = { from, target: targetSession, body, title, needsResponse, delivery, byName: target.trim() !== targetId }
     if (verdict.held) {
       const heldId = randomUUID()
       void verdict.held.then(async (later) => {
@@ -177,7 +177,7 @@ export class SendResolver {
     const relation = familyRelation(from, target)
     if (relation === 'parent') return this.reportToParent(send, outBody, auto, unavailable)
     const msg: Omit<QueuedMessage, 'seq'> = {
-      from: { title: from.title, project: project?.name ?? '' },
+      from: { id: from.id, title: from.title, project: project?.name ?? '' },
       fromId: from.id,
       sendId: send.heldId ?? randomUUID(),
       text: outBody,
@@ -189,17 +189,19 @@ export class SendResolver {
     const { outcome, why } = await this.deliver(target, msg, send.delivery, unavailable)
     if (outcome === 'lost') return this.blocked(from, target.title, outBody)
     this.announce(send, msg.sendId, outcome, skipMark(auto, relation))
-    return outcomeSaid(outcome, target.title, this.deps.queue.isPaused(target.id), why) + skipNote(auto, relation)
+    const guidelines = send.heldId ? '' : this.deps.guidelines.afterSend(from, target)
+    return outcomeSaid(outcome, target.title, this.deps.queue.isPaused(target.id), why) + sendNotes(send, auto, relation) + guidelines
   }
 
   private announce({ from, target, title, heldId }: ConfirmedSend, sendId: string, outcome: SendOutcome, skipped: ReturnType<typeof skipMark>): void {
     const { usage, sessionStore, answeredQuestions } = this.deps.ports
     usage?.count('message.sent')
     const agentSessionId = heldId && sessionStore.getSession(from.id)?.agentSessionId
-    if (agentSessionId) answeredQuestions?.record(agentSessionId, { sendId, outcome, at: Date.now() })
+    if (agentSessionId) answeredQuestions?.record(agentSessionId, { sendId, targetId: target.id, targetTitle: target.title, outcome, at: Date.now() })
     this.deps.emit({
       type: 'message.sent',
       sessionId: from.id,
+      targetId: target.id,
       targetTitle: target.title,
       outcome,
       sendId,
@@ -216,7 +218,7 @@ export class SendResolver {
     const outcome = queued ? this.waiting(target.id, 'queue') : 'started'
     this.announce(send, send.heldId ?? randomUUID(), outcome, skipMark(auto, 'parent'))
     const said = queued ? outcomeSaid(outcome, target.title, this.deps.queue.isPaused(target.id), why) : `Delivered to "${target.title}".`
-    return said + skipNote(auto, 'parent')
+    return said + sendNotes(send, auto, 'parent')
   }
 
   private async deliver(target: Session, msg: Omit<QueuedMessage, 'seq'>, delivery: SendDelivery, unavailable: string | undefined): Promise<Delivered> {

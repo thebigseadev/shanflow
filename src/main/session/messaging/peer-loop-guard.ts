@@ -6,6 +6,7 @@ export const MAX_SENDS_PER_TARGET_PER_TURN = 5
 export class PeerLoopGuard {
   private readonly hops = new Map<string, number>()
   private readonly turnSends = new Map<string, Map<string, number>>()
+  private readonly turnSenders = new Map<string, Set<string>>()
 
   public constructor(private readonly setLimit: () => number | undefined = () => undefined) {}
 
@@ -41,17 +42,24 @@ export class PeerLoopGuard {
     this.turnSends.delete(sessionId)
   }
 
-  public onPeerDelivered(recipient: string, hops: number, steered: boolean): void {
+  public onPeerDelivered(recipient: string, hops: number, steered: boolean, fromId?: string): void {
     this.hops.set(recipient, steered ? Math.max(this.hops.get(recipient) ?? 0, hops) : hops)
+    if (fromId) this.turnSenders.set(recipient, (this.turnSenders.get(recipient) ?? new Set<string>()).add(fromId))
+  }
+
+  public heardFrom(sessionId: string, fromId: string): boolean {
+    return this.turnSenders.get(sessionId)?.has(fromId) === true
   }
 
   public onTurnEnded(sessionId: string): void {
     this.turnSends.delete(sessionId)
+    this.turnSenders.delete(sessionId)
   }
 
   public dropSession(sessionId: string): void {
     this.hops.delete(sessionId)
     this.turnSends.delete(sessionId)
+    this.turnSenders.delete(sessionId)
   }
 
   public hint(hops: number): string | undefined {

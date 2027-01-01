@@ -20,6 +20,8 @@ export function wireCrashMessage(a: CrashAnswers): void {
   answers = a
 }
 
+export const workRunning = (): boolean => answers.workRunning()
+
 export const askingAfterCrashes = (): boolean => asking
 
 function parentOf(win: BrowserWindow, working: boolean): BrowserWindow | undefined {

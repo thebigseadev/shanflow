@@ -224,7 +224,7 @@ export class ThreadOpener {
   }
 
   public shape(handle: CodexServerHandle): string {
-    return JSON.stringify([this.params.cwd, this.limit(handle) ?? null, this.params.chromeExtension === true, this.params.nextStepsOff === true, this.params.board === true, this.params.sessionMap === true, this.folderTrusted])
+    return JSON.stringify([this.params.cwd, this.limit(handle) ?? null, this.params.chromeExtension === true, this.params.nextStepsOff === true, this.params.board === true, !!this.params.sessionMap, this.folderTrusted])
   }
 
   public limit(handle: CodexServerHandle): number | undefined {

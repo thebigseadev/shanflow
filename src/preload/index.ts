@@ -47,6 +47,7 @@ const api: { [K in CommandName]: BridgeFn<K> } & PreloadNonCommand = {
   folderQuestion: folderQuestionOn(process.env),
   pathForFile: (file: File) => webUtils.getPathForFile(file),
   rendererReady: command('rendererReady'),
+  windowFailed: command('windowFailed'),
   confirmQuit: command('confirmQuit'),
   dismissQuit: command('dismissQuit'),
   quitProcesses: command('quitProcesses'),

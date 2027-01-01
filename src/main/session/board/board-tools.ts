@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { z, type ZodRawShape } from 'zod'
-import type { Board, BoardActor, BoardItem, BoardTopic, Session } from '@shared/protocol'
+import type { Board, BoardItem, BoardTopic, Session } from '@shared/protocol'
 import { boardItemByNumber, boardItemState, boardOpenItems, sameBoardActor, sameName } from '@shared/board/board-read'
 import { boardRefusal } from '@shared/board/board-refusals'
 import type { AppToolServer, SessionStore } from '../../ports'
 import { BOARD_SERVER } from '../../app-mcp-names'
 import type { BoardCoreRef } from './board-core'
+import { BoardReads } from './board-reads'
 import { boardStageIdOf, boardTypeIdOf, type BoardCaller } from './board-tool-call'
 import {
   BOARD_TOOLS, CREATE_SHAPE, FINISH_SHAPE, LIST_SHAPE, OPEN_SHAPE, READ_SHAPE, REVIEW_SHAPE, SET_TOPIC_SHAPE, TOPICS_SHAPE, UPDATE_SHAPE,
@@ -67,11 +68,13 @@ const BOARD_TOOL_CALLS: Record<BoardToolName, BoardToolCall> = {
       boardListText(board, boardOpenItems(board).filter((item) => (!topic || item.topicId === topic.id) && filters.every((f) => f(item))))
     return a.topic === undefined ? list() : withBoardTopic(board, a.topic, list)
   }),
-  board_read: withArgs('board_read', READ_SHAPE, ({ core, projectId }, a) => {
+  board_read: withArgs('board_read', READ_SHAPE, ({ core, projectId, sessionId, reads }, a) => {
     const board = core.get(projectId)
     const item = boardItemByNumber(board, a.number)
     if (!item) return boardRefusal('no_such_item', `#${a.number}`).message
-    return boardReadText(board, item, core.history(projectId, item.id), core.images(projectId, item.number))
+    const history = core.history(projectId, item.id)
+    reads.saw(item.id, sessionId, history)
+    return boardReadText(board, item, history, core.images(projectId, item.number))
   }),
   board_create: withArgs('board_create', CREATE_SHAPE, createReply),
   board_update: withArgs('board_update', UPDATE_SHAPE, updateReply),
@@ -86,6 +89,8 @@ const BOARD_TOOL_CALLS: Record<BoardToolName, BoardToolCall> = {
 const isBoardToolName = (tool: string): tool is BoardToolName => Object.hasOwn(BOARD_TOOL_CALLS, tool)
 
 class BoardTools {
+  private readonly reads = new BoardReads()
+
   public constructor(private readonly deps: BoardToolDeps) {}
 
   public call(origin: string, tool: string, args: Record<string, unknown>): string {
@@ -94,11 +99,11 @@ class BoardTools {
     if (!core || !session) return UNAVAILABLE
     if (!core.isOn(session.projectId)) return boardRefusal('board_off').message
     if (!isBoardToolName(tool)) return `Error: unknown tool "${tool}" on ${BOARD_SERVER}.`
-    const actor: BoardActor = { kind: 'session', sessionId: session.id, name: session.title }
+    const actor = { kind: 'session' as const, sessionId: session.id, name: session.title }
     const { projectId } = session
     const projectSessions = (): Session[] => this.deps.sessions.listSessions().filter((s) => s.projectId === projectId)
     const submitted = (itemNumber: number): void => this.deps.waits?.start(session.id, projectId, itemNumber)
-    return BOARD_TOOL_CALLS[tool]({ core, projectId, sessionId: session.id, actor, projectSessions, submitted }, args)
+    return BOARD_TOOL_CALLS[tool]({ core, projectId, sessionId: session.id, actor, reads: this.reads, projectSessions, submitted }, args)
   }
 }
 

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ReactNode } from 'react'
 import type { InAppPlacement, ToolScope, ToolWindowTool } from '@shared/protocol'
+import { ErrorBoundary } from '../components/ErrorBoundary'
 import { SurfaceHead, type SurfaceHeadBack } from '../components/lib/placement/SurfaceHead'
 import type { PlacementWaiting } from '../components/lib/placement/PlacementSwitcher'
 import type { PlacementMode } from '../components/lib/placement/mode'
@@ -50,10 +51,23 @@ export function ToolWindowFrame({
     if (beforeBack) void beforeBack().then(place)
     else place()
   }
+  const control = {
+    dock: true,
+    placement: 'window' as const,
+    allowedModes: [...offered, 'window' as const],
+    onPlacement: toMain,
+    switcherLabel: t('files.toolPlacement', { tool: name })
+  }
+  const failed = (message: ReactNode): React.JSX.Element => (
+    <div className="tw-frame" data-tool={tool}>
+      <SurfaceHead {...control} title={<span className="tw-title">{name}</span>} />
+      <div className="tw-body">{message}</div>
+    </div>
+  )
   const main = (
     <>
       <SurfaceHead
-        dock
+        {...control}
         title={
           <>
             {lead}
@@ -61,26 +75,24 @@ export function ToolWindowFrame({
           </>
         }
         actions={actions}
-        placement="window"
-        allowedModes={[...offered, 'window']}
-        onPlacement={toMain}
         back={back}
-        switcherLabel={t('files.toolPlacement', { tool: name })}
         waiting={waiting}
       />
       <div className="tw-body">{children}</div>
     </>
   )
   return (
-    <div className={aside ? 'tw-frame has-aside' : 'tw-frame'} data-tool={tool}>
-      {aside === undefined ? (
-        main
-      ) : (
-        <>
-          {aside && <div className="tw-aside">{aside}</div>}
-          <div className="tw-main">{main}</div>
-        </>
-      )}
-    </div>
+    <ErrorBoundary frame={failed}>
+      <div className={aside ? 'tw-frame has-aside' : 'tw-frame'} data-tool={tool}>
+        {aside === undefined ? (
+          main
+        ) : (
+          <>
+            {aside && <div className="tw-aside">{aside}</div>}
+            <div className="tw-main">{main}</div>
+          </>
+        )}
+      </div>
+    </ErrorBoundary>
   )
 }

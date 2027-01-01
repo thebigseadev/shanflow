@@ -10,13 +10,13 @@ export class GuidedCodexThreadsStore {
 
   public add(threadId: string): void {
     this.persist.data.guidedCodexThreads = [...(this.persist.data.guidedCodexThreads ?? []), threadId]
-    this.persist.flush()
+    this.persist.saveValue('guidedCodexThreads')
   }
 
   public delete(threadId: string): void {
     const held = this.persist.data.guidedCodexThreads
     if (!held?.includes(threadId)) return
     this.persist.data.guidedCodexThreads = held.filter((id) => id !== threadId)
-    this.persist.flush()
+    this.persist.saveValue('guidedCodexThreads')
   }
 }

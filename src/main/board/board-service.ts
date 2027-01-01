@@ -61,7 +61,7 @@ export class BoardService {
     if (ruling.change.kind === 'removed') this.deps.store.deleteImages(projectId, ruling.change.itemId)
     const files = answers ? this.imageFiles(projectId, answers.id, images) : []
     const told = ruling.reviewEnded && this.deps.onReviewEnded?.(projectId, ruling.reviewEnded, files)
-    const lines = told ? ruling.lines.map((line) => ({ ...line, action: `${line.action} · told ${told}` })) : ruling.lines
+    const lines = told ? ruling.lines.map((line, i) => (i === 0 ? { ...line, action: `${line.action} · told ${told}` } : line)) : ruling.lines
     if (lines.length > 0) this.deps.store.appendHistory(projectId, lines)
     this.deps.emit({ type: 'board.changed', projectId, change: ruling.change })
     return ruling.itemNumber === undefined ? { ok: true } : { ok: true, itemNumber: ruling.itemNumber }

@@ -4,9 +4,10 @@ import createCheckWorker from './check-worker?nodeWorker'
 import { WorkerDiagramValidator } from './worker-validator'
 
 const WORKER_HEAP_MB = 256
+const WORKER_YOUNG_MB = 8
 
 export function createDiagramValidator(): WorkerDiagramValidator {
   return new WorkerDiagramValidator(() =>
-    createCheckWorker({ resourceLimits: { maxOldGenerationSizeMb: WORKER_HEAP_MB } })
+    createCheckWorker({ resourceLimits: { maxOldGenerationSizeMb: WORKER_HEAP_MB, maxYoungGenerationSizeMb: WORKER_YOUNG_MB } })
   )
 }

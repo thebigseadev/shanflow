@@ -89,15 +89,28 @@
   color: var(--text-2);
 }
 .bdi-instage {
+  display: inline-flex;
+  align-items: center;
   flex: none;
   max-width: 60%;
   margin-left: auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text-2);
 }
-.bdi-instage > span {
+.bdi-traits > button.bdi-instage {
+  max-width: calc(60% + 26px);
+  min-height: 24px;
+  margin-right: -4px;
+  padding: 0 4px;
+  font-weight: var(--fw-regular);
+  color: var(--text-2);
+}
+.bdi-inname {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bdi-inname > span {
   color: var(--text);
 }
 @container bdi (max-width: 24.22em) {

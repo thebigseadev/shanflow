@@ -17,6 +17,7 @@ export interface SessionMapGuideline {
   from: string
   to: string
   words: string
+  description?: string | undefined
   madeAt: number
   by: SessionMapAuthor
   saidAt: number
@@ -32,11 +33,18 @@ export interface SessionMap {
 export type SessionMapCommand =
   | { op: 'place'; boxes: SessionMapBox[] }
   | { op: 'take_off'; sessionId: string }
-  | { op: 'guide'; from: string; to: string; words: string }
+  | { op: 'guide'; from: string; to: string; words?: string | undefined; description?: string | undefined }
   | { op: 'unguide'; from: string; to: string }
   | { op: 'mark_dispatcher'; sessionId: string | null }
 
-export type SessionMapRefusalReason = 'no_such_session' | 'nested' | 'same_session' | 'needs_words' | 'too_long' | 'nothing_to_undo'
+export type SessionMapRefusalReason =
+  | 'no_such_session'
+  | 'nested'
+  | 'same_session'
+  | 'needs_words'
+  | 'too_long'
+  | 'description_too_long'
+  | 'nothing_to_undo'
 
 export type SessionMapResult = { ok: true; map: SessionMap } | { ok: false; reason: SessionMapRefusalReason }
 

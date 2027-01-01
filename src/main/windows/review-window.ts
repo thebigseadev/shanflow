@@ -14,6 +14,7 @@ import {
 } from './window-shared'
 import { forwardAppChords } from '../menu/forward-app-chords'
 import { viewerWindowClosed, viewerWindowOpened, viewerWindowShows } from './viewer-windows'
+import { logPanelWindow } from './renderer-log'
 import { keepViewerFrame, viewerFrame } from './viewer-frames'
 
 let reviewWindow: BrowserWindow | null = null
@@ -67,6 +68,7 @@ function createReviewWindow(): void {
   })
 
   openLinksExternally(reviewWindow.webContents)
+  logPanelWindow(reviewWindow.webContents)
 
   if (isDev) {
     reviewWindow.loadURL(`${process.env['ELECTRON_RENDERER_URL']}/review.html`)
@@ -179,8 +181,8 @@ export async function openReviewWindow(sessionId: string, file?: string, carry?:
 }
 
 export function markReviewWindowReady(): void {
+  const p = pendingReviewSnapshot ?? (reviewReady ? lastReviewChanges : null)
   reviewReady = true
-  const p = pendingReviewSnapshot
   if (p && reviewWindow && !reviewWindow.webContents.isDestroyed() && p.sessionId === reviewSessionId) {
     reviewWindow.webContents.send(CHANNELS.reviewChanges, p)
   }

@@ -12,7 +12,6 @@ import { appChannel } from './boot/app-channel'
 import { claudeSignInCounter, wireAnalytics } from './boot/analytics-wiring'
 import { UsageEventTap } from './analytics/usage-event-tap'
 import { signedInOnce } from './analytics/signed-in'
-import { SmartRunStore } from './smart-run/smart-run-store'
 import { resolveLoginShellEnv } from './boot/shell-env'
 import { countEngineAuth, wireEngineAuthEvents, wireEngineEvents, wireMcpRosterEvents } from './boot/engine-events'
 import { externalEngines, limitFeed } from './ports'
@@ -76,6 +75,7 @@ const nearLimit = wireNearLimit(ports, emit, ports.planUsage)
 const analytics = wireAnalytics(ports.analytics)
 ports.usage = analytics
 const updates = wireUpdates(ports.machine, emit, analytics, {
+  skipped: ports.stores.skippedUpdate,
   automatic: () => ports.settings.getSettings().updateAutomatically !== false,
   onManifest: (manifest) => ports.codexEngine?.releaseManifest?.(manifest)
 })
@@ -114,7 +114,7 @@ manager.start()
 const schedules = wireSchedules({ ports, manager, emit, open: showSession, modelSupported: isSupportedModel })
 
 const smartRuns = new SmartRunManager(
-  new SmartRunStore(join(app.getPath('userData'), 'smart-runs.json')),
+  ports.stores.smartRuns,
   {
     emit: (e) => {
       emit(e)
@@ -288,7 +288,6 @@ const lifecycle = registerAppLifecycle({
     stopLocalHistory: () => localHistory.stopAll(),
     disposeTerminals: () => terminalManager.disposeAll(),
     disposeSmartRuns: () => smartRuns.disposeAll(),
-    flushTimelineGloss: () => ports.timeline.flushGlossWrites?.(),
     shutdownProviders: () => ports.providers.shutdown()
   }
 })

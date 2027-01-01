@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { BoardReviewNote, InboundDelivery } from '@shared/protocol'
+import { asSessionId, type BoardReviewNote, type InboundDelivery, type MessageProvenance } from '@shared/protocol'
 
 export interface PeerFrame {
   name: string
   project?: string
+  id?: string
   title?: string
   needsResponse?: boolean
   delivery?: InboundDelivery
@@ -99,6 +100,12 @@ function parseBoardReviewPrompt(prompt: string): PeerFrame | null {
   }
 }
 
+export const peerFrom = ({ name, project, id }: PeerFrame): MessageProvenance => ({
+  title: name,
+  project: project ?? '',
+  ...(id ? { id: asSessionId(id) } : {})
+})
+
 export function parseInjectPrompt(prompt: string): PeerFrame | null {
   if (prompt.startsWith(BOARD_HEAD)) return parseBoardReviewPrompt(prompt)
   if (!prompt.startsWith(`${HEAD}\n\n`)) return null
@@ -112,7 +119,7 @@ export function parseInjectPrompt(prompt: string): PeerFrame | null {
   }
   const nl = rest.indexOf('\n')
   if (nl < 0) return null
-  const from = /^From "(.*)"(?: \((.*)\))?(?:, session id \S+)?:$/.exec(rest.slice(0, nl))
+  const from = /^From "(.*)"(?: \((.*)\))?(?:, session id (\S+))?:$/.exec(rest.slice(0, nl))
   if (!from) return null
   let body = rest.slice(nl + 1)
   let needsResponse: boolean | undefined
@@ -127,6 +134,7 @@ export function parseInjectPrompt(prompt: string): PeerFrame | null {
   return {
     name: from[1] ?? '',
     ...(from[2] ? { project: from[2] } : {}),
+    ...(from[3] ? { id: from[3] } : {}),
     ...(title ? { title } : {}),
     ...(needsResponse !== undefined ? { needsResponse } : {}),
     ...(delivery ? { delivery } : {}),

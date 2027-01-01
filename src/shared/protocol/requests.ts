@@ -19,9 +19,11 @@ export interface CreatedRequest {
 
 export type OpenRequest = Pick<CreatedRequest, 'url' | 'host' | 'number' | 'title' | 'state'>
 
+type Hostname = string
+
 export interface CreatedRequests {
   requests: CreatedRequest[]
-  unread: Partial<Record<RequestHost, RequestsUnread | undefined>>
+  unread: Record<Hostname, RequestsUnread | undefined>
 }
 
 export type RequestScope = { sessionId: string } | { projectId: string }
@@ -31,11 +33,17 @@ export interface RequestsHome {
   url: string
 }
 
+export interface SignedOutHost {
+  host: RequestHost
+  hostname: string
+}
+
 export interface RequestsApi {
   listRequests(): Promise<CreatedRequests>
   refreshRequests(scope: RequestScope): Promise<void>
   requestsHome(projectId: string): Promise<RequestsHome | null>
   openRequest(sessionId: string): Promise<OpenRequest | null>
+  branchSignedOut(sessionId: string): Promise<SignedOutHost | null>
 }
 
 export type RequestsEvent = { type: 'requests.changed' } & CreatedRequests

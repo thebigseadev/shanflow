@@ -9,18 +9,28 @@ export function frame(msg: unknown): Buffer {
 }
 
 export class FrameReader {
-  private buf: Buffer = Buffer.alloc(0)
+  private chunks: Buffer[] = []
+  private held = 0
+  private needed = 4
 
   public push(chunk: Buffer): unknown[] {
-    this.buf = this.buf.length === 0 ? chunk : Buffer.concat([this.buf, chunk])
+    this.chunks.push(chunk)
+    this.held += chunk.length
+    if (this.held < this.needed) return []
+    let buf = this.chunks.length === 1 ? chunk : Buffer.concat(this.chunks)
     const out: unknown[] = []
-    while (this.buf.length >= 4) {
-      const len = this.buf.readUInt32LE(0)
+    this.needed = 4
+    while (buf.length >= 4) {
+      const len = buf.readUInt32LE(0)
       if (len > MAX_FRAME) throw new Error(`frame of ${len} bytes`)
-      if (this.buf.length < 4 + len) break
-      out.push(parseJson(this.buf.subarray(4, 4 + len).toString('utf8')))
-      this.buf = this.buf.subarray(4 + len)
+      this.needed = 4 + len
+      if (buf.length < this.needed) break
+      out.push(parseJson(buf.subarray(4, this.needed).toString('utf8')))
+      buf = buf.subarray(this.needed)
+      this.needed = 4
     }
+    this.chunks = [buf]
+    this.held = buf.length
     return out
   }
 }

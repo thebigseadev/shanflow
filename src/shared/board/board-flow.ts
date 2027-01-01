@@ -24,6 +24,7 @@ import {
   thenApply,
   withAnyItem,
   withOpenItem,
+  withoutMoveSkips,
   type BoardRuling,
   type BoardStep
 } from './board-step'
@@ -65,7 +66,7 @@ export function moveBoardItemBack(step: BoardStep, command: Command<'move_back'>
     if (boardStageIndex(step.board, toStageId) > boardStageIndex(step.board, item.stageId)) return refuseBoard('not_earlier')
     const comment = command.reason.trim()
     const sentBack = [...boardStageRecord(item, toStageId).sentBack, { by: step.actor, comment, at: step.context.at }]
-    const reopened = patchStageRecord(unfinishedFrom(step, item, toStageId), toStageId, { skipped: undefined, sentBack })
+    const reopened = patchStageRecord(unfinishedFrom(step, withoutMoveSkips(step.board, item, toStageId), toStageId), toStageId, { skipped: undefined, sentBack })
     const moved = { ...reopened, stageId: toStageId, status: 'todo' as const, holder: undefined, ...BOARD_UNBLOCKED }
     return itemApplied(step, moved, [historyLine(step, item, `Moved back to ${boardStageName(step.board, toStageId)}`, comment)])
   })
@@ -122,10 +123,12 @@ function finishStage(step: BoardStep, item: BoardItem, outputs: readonly BoardOu
   return itemApplied(step, next, [historyLine(step, item, action)])
 }
 
-function moveBack(step: BoardStep, item: BoardItem, stageId: string): BoardRuling {
+export function moveBack(step: BoardStep, item: BoardItem, stageId: string): BoardRuling {
   const cleared = { ...UNFINISHED, skipped: undefined, movedBack: true }
-  const reopened = { ...patchStageRecord(item, stageId, cleared), stageId, status: 'in_progress' as const, ...BOARD_UNBLOCKED }
-  return itemApplied(step, reopened, [historyLine(step, item, `Moved back to ${boardStageName(step.board, stageId)}`)])
+  const again = patchStageRecord(withoutMoveSkips(step.board, item, stageId), stageId, cleared)
+  const reopened = { ...again, stageId, status: 'in_progress' as const, closed: undefined, hold: undefined, ...BOARD_UNBLOCKED }
+  const action = item.closed ? 'Reopened in' : 'Moved back to'
+  return itemApplied(step, reopened, [historyLine(step, item, `${action} ${boardStageName(step.board, stageId)}`)])
 }
 
 function unfinishedFrom(step: BoardStep, item: BoardItem, stageId: string): BoardItem {
@@ -144,7 +147,7 @@ function moveForward(step: BoardStep, item: BoardItem, command: Command<'move'>)
   return inReview ? thenApply(finished, (board) => approveBoardItemByMove({ ...step, board }, inReview)) : finished
 }
 
-function unusedStageRefusal(step: BoardStep, item: BoardItem, stageId: string): BoardRuling | undefined {
+export function unusedStageRefusal(step: BoardStep, item: BoardItem, stageId: string): BoardRuling | undefined {
   if (boardStageIndex(step.board, stageId) < 0) return refuseBoard('no_such_stage')
   return boardStagesForItem(step.board, item).some((s) => s.id === stageId) ? undefined : refuseBoard('stage_not_used')
 }

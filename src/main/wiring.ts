@@ -16,15 +16,7 @@ import { shownStorePages } from './browser/chrome/store-pages'
 import { registeredProjects } from './browser/chrome/host-registration'
 import { browserHostRun } from './boot/browser-host-run'
 import { shippedFolder } from './platform/shipped-folder'
-import { createStores, type Stores } from './store/store'
-import { ChatStore } from './store/chat-store'
-import { unsentStores } from './store/unsent-stores'
-import { NestRecordsStore } from './store/nest-records'
-import { AsideRecordsStore } from './store/aside-records'
-import { SideChatSpendStore } from './store/side-chat-spend-store'
-import { ScheduleJsonStore } from './store/schedule-store'
-import { projectToolStores } from './store/project-tool-stores'
-import { importLegacyChats } from './store/chat-legacy-import'
+import { openStores, type AppStores } from './store/open-stores'
 import { createStagingService } from './attachments/staging'
 import {
   testMcpServer,
@@ -56,7 +48,6 @@ export { withPhase3 } from './boot/phone-phase3-wiring'
 export { wireDictation } from './dictation/wiring'
 import { ElectronToolWindowHost } from './windows/electron-tool-window-host'
 import { wireTerminalWindowKeys } from './windows/terminal-window-keys'
-import { JsonToolWindowFrames } from './store/tool-window-frames'
 import { wireEngines } from './wiring-engines'
 import {
   discoverSessions,
@@ -93,7 +84,6 @@ import * as vcs from './vcs/vcs'
 import * as pr from './vcs/pr'
 import * as vcsPush from './vcs/push'
 import { ignorePaths } from './vcs/gitignore'
-import { TimelineStore } from './store/timeline-store'
 import { runningAgentSessionIds, SESSIONS_DIR } from './presence'
 import { listPalette, skillNames, userSkills } from './composer/composer-sources'
 import { searchFiles, listDir, filterFiles, invalidateFileCaches } from './composer/composer-files'
@@ -123,12 +113,11 @@ export type AppPorts = Ports & {
   machine: MachineIdentity
   analytics: AnalyticsPorts
   systemLanguages: SystemLanguages
+  stores: AppStores
 }
 
 export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppPorts {
-  const stores = createStores()
-  const chatRoot = join(app.getPath('userData'), 'chat')
-  void importLegacyChats(chatRoot, stores.projects.listProjects().map((p) => p.path))
+  const stores = openStores()
   persistTranscriptScans(join(app.getPath('userData'), 'transcript-scan.json'))
   app.on('will-quit', flushTranscriptScans)
   setTimeout(() => {
@@ -170,7 +159,7 @@ export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppP
   const providerKeys = createProviderKeys()
   const engines = wireEngines({ stores, appTools, claudeTranscripts, planUsage, resolveEnv })
   const machine = new PlatformMachineIdentity(app.getPath('userData'))
-  const chromeExtension = chromeExtensionPort()
+  const chromeExtension = chromeExtensionPort(stores)
   return {
     sessionStore: stores.sessions,
     projectStore: registeredProjects(stores.projects, stores.settings, { ...browserHostRun(), bridge: chromeExtension }),
@@ -194,7 +183,7 @@ export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppP
       authWithoutConnectors: claudeAuthWithoutConnectors,
       claudeAiSignedIn, claudeLogin, offersFastMode
     },
-    timeline: new TimelineStore(join(app.getPath('userData'), 'timeline')),
+    timeline: stores.timeline,
     ...engines.ports,
     diagramValidator: createDiagramValidator(),
     workflowScript: executeWorkflow,
@@ -205,13 +194,15 @@ export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppP
       decide: (projectPath, name, decision) => { writeMcpjsonDecision(projectPath, name, decision); if (decision === 'approve') acceptShippedServer(projectPath, name) }
     },
     urlOpener: electronUrlOpener,
-    chatStore: new ChatStore(chatRoot),
-    ...unsentStores(app.getPath('userData')),
-    nestRecords: new NestRecordsStore(join(app.getPath('userData'), 'nest-records')),
-    asideRecords: new AsideRecordsStore(join(app.getPath('userData'), 'asides')),
-    sideChatSpend: new SideChatSpendStore(join(app.getPath('userData'), 'asides', 'spend.jsonl')),
-    schedules: new ScheduleJsonStore(join(app.getPath('userData'), 'scheduled-tasks.json')),
-    ...projectToolStores(app.getPath('userData'), (id) => stores.projects.getProject(id)?.path),
+    chatStore: stores.chat,
+    queues: stores.queues,
+    drafts: stores.drafts,
+    nestRecords: stores.nestRecords,
+    asideRecords: stores.asideRecords,
+    sideChatSpend: stores.sideChatSpend,
+    schedules: stores.schedules,
+    boards: stores.boards,
+    sessionMaps: stores.sessionMaps,
     interrupted: { record: recordInterruptedPartial, delete: deleteInterruptedPartials, copy: copyInterruptedPartials },
     answeredQuestions: { record: recordAnsweredQuestion, delete: deleteAnsweredQuestions, copy: copyAnsweredQuestions },
     changes: { getChanges, gitBranch, gitElsewhere, listBranches, getBranchChanges, gitLog, commitsNamed, commitChanges, branchTipChanges, fileLog, listBranchesAt, diffFileWithBranch, currentText, fileAtRef },
@@ -243,7 +234,8 @@ export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppP
     providers: createProviderManager(stores, providerKeys, watchEngineProcesses),
     machine,
     analytics: analyticsAdapters(app.getPath('userData'), __API_URL__, machine),
-    systemLanguages: electronSystemLanguages
+    systemLanguages: electronSystemLanguages,
+    stores
   }
 }
 
@@ -254,13 +246,13 @@ function computerPorts(): Pick<Ports, 'computer' | 'computerHost'> {
   return { computer, computerHost: electronComputerHost() }
 }
 
-function chromeExtensionPort(): ChromeBridge {
-  const bridge = openChromeBridge(browserHostRun(), shippedFolder('chrome-extension'), shownStorePages())
+function chromeExtensionPort({ browserExtension }: AppStores): ChromeBridge {
+  const bridge = openChromeBridge(browserHostRun(), shippedFolder('chrome-extension'), shownStorePages(), browserExtension)
   app.on('will-quit', () => void bridge.stop())
   return bridge
 }
 
-function browserPorts(stores: Stores): { browser: BrowserPort; browserHost: BrowserEmbedder; savedSites: SavedSites } {
+function browserPorts(stores: AppStores): { browser: BrowserPort; browserHost: BrowserEmbedder; savedSites: SavedSites } {
   const keep = new ProjectKeepCookies(stores.projects, stores.settings)
   const browserHost = new ElectronGuestHost(keep)
   const savedSites = new ProjectSavedSites(stores.browserSites, stores.sessions)
@@ -273,12 +265,12 @@ function browserPorts(stores: Stores): { browser: BrowserPort; browserHost: Brow
 }
 
 export function toolWindowPorts(
-  { browser, browserHost }: Pick<AppPorts, 'browser' | 'browserHost'>,
+  { browser, browserHost, stores }: Pick<AppPorts, 'browser' | 'browserHost' | 'stores'>,
   hooks: ToolWindowPorts['hooks'] = {}
 ): ToolWindowPorts {
   return {
     host: new ElectronToolWindowHost({ browser: browserWindowOptions(browser, browserHost), terminal: { wire: wireTerminalWindowKeys } }),
-    frames: new JsonToolWindowFrames(app.getPath('userData')),
+    frames: stores.toolWindowFrames,
     hooks: { browser: browserToolHooks(browser, browserHost), ...hooks }
   }
 }

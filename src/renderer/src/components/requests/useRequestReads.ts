@@ -1,13 +1,16 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useEffect } from 'react'
-import type { RequestScope } from '@shared/protocol'
+import { useCallback, useEffect } from 'react'
 
-export function useRequestReads(kind: 'session' | 'project', id: string): void {
+export function useReads(read: () => void): void {
   useEffect(() => {
-    const scope: RequestScope = kind === 'session' ? { sessionId: id } : { projectId: id }
-    const read = (): void => void window.api.refreshRequests(scope)
     read()
     window.addEventListener('focus', read)
     return () => window.removeEventListener('focus', read)
-  }, [kind, id])
+  }, [read])
+}
+
+export function useRequestReads(kind: 'session' | 'project', id: string): () => void {
+  const read = useCallback((): void => void window.api.refreshRequests(kind === 'session' ? { sessionId: id } : { projectId: id }), [kind, id])
+  useReads(read)
+  return read
 }

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useCallback, type ReactNode } from 'react'
+import { ErrorBoundary } from '../components/ErrorBoundary'
 import { MaximizeButton } from '../components/lib/placement/MaximizeButton'
 import { SplitLayout, useListSplit, type ListStop } from '../components/lib/placement/ListStop'
 import { useListToggle } from '../components/lib/placement/ListToggle'
@@ -61,7 +62,7 @@ export function WindowFrame({ past, branch, shown, head, onPlacement, list, read
               onPlacement={onPlacement}
               switcherLabel={t('review.changes.placement')}
             />
-            {panel}
+            <ErrorBoundary>{panel}</ErrorBoundary>
           </>
         }
         item={
@@ -74,7 +75,7 @@ export function WindowFrame({ past, branch, shown, head, onPlacement, list, read
               onPlacement={onPlacement}
               lead={stop.beside ? undefined : lt.toggle}
             />
-            {reader(stop)}
+            <ErrorBoundary of={shown}>{reader(stop)}</ErrorBoundary>
             {!stop.beside && lt.slide}
           </div>
         }

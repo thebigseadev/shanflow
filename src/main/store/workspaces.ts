@@ -11,6 +11,7 @@ import {
   type WorkspaceId,
   type WorkspaceTabs
 } from '@shared/protocol'
+import { dropRows } from './row-keys'
 import { nextWorkspaceColor, normalizeTabs } from './store-migration'
 import type { Persistence } from './store'
 
@@ -36,7 +37,7 @@ export class WorkspacesStore {
   public saveWorkspaceTabs(tabs: WorkspaceTabs): void {
     this.data.workspaceTabs = tabs
     normalizeTabs(this.data)
-    this.persist.flush()
+    this.persist.saveValue('workspaceTabs')
   }
 
   public createWorkspace(name: string): Workspace {
@@ -48,7 +49,7 @@ export class WorkspacesStore {
       schemaVersion: SCHEMA_VERSION
     }
     this.data.workspaces.push(ws)
-    this.persist.flush()
+    this.persist.save('workspaces', ws.id)
     return ws
   }
 
@@ -56,26 +57,26 @@ export class WorkspacesStore {
     const ws = this.data.workspaces.find((w) => w.id === workspaceId)
     if (!ws) return
     ws.name = name.trim() || ws.name
-    this.persist.flush()
+    this.persist.save('workspaces', ws.id)
   }
 
   public setWorkspaceColor(workspaceId: string, color: WorkspaceColor): void {
     const ws = this.data.workspaces.find((w) => w.id === workspaceId)
     if (!ws || !WORKSPACE_COLORS.includes(color)) return
     ws.color = color
-    this.persist.flush()
+    this.persist.save('workspaces', ws.id)
   }
 
   public saveProjectOrder(workspaceId: string, projectIds: ProjectId[]): void {
     const ws = this.data.workspaces.find((w) => w.id === workspaceId)
     if (!ws) return
     ws.projectOrder = projectIds
-    this.persist.flush()
+    this.persist.save('workspaces', ws.id)
   }
 
   public removeWorkspace(workspaceId: string): WorkspaceTabs {
     if (workspaceId === DEFAULT_WORKSPACE_ID) return this.getWorkspaceTabs()
-    this.data.workspaces = this.data.workspaces.filter((w) => w.id !== workspaceId)
+    dropRows(this.persist, 'workspaces', (w) => w.id === workspaceId)
     this.data.workspaceTabs.openIds = this.data.workspaceTabs.openIds.filter(
       (id) => id !== workspaceId
     )
@@ -83,7 +84,7 @@ export class WorkspacesStore {
       this.data.workspaceTabs.activeId = DEFAULT_WORKSPACE_ID
     }
     normalizeTabs(this.data)
-    this.persist.flush()
+    this.persist.saveValue('workspaceTabs')
     return this.getWorkspaceTabs()
   }
 
@@ -92,11 +93,12 @@ export class WorkspacesStore {
     if (!project || !this.data.workspaces.some((w) => w.id === workspaceId)) return
     if (project.workspaceId === workspaceId) return
     const left = this.data.workspaces.find((w) => w.id === project.workspaceId)
-    if (left?.projectOrder) left.projectOrder = left.projectOrder.filter((id) => id !== projectId)
+    if (left?.projectOrder) {
+      left.projectOrder = left.projectOrder.filter((id) => id !== projectId)
+      this.persist.save('workspaces', left.id)
+    }
     project.workspaceId = asWorkspaceId(workspaceId)
-    this.data.projectLinks = this.data.projectLinks.filter(
-      (l) => l.a !== projectId && l.b !== projectId
-    )
-    this.persist.flush()
+    this.persist.save('projects', projectId)
+    dropRows(this.persist, 'projectLinks', (l) => l.a === projectId || l.b === projectId)
   }
 }

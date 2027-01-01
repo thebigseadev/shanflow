@@ -40,10 +40,12 @@ export class CrossEngineFork {
       fork.agentSessionId = asAgentSessionId(carried.agentSessionId)
       const { turns, summary, omitted } = carried
       fork.carried = { engine: sessionEngine(source), sessionId: source.id, title: source.title, turns, summary, omitted }
+    }
+    this.ports.sessionStore.upsertSession(fork)
+    if (carried) {
       progress.stage = 'name'
       await this.ports.transcripts.renameAgentSession(carried.agentSessionId, fork.title, sessionRoot(fork))
     }
-    this.ports.sessionStore.upsertSession(fork)
     slog.info(
       `[${fork.id.slice(0, 8)}] forked ${source.id.slice(0, 8)} onto ${target} at ${anchor?.slice(0, 8) ?? 'its end'}: ` +
         (carried ? `${carried.turns} turns carried, ${carried.omitted} omitted` : 'nothing to carry (fresh session)')

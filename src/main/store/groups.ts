@@ -9,6 +9,7 @@ import {
   type GroupResult,
   type Project
 } from '@shared/protocol'
+import { dropRows } from './row-keys'
 import type { Persistence } from './store'
 
 const UNGROUPED = 'ungrouped'
@@ -47,7 +48,7 @@ export class GroupsStore {
       schemaVersion: SCHEMA_VERSION
     }
     this.data.groups.push(group)
-    this.persist.flush()
+    this.persist.save('groups', group.id)
     return { ok: true, group }
   }
 
@@ -59,23 +60,22 @@ export class GroupsStore {
     if (foldName(trimmed) === UNGROUPED) return { ok: false, reason: 'reserved' }
     if (this.nameTaken(group.projectId, trimmed, groupId)) return { ok: false, reason: 'duplicate' }
     group.name = trimmed
-    this.persist.flush()
+    this.persist.save('groups', group.id)
     return { ok: true, group }
   }
 
   public removeGroup(groupId: string): void {
-    this.data.groups = this.data.groups.filter((g) => g.id !== groupId)
-    for (const session of this.data.sessions) {
-      if (session.groupId === groupId) delete session.groupId
-    }
-    this.persist.flush()
+    dropRows(this.persist, 'groups', (g) => g.id === groupId)
+    const members = this.data.sessions.filter((s) => s.groupId === groupId)
+    for (const session of members) delete session.groupId
+    this.persist.save('sessions', ...members.map((s) => s.id))
   }
 
   public saveGroupOrder(projectId: string, orderedIds: string[]): Project | undefined {
     const project = this.data.projects.find((p) => p.id === projectId)
     if (!project) return undefined
     project.groupOrder = orderedIds
-    this.persist.flush()
+    this.persist.save('projects', projectId)
     return project
   }
 
@@ -84,14 +84,14 @@ export class GroupsStore {
     if (!session) return { ok: false, reason: 'missing' }
     if (groupId === null) {
       delete session.groupId
-      this.persist.flush()
+      this.persist.save('sessions', sessionId)
       return { ok: true }
     }
     const group = this.data.groups.find((g) => g.id === groupId)
     if (!group) return { ok: false, reason: 'missing' }
     if (group.projectId !== session.projectId) return { ok: false, reason: 'cross-project' }
     session.groupId = asGroupId(groupId)
-    this.persist.flush()
+    this.persist.save('sessions', sessionId)
     return { ok: true }
   }
 }

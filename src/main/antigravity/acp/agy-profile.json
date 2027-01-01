@@ -4,7 +4,7 @@
   "steer": { "reply": "with-turn", "lands": "fold" },
   "cancel": { "answersCancelled": true, "killsChildren": false },
   "resume": "resume",
-  "compact": { "viaCommand": true, "emitsUpdates": true },
+  "compact": { "viaCommand": true, "emitsUpdates": false },
   "usage": { "updates": true, "perTurnTokens": false },
   "mcpHttp": true,
   "nativePlan": false,

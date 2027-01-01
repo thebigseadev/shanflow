@@ -2,13 +2,16 @@
 import type { Board, BoardActor, BoardCommand, Session } from '@shared/protocol'
 import { boardActorName, boardItemByNumber, sameName } from '@shared/board/board-read'
 import type { BoardCore } from './board-core'
+import type { BoardReads } from './board-reads'
+import { boardWhereText } from './board-tool-text'
 import { boardStamp } from './board-user-text'
 
 export interface BoardCaller {
   core: BoardCore
   projectId: string
   sessionId: string
-  actor: BoardActor
+  actor: Extract<BoardActor, { kind: 'session' }>
+  reads: BoardReads
   projectSessions(): Session[]
   submitted(itemNumber: number): void
 }
@@ -35,9 +38,24 @@ function unopenedFilesText({ core, projectId, sessionId }: BoardCaller, command:
   return `The board can’t open ${unopened.join(', ')}, so nothing was changed. A file output must be a file inside the project or your session’s folder. Save it there and give that path.`
 }
 
+const ON_ITS_STAGE: ReadonlySet<BoardCommand['op']> = new Set<BoardCommand['op']>(['finish', 'ask_approval', 'skip', 'set_status'])
+
+function movedByUserText({ core, projectId, actor, reads }: BoardCaller, command: BoardCommand): string {
+  const board = core.get(projectId)
+  const item = 'itemNumber' in command && ON_ITS_STAGE.has(command.op) ? boardItemByNumber(board, command.itemNumber) : undefined
+  if (!item) return ''
+  const history = core.history(projectId, item.id)
+  const move = reads.unseenMove(item.id, actor, history)
+  if (!move) return ''
+  reads.saw(item.id, actor.sessionId, history)
+  const did = `#${item.number} wasn’t changed. You haven’t read it since the user changed it, ${boardStamp(move.at)}: ${move.action}.`
+  const now = `It is now ${boardWhereText(board, item)}.`
+  return item.closed ? `${did} ${now}` : `${did} ${now} If your update still fits, send it again.`
+}
+
 export function applyBoardTool(caller: BoardCaller, command: BoardCommand, reply: (board: Board, itemNumber: number) => string): string {
-  const unopened = unopenedFilesText(caller, command)
-  if (unopened) return unopened
+  const refused = movedByUserText(caller, command) || unopenedFilesText(caller, command)
+  if (refused) return refused
   const result = caller.core.apply(caller.actor, caller.projectId, command)
   if (!result.ok) return result.refusal.reason === 'on_hold' ? onHoldText(caller, command) : result.refusal.message
   return reply(caller.core.get(caller.projectId), result.itemNumber ?? 0)

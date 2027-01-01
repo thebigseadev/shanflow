@@ -9,7 +9,7 @@ import type { PromptLedgers } from '../ledger'
 import { historyFromSteps } from '../replay'
 import type { TurnRecords } from '../turn-records'
 import { importedEntries, type AgyImports } from './agy-imports'
-import { deleteConversation, type AcpHandoffs } from './handoff'
+import { deleteConversations, type AcpHandoffs } from './handoff'
 import type { AcpRecordStore } from './record'
 import { subAgentMeta, subAgentRuns, subAgentsRanOn, type SubAgentRunsOf } from './subagent-items'
 import type { StepFinal } from '../step-types'
@@ -121,7 +121,7 @@ export class AcpTranscripts implements ExternalTranscripts {
     const pending = imports?.pending(cid)
     const steps = pending ? (imports?.steps(cid, pending) ?? []) : this.steps(cid)
     const entries = pending ? importedEntries(steps) : ledgers.of(cid).entries()
-    return { steps, entries, parentAgyId: pending ?? record.load(cid).meta?.acpSessionId, cwd: ledgers.of(cid).cwd(), running: this.deps.running(cid) }
+    return { steps, entries, parentAgyId: pending ?? record.agyIdOf(cid), cwd: ledgers.of(cid).cwd(), running: this.deps.running(cid) }
   }
 
   public async latestUsage(agentSessionId: string): Promise<UsageSnapshot | null> {
@@ -136,7 +136,7 @@ export class AcpTranscripts implements ExternalTranscripts {
 
   public async delete(agentSessionId: string): Promise<boolean> {
     const cid = agyConversationId(agentSessionId)
-    for (const id of [cid, ...this.deps.ledgers.of(cid).earlier()]) deleteConversation(this.deps, id)
+    deleteConversations(this.deps, [cid, ...this.deps.ledgers.of(cid).earlier()])
     return true
   }
 }

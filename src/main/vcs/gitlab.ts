@@ -6,12 +6,13 @@ import { programPath } from '../platform/program-path'
 import { fromExists, saysExists } from './already-exists'
 import { runGit } from './git-run'
 import { parseRemoteUrl } from './push/remote-url'
-import { DIAG_TIMEOUT_MS, toolEnv } from './push/net-env'
-import { cached } from './push/gh'
+import { hostToolEnv } from './push/host-tool-env'
+import { DIAG_TIMEOUT_MS } from './push/net-env'
+import { cached } from './push/tool-cache'
 
 const exec = promisify(execFile)
 const glab = async (args: string[], cwd?: string, timeout = 60_000) => {
-  const env = { ...(await toolEnv()), NO_COLOR: '1' }
+  const env = await hostToolEnv('glab')
   return exec(programPath('glab', env), args, { cwd, env, timeout, maxBuffer: 32 * 1024 * 1024 })
 }
 

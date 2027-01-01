@@ -3,6 +3,7 @@ import type { ActionCard } from './actions'
 import type { SentPageNote } from './browser-annotate'
 import type { FileChange } from './changes'
 import type { CompactFacts } from './compaction'
+import type { SessionId } from './brand'
 import type { AgentEngine, BaseEvent } from './domain'
 import type { ModelReroute } from './engines'
 import type { AgentQuestion, BoardReviewNote, InboundDelivery, MessageProvenance, QuestionAnswer, SendOutcome } from './messaging'
@@ -87,6 +88,8 @@ export interface SentMark {
   relation?: FamilyRelation
   outcome?: SendOutcome
   sendId?: string
+  targetId?: SessionId
+  targetTitle?: string
 }
 
 export interface SubAgentMeta {

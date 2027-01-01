@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { AgentQuestion, SendOutcome, SettledCard } from '@shared/protocol'
+import type { AgentQuestion, SendOutcome, SessionId, SettledCard } from '@shared/protocol'
 
 export interface QuestionAnchor {
   turnId: string
@@ -30,6 +30,8 @@ export type SettledEntry = AnsweredQuestionEntry | SettledCardEntry
 
 export interface LateSendEntry {
   sendId: string
+  targetId?: SessionId
+  targetTitle?: string
   outcome: SendOutcome
   at: number
 }

@@ -85,7 +85,7 @@
   display: flex;
   gap: 2px;
   height: 4px;
-  margin: 8px 0 14px;
+  margin: 8px 0 6px;
   overflow: hidden;
   border-radius: var(--r-1);
   background: var(--border);
@@ -98,21 +98,22 @@
   background: var(--text-3);
 }
 
-.smap-rule {
-  padding: 10px 0;
-  border-bottom: 1px solid var(--border);
+.smap-guide {
+  margin-bottom: 8px;
+  padding: 8px 12px 10px;
+  border-radius: var(--r-3);
+  background: var(--msg-soft);
 }
-.smap-share + .smap-rule {
-  padding-top: 0;
-}
-.smap-way {
+.smap-unsaid {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  min-height: 32px;
+  padding-block: 4px;
 }
-.smap-way strong {
-  flex: none;
-  font-weight: var(--fw-medium);
+.smap-guide ~ .smap-unsaid {
+  padding-left: 12px;
 }
 .smap-dir {
   display: flex;
@@ -130,11 +131,15 @@
   flex: none;
   color: var(--msg);
 }
+:is(.smap-guide, .smap-unsaid) .smap-dir {
+  color: var(--text-2);
+  font-size: var(--fs-label);
+  font-weight: var(--fw-regular);
+}
 .smap-row {
   display: flex;
-  align-items: flex-start;
-  gap: 2px;
-  margin-right: -7px;
+  align-items: center;
+  margin-right: -6px;
 }
 .smap-row .btn {
   color: var(--text-2);
@@ -143,35 +148,72 @@
   color: var(--text);
 }
 .smap-words {
-  flex: 1;
-  min-width: 0;
-  padding: 4px 0;
+  margin-top: 2px;
+  font-size: var(--fs-h4);
+  font-weight: var(--fw-medium);
+  line-height: 1.4;
+  user-select: text;
+}
+.smap-about {
+  margin: 4px 0 0;
   color: var(--text-object);
   user-select: text;
 }
 .smap-author {
   width: fit-content;
+  margin-top: 8px;
   color: var(--text-2);
   font-size: var(--fs-label);
 }
 .btn.smap-addrule {
-  margin: 2px 0 0 -8px;
+  margin: 0 -6px 0 auto;
   padding: 0 8px;
   color: var(--text-2);
+  font-size: var(--fs-label);
 }
 .btn.smap-addrule:hover {
   background: var(--surface-hover);
   color: var(--text);
 }
-.smap-detail :is(.smap-advice, .smap-quiet p) {
+.smap-advice {
   margin: 10px 0;
   color: var(--text-2);
   font-size: var(--fs-label);
 }
-.smap-detail .smap-quiet p {
-  margin: 0;
+.smap-advice:first-child {
+  margin-top: 0;
 }
 
+.smap-talk {
+  margin: 12px -16px 0;
+  padding: 14px 16px 0;
+  border-top: 1px solid var(--border);
+}
+.smap-detail .smap-talk h3 {
+  margin: 0;
+  font-weight: var(--fw-semibold);
+}
+.smap-talkhead,
+.smap-ends {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  color: var(--text-2);
+}
+.smap-talkhead h3 {
+  color: var(--text);
+}
+.smap-ends {
+  font-size: var(--fs-label);
+}
+.smap-ends b {
+  color: var(--text);
+  font-weight: var(--fw-medium);
+}
+.smap-msgs {
+  margin-top: 12px;
+}
 .smap-msgs .pmsg-day {
   padding: 6px 0 4px;
 }
@@ -183,12 +225,12 @@
   display: flex;
   gap: 8px;
   margin-bottom: 4px;
+  color: var(--text-2);
   font-size: var(--fs-label);
 }
 .smap-from {
   flex: 1;
   min-width: 0;
-  font-weight: var(--fw-medium);
 }
 .smap-msghead time {
   flex: none;
@@ -200,6 +242,7 @@
 }
 .smap-msg .sent-title {
   color: var(--text);
+  font-weight: var(--fw-medium);
 }
 
 .smap-nested {
@@ -293,19 +336,47 @@
   color: var(--text-2);
 }
 
-.smap-form label {
-  display: block;
-  margin: 16px 0 6px;
+.smap-form {
+  scroll-padding-bottom: 64px;
+}
+.smap-fieldhead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 14px 0 6px;
   font-weight: var(--fw-medium);
+}
+.smap-left {
+  color: var(--text-2);
+  font-size: var(--fs-label);
+  font-weight: var(--fw-regular);
+  font-variant-numeric: tabular-nums;
+}
+.smap-left.over {
+  color: var(--danger-ink);
 }
 .smap-form .field {
   width: 100%;
 }
+.smap-form textarea.field {
+  display: block;
+  height: auto;
+  min-height: calc(2lh + 14px);
+  padding-block: 6px;
+  line-height: var(--lh-ui);
+  resize: none;
+  field-sizing: content;
+}
 .smap-formacts {
+  position: sticky;
+  bottom: -16px;
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 16px;
+  margin: 4px 0 -16px;
+  padding: 12px 0 16px;
+  background: var(--card);
 }
 
 .rail-menu.smap-picker {

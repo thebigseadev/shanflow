@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { logger } from '../../platform/logger'
 import type { PushPromptParams } from '../../ports'
+import type { RunKind } from '../conversation'
 import type { AgyTurnEnd } from '../errors'
 import { promptBlocks } from './prompt'
 import { endOf } from './run-end'
@@ -9,6 +10,8 @@ import { sleep, STOP_TIMINGS } from './stop'
 import type { ContentBlock, PromptResult, Usage } from './wire/types'
 
 export const STALL_MS = 30_000
+const COMPACT_STALLS = 6
+export const stallMsOf = (kind: RunKind, stallMs = STALL_MS): number => (kind === 'compact' ? COMPACT_STALLS * stallMs : stallMs)
 
 export const RETRY_MS = 3_000
 

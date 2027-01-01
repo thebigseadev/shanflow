@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { FamilyRelation, SendOutcome, SentMark } from '@shared/protocol'
+import { asSessionId, type FamilyRelation, type SendOutcome, type SentMark } from '@shared/protocol'
 import type { AgentResolver } from './tool-format'
 import { messageTitle } from './transcript/inject-frame'
 
@@ -25,12 +25,25 @@ function deliveredAs(text: string): SendOutcome {
   return 'started'
 }
 
-export function sentMark(text: string): SentMark {
-  const relation = sentRelation(text)
-  return { outcome: deliveredAs(text), ...(relation ? { relation } : sentOnTrust(text) ? { trusted: true as const } : {}) }
+export const GUIDELINES_FOLLOW = "\n\nYour message is on its way, so don't send it again."
+
+const outcomeOf = (text: string): string => text.split(GUIDELINES_FOLLOW, 1)[0]!
+
+export const idNote = (id: string): string => ` For later messages, its session id is ${id}.`
+
+function sentTarget(outcome: string): Pick<SentMark, 'targetId' | 'targetTitle'> {
+  const title = /^(?:Steered into|Delivered to|Held for|Queued for) "(.*?)"(?:'s running turn| —|\.)/s.exec(outcome)?.[1]
+  const id = / For later messages, its session id is ([\w-]+)\./.exec(outcome)?.[1]
+  return { ...(title ? { targetTitle: title } : {}), ...(id ? { targetId: asSessionId(id) } : {}) }
 }
 
-export const sentOnTrust = (text: string): boolean => text.endsWith(TRUSTED_NOTE)
+export function sentMark(text: string): SentMark {
+  const relation = sentRelation(text)
+  const outcome = outcomeOf(text)
+  return { outcome: deliveredAs(outcome), ...(relation ? { relation } : sentOnTrust(text) ? { trusted: true as const } : {}), ...sentTarget(outcome) }
+}
+
+export const sentOnTrust = (text: string): boolean => outcomeOf(text).endsWith(TRUSTED_NOTE)
 
 export const FAMILY_NOTE: Record<FamilyRelation, string> = {
   child: ' (Sent to the session you started — no confirm.)',
@@ -38,8 +51,9 @@ export const FAMILY_NOTE: Record<FamilyRelation, string> = {
 }
 
 export function sentRelation(text: string): FamilyRelation | undefined {
-  if (text.endsWith(FAMILY_NOTE.child)) return 'child'
-  if (text.endsWith(FAMILY_NOTE.parent)) return 'parent'
+  const outcome = outcomeOf(text)
+  if (outcome.endsWith(FAMILY_NOTE.child)) return 'child'
+  if (outcome.endsWith(FAMILY_NOTE.parent)) return 'parent'
   return undefined
 }
 

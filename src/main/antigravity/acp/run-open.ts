@@ -7,11 +7,12 @@ import { BOARD_SERVER, BROWSER_SERVER, CODEX_BUS_SERVER, SESSION_MAP_SERVER } fr
 import { AGY_BROWSER_GUIDANCE, AGY_OWN_BROWSER_GUIDANCE } from '../../prompts/browser-guidance'
 import { NEW_CONVERSATION_NOTE } from '../../prompts/new-conversation'
 import { NEXT_STEP_GUIDANCE } from '../../prompts/next-step-guidance'
-import { AGY_AGENTS_GUIDANCE, AGY_OTHER_SESSIONS_GUIDANCE } from '../../prompts/nested-sessions-guidance'
+import { AGY_AGENTS_GUIDANCE } from '../../prompts/agents-guidance'
+import { AGY_OTHER_SESSIONS_GUIDANCE } from '../../prompts/nested-sessions-guidance'
 import { AGY_PLAN_GUIDANCE } from '../../prompts/plan-guidance'
 import { agyReviewGuidance } from '../../prompts/antigravity-review'
 import { AGY_BOARD_GUIDANCE } from '../../prompts/board-guidance'
-import { AGY_SESSION_MAP_GUIDANCE } from '../../prompts/session-map-guidance'
+import { AGY_SESSION_MAP_GUIDANCE, SESSION_MAP_ADVICE } from '../../prompts/session-map-guidance'
 import { mediaCopier } from '../images'
 import { folderGone } from '../folder-gone'
 import { renewedLineId, type LedgerEntry } from '../item-ids'
@@ -85,7 +86,8 @@ export async function openRequestOf(deps: Pick<AcpRunDeps, 'appTools' | 'where' 
     ...(serves(SESSION_MAP_SERVER) ? [AGY_SESSION_MAP_GUIDANCE] : []),
     ...(params.forkedFolderNote ? [params.forkedFolderNote] : [])
   ].join('\n\n')
-  return { cwd: params.cwd, dirs: workspacesOf(params).slice(1), specs, where: deps.where, settings, signal: at.signal, compactAt, compactDefault: params.compactAt === undefined, guidance, mark: at.mark }
+  const mapAdvice = serves(SESSION_MAP_SERVER) && params.sessionMap === 'advised' ? SESSION_MAP_ADVICE : undefined
+  return { cwd: params.cwd, dirs: workspacesOf(params).slice(1), specs, where: deps.where, settings, signal: at.signal, compactAt, compactDefault: params.compactAt === undefined, guidance, mapAdvice, mark: at.mark }
 }
 
 function browserGuidance(specs: McpServerSpec[], ownBrowser: boolean): string[] {

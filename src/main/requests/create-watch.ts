@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ActionCard, AgentEvent, TaskEndStatus } from '@shared/protocol'
-import { createsRequest, isConnectorCreate, requestLinks, scriptsRun } from './created-links'
+import { createsRequest, isConnectorCreate, requestLinks, scriptCreates, scriptsRun } from './created-links'
 
 interface Call {
   sessionId: string
@@ -64,7 +64,7 @@ export class CreateWatch {
   private scriptCheck(sessionId: string, scripts: string[]): () => Promise<boolean> {
     const check = async (): Promise<boolean> => {
       const texts = await Promise.all(scripts.map((path) => this.deps.readScript(sessionId, path).catch(() => '')))
-      return texts.some(createsRequest)
+      return texts.some((text, i) => scriptCreates(scripts[i]!, text))
     }
     const atStart = check()
     return async () => (await atStart) || check()

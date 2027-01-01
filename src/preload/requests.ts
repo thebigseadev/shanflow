@@ -6,5 +6,6 @@ export const requestCommands: { [K in keyof RequestsApi]: BridgeFn<K> } = {
   listRequests: command('listRequests'),
   refreshRequests: command('refreshRequests'),
   requestsHome: command('requestsHome'),
-  openRequest: command('openRequest')
+  openRequest: command('openRequest'),
+  branchSignedOut: command('branchSignedOut')
 }

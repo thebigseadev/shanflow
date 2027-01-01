@@ -3,7 +3,7 @@ import { app, net } from 'electron'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AgentTurns, AppToolHost, Ports, TranscriptStore } from './ports'
-import type { Stores } from './store/store'
+import type { AppStores } from './store/open-stores'
 import {
   startTurn,
   reviveRun,
@@ -49,7 +49,7 @@ import { electronUrlOpener } from './platform/external-url-opener'
 import { trustedFolders } from './session/trusted-folders'
 
 export interface EngineWiringDeps {
-  stores: Stores
+  stores: AppStores
   appTools: AppToolHost
   claudeTranscripts: TranscriptStore
   planUsage: PlanUsageMemory
@@ -109,6 +109,8 @@ export function wireEngines(deps: EngineWiringDeps): { turns: AgentTurns; ports:
     packaged: app.isPackaged,
     appVersion: app.getVersion(),
     env: agyEnv,
+    sessionRecords: stores.sessionRecords,
+    savedValues: stores.savedValues,
     folderTrusted,
     appTools,
     answeredQuestions: getSettledEntries,

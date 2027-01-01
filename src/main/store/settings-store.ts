@@ -157,7 +157,7 @@ export class SettingsStore {
 
   public saveSettings(partial: Partial<AppSettings>): AppSettings {
     this.data.settings = { ...this.getSettings(), ...withoutWorkflowTiers(partial) }
-    this.persist.flush()
+    this.persist.saveValue('settings')
     for (const listener of this.saved) listener()
     return this.getSettings()
   }
@@ -170,7 +170,7 @@ export class SettingsStore {
     const project = this.data.projects.find((p) => p.id === projectId)
     if (!project) return undefined
     project.settings = mergeOverrides(project.settings, patch)
-    this.persist.flush()
+    this.persist.save('projects', projectId)
     return project
   }
 
@@ -186,7 +186,7 @@ export class SettingsStore {
       this.ephemeralEffort.delete(sessionId)
     }
     session.options = mergeOverrides(session.options, toPersist)
-    this.persist.flush()
+    this.persist.save('sessions', sessionId)
     return session
   }
 
@@ -203,7 +203,7 @@ export class SettingsStore {
     if (!project) return undefined
     if (value === null) delete project.dynamicWorkflows
     else project.dynamicWorkflows = value
-    this.persist.flush()
+    this.persist.save('projects', projectId)
     return project
   }
 }

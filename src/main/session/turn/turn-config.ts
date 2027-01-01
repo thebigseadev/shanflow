@@ -6,7 +6,7 @@ import { sessionEngine } from '@shared/engines'
 import { parseProviderModel } from '@shared/providers'
 import { usesChrome } from '@shared/browser-levels'
 import { deniedMcpTools, quarantinedMcpTools, resolveActiveMcp } from '@shared/mcp'
-import type { HelperRun, McpApproval, Ports, ResolvedTurnConfig, TurnConfig } from '../../ports'
+import type { HelperRun, McpApproval, Ports, ResolvedTurnConfig, SessionMapUse, TurnConfig } from '../../ports'
 import { spawnRejectedMcpjson } from '../../mcp/mcpjson-spawn-gate'
 import { forkedFolderNote, movedFolderNote } from '../../prompts/forked-folder'
 import { FRESH_CHECKOUT } from '../../transcript'
@@ -36,7 +36,7 @@ const reviewing = ({ readOnly, looksFreely }: Session): Pick<TurnConfig, 'review
 export interface TurnMcpInputs {
   approvalOf(projectPath: string): McpApproval
   boardOn?(projectId: string): boolean
-  sessionMapOn?(projectId: string): boolean
+  sessionMapFor?(session: Session): SessionMapUse | undefined
 }
 
 export class TurnConfigResolver {
@@ -134,10 +134,11 @@ export class TurnConfigResolver {
     return { skills: [...known].filter((n) => !off.has(n) && sdkSkillName(n)), skillsOff: [...off].sort() }
   }
 
-  private projectTools({ projectId }: Session): Pick<TurnConfig, 'board' | 'sessionMap'> {
+  private projectTools(session: Session): Pick<TurnConfig, 'board' | 'sessionMap'> {
+    const sessionMap = this.mcp.sessionMapFor?.(session)
     return {
-      ...(this.mcp.boardOn?.(projectId) ? { board: true } : {}),
-      ...(this.mcp.sessionMapOn?.(projectId) ? { sessionMap: true } : {})
+      ...(this.mcp.boardOn?.(session.projectId) ? { board: true } : {}),
+      ...(sessionMap ? { sessionMap } : {})
     }
   }
 

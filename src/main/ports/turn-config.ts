@@ -1,12 +1,14 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AgentEngine, McpServerConfig, ModelId, NetworkMode, PermissionMode, ThinkingMode } from '@shared/protocol'
 
+export type SessionMapUse = 'tools' | 'advised'
+
 export interface TurnAppToolFlags {
   chrome?: true | undefined
   chromeExtension?: true | undefined
   nextStepsOff?: true | undefined
   board?: true | undefined
-  sessionMap?: true | undefined
+  sessionMap?: SessionMapUse | undefined
 }
 
 export interface TurnFolders {

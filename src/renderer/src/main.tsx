@@ -21,10 +21,10 @@ import { bindSideSlot } from './store/side-slot'
 import { bindAgentDue } from './store/agent-due'
 import { bindWebLinkCopy } from './components/thread/prose/webCopy'
 import { bindCodexWatch } from './store/codex-watch'
+import { windowFailed } from './failed/window'
 import { openDrafts } from './store/saved-drafts'
 import '@fontsource-variable/instrument-sans'
 import '@fontsource-variable/jetbrains-mono'
-import './index.css'
 import './fileviewer/fileviewer.css'
 import './review/review.css'
 import './review/reader/reader.css'
@@ -53,7 +53,7 @@ restoreToolWidths()
 trace('app')('boot', { window: 'main' })
 loadKeyboardLayout()
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
+ReactDOM.createRoot(document.getElementById('root')!, { onUncaughtError: windowFailed }).render(
   <React.StrictMode>
     <LinkOpenContext.Provider value={openLinkInApp}>
       <FileLinkOpenContext.Provider value={openFileFromEvent}>

@@ -1,13 +1,13 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { BOARD_SERVER, BROWSER_SERVER, CHROME_EXT_SERVER, CODEX_BUS_SERVER, COMPUTER_SERVER, SESSION_MAP_SERVER, TERMINAL_SERVER } from '../../app-mcp-names'
-import type { AppToolEndpoint, AppToolLease } from '../../ports'
+import type { AppToolEndpoint, AppToolLease, SessionMapUse } from '../../ports'
 import type { JsonValue } from '../server/protocol/serde_json/JsonValue'
 
 export interface AppToolFlags {
   readonly nextStepsOff?: boolean | undefined
   readonly chromeExtension?: boolean | undefined
   readonly board?: boolean | undefined
-  readonly sessionMap?: boolean | undefined
+  readonly sessionMap?: SessionMapUse | undefined
   readonly review?: boolean | undefined
 }
 

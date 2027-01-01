@@ -3,6 +3,7 @@ import { relativeTo, resolveViewerPath } from '../components/lib/viewerPath'
 import { useRef, type ReactNode } from 'react'
 import type { GitCommit, ViewerProject } from '@shared/protocol'
 import { ListEdge, type ListStop } from '../components/lib/placement/ListStop'
+import { ErrorBoundary } from '../components/ErrorBoundary'
 import { FileTreeBrowser } from './FileTreeBrowser'
 import { FilesPick } from './FilesPick'
 import { FilesRootLabel } from './FilesRootLabel'
@@ -60,7 +61,7 @@ export function WindowSplit({
             <span className="fvr-title">{t('files.title')}</span>
             <FilesRootLabel name={project.name} path={project.path} worktree={project.worktree} />
           </div>
-          {tree(project)}
+          <ErrorBoundary>{tree(project)}</ErrorBoundary>
           <ListEdge list={stop.list} box={() => treeRef.current} />
         </aside>
       )}
@@ -69,7 +70,7 @@ export function WindowSplit({
           {project && !column && toggle}
           {bar}
         </div>
-        {children}
+        <ErrorBoundary of={openPath}>{children}</ErrorBoundary>
         {lt.slide}
         {project && openPath == null && <FilesPick />}
       </div>

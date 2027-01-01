@@ -24,11 +24,14 @@ interface Retired {
 
 const newCid = (): string => `${AGY_ACP_ID_PREFIX}${newConversationId()}`
 
-export function deleteConversation(deps: Pick<HandoffDeps, 'cache' | 'ledgers' | 'records' | 'record'>, cid: string): void {
-  deps.cache.forget(cid)
-  deps.ledgers.delete(cid)
-  deps.records.delete(cid)
-  deps.record.delete(cid)
+export function deleteConversations(deps: Pick<HandoffDeps, 'cache' | 'ledgers' | 'records' | 'record'>, cids: readonly string[]): void {
+  deps.record.together(() => {
+    for (const cid of cids) for (const kept of [deps.ledgers, deps.records, deps.record]) kept.delete(cid)
+  })
+  for (const cid of cids) {
+    deps.cache.forget(cid)
+    deps.ledgers.deleteMedia(cid)
+  }
 }
 
 export class AcpHandoffs {
@@ -61,16 +64,17 @@ export class AcpHandoffs {
     if (!won) return
     this.retired.delete(won.next)
     const loser = won.next === cid ? won.old : won.next
+    deleteConversations(this.deps, [loser])
     if (loser === won.old) this.deps.ledgers.of(won.next).dropEarlier(won.old)
-    deleteConversation(this.deps, loser)
   }
 
   public seedCarry(frame: CarryText, cwd: string): CarriedConversation {
     const cid = newCid()
     const step: AcpStep = { id: `${cid}:0`, trajectoryId: cid, parentTrajectoryId: '', index: 0, type: 'TEXT_RESPONSE', source: 'USER', target: 'UNKNOWN', status: 'DONE', text: frame.text }
-    this.deps.ledgers.create(cid, { entries: [{ anchor: randomUUID(), kind: 'carry', turnId: 'carry' }], cwd })
-    this.deps.record.step(cid, step)
-    this.deps.record.meta(cid, { acpSessionId: '', cwd, dirs: [], pendingCarry: frame.text, nextIndex: 1 })
+    this.deps.record.together(() => {
+      this.deps.ledgers.create(cid, { entries: [{ anchor: randomUUID(), kind: 'carry', turnId: 'carry' }], cwd })
+      this.deps.record.seed(cid, [step], { acpSessionId: '', cwd, dirs: [], pendingCarry: frame.text, nextIndex: 1 })
+    })
     return { agentSessionId: agyAgentSessionId(cid), turns: frame.turns, summary: false, omitted: frame.omitted }
   }
 

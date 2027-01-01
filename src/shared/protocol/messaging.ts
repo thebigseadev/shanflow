@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { BoardActor } from './board'
 import type { BoardImageFile } from './board-images'
-import type { ProjectId } from './brand'
+import type { ProjectId, SessionId } from './brand'
 import type { BaseEvent } from './domain'
 import type { FamilyRelation, UserNest } from './nesting'
 import type { PromptAttachments, PromptImage, SendCommand } from './session-options'
@@ -17,6 +17,7 @@ export interface BoardReviewNote {
 }
 
 export interface MessageProvenance {
+  id?: SessionId
   title: string
   project: string
 }
@@ -121,6 +122,7 @@ export type MessagingEvent =
     })
   | (BaseEvent & {
       type: 'message.sent'
+      targetId: SessionId
       targetTitle: string
       outcome: SendOutcome
       sendId: string

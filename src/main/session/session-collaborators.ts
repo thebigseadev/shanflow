@@ -144,7 +144,7 @@ function buildTurnCore(deps: SessionCollaboratorDeps): TurnCore {
   const { emit, ports } = deps
   const events = new TurnEvents()
   const mcpApprovals = primedMcpApprovals(ports)
-  const config = new TurnConfigResolver(ports, { approvalOf: (path) => mcpApprovals.current(path), boardOn: deps.toolCores.boardOn, sessionMapOn: deps.toolCores.sessionMapOn })
+  const config = new TurnConfigResolver(ports, { approvalOf: (path) => mcpApprovals.current(path), boardOn: deps.toolCores.boardOn, sessionMapFor: deps.toolCores.sessionMapFor })
   const state = buildTurnEngineState(ports, config, events)
   const { status } = state
   const factEmit = republishFacts(events, emit)
@@ -179,6 +179,7 @@ function buildTurnCore(deps: SessionCollaboratorDeps): TurnCore {
   events.on('parkedReplyEnded', (id) => messages.onTurnEnded(id))
   events.on('userPrompted', (id) => messages.onUserPrompt(id))
   events.on('stopHoldChanged', (id) => messages.refreshQueueHold(id))
+  events.on('agentEvent', (e) => messages.guidelines.onEvent(e))
   wireSteers(events, messages)
   return { config, events, ends: parts.idlePark.ends, status, statusAuthority, engine, gates, messages, mcpApprovals }
 }

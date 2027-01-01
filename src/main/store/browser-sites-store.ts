@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { BrowserSavedSite } from '@shared/protocol'
+import { dropRows, ROW_KEY } from './row-keys'
 import type { Persistence } from './store'
 
 export interface BrowserSiteGrant extends BrowserSavedSite {
@@ -21,7 +22,7 @@ export class BrowserSitesStore {
     const i = this.rows.findIndex((r) => r.projectPath === grant.projectPath && r.host === grant.host)
     if (i >= 0) this.rows[i] = grant
     else this.rows.push(grant)
-    this.persist.flush()
+    this.persist.save('browserSiteGrants', ROW_KEY.browserSiteGrants(grant))
   }
 
   public list(projectPath: string): BrowserSavedSite[] {
@@ -31,17 +32,10 @@ export class BrowserSitesStore {
   }
 
   public remove(projectPath: string, host: string): void {
-    this.keep((r) => r.projectPath !== projectPath || r.host !== host)
+    dropRows(this.persist, 'browserSiteGrants', (r) => r.projectPath === projectPath && r.host === host)
   }
 
   public forgetProject(projectPath: string): void {
-    this.keep((r) => r.projectPath !== projectPath)
-  }
-
-  private keep(test: (r: BrowserSiteGrant) => boolean): void {
-    const kept = this.rows.filter(test)
-    if (kept.length === this.rows.length) return
-    this.persist.data.browserSiteGrants = kept
-    this.persist.flush()
+    dropRows(this.persist, 'browserSiteGrants', (r) => r.projectPath === projectPath)
   }
 }

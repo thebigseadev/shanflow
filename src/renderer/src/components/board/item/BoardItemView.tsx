@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
-import type { Board, BoardItem, BoardStage } from '@shared/protocol'
-import { boardStageById, boardTopicOf } from '@shared/board/board-read'
+import type { Board, BoardItem } from '@shared/protocol'
+import { boardTopicOf } from '@shared/board/board-read'
 import { useT } from '../../../i18n'
 import { richT } from '../../../i18n/rich'
 import { isEditableTarget } from '../../lib/keyboard'
@@ -19,6 +19,7 @@ import { BoardItemPaneHead } from './BoardItemHead'
 import { BoardItemHistory } from './BoardItemHistory'
 import { BoardItemOutputs } from './BoardItemOutputs'
 import { BoardItemWho } from './BoardItemSession'
+import { BoardItemStage } from './BoardItemStage'
 import { BoardItemStages } from './BoardItemStages'
 import { BoardItemType } from './BoardItemType'
 
@@ -54,16 +55,6 @@ function TopicButton({ board, item }: { board: Board; item: BoardItem }) {
   )
 }
 
-function InStage({ stage: { name, description } }: { stage: BoardStage }) {
-  const t = useT()
-  const tip = description ? { 'data-tip': description } : { 'data-tip': t('board-item.stage.in', { stage: name }), 'data-tip-cut': '' }
-  return (
-    <span className="bdi-instage" {...tip}>
-      {richT(t, 'board-item.stage.in', { stage: <span>{name}</span> })}
-    </span>
-  )
-}
-
 function stepByKey(e: KeyboardEvent<HTMLElement>): void {
   if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.defaultPrevented || isEditableTarget(e.target)) return
   if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || document.querySelector('.ctx-menu')) return
@@ -84,7 +75,7 @@ export function BoardItemView({ board, item, beside }: BoardItemViewProps) {
             <div className="bdi-traits">
               <TopicButton board={board} item={item} />
               <BoardItemType board={board} item={item} />
-              {item.closed?.kind !== 'done' && <InStage stage={boardStageById(board, item.stageId)!} />}
+              <BoardItemStage board={board} item={item} />
             </div>
             <h2 id={titleId} className="bdi-title" tabIndex={-1}>
               {item.title}

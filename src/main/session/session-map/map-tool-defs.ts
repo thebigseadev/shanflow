@@ -12,11 +12,12 @@ export const UPDATE_SHAPE = {
       z.object({
         from: SESSION,
         to: SESSION,
-        words: z.string().describe('What `from` messages `to` for, in the user\'s language, e.g. "sends design work". At most 60 characters')
+        title: z.string().optional().describe('What `from` messages `to` for, in the user\'s language, e.g. "sends design work". At most 60 characters. A new guideline needs one'),
+        description: z.string().optional().describe('When to message, and what to include, when the user wants that said. At most 200 characters. Empty removes it')
       })
     )
     .optional()
-    .describe('Guidelines to add, or to reword when `from` already has one to `to`. A pair can have one each way. A session that isn\'t on the map is added'),
+    .describe('Guidelines to add, or to change when `from` already has one to `to`: what you leave out stays as it is. A pair can have one each way. A session that isn\'t on the map is added'),
   remove_guidelines: z.array(z.object({ from: SESSION, to: SESSION })).optional(),
   dispatcher: z
     .string()

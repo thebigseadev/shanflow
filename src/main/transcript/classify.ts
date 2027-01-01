@@ -7,7 +7,7 @@ import { extractText } from '../tool-format'
 import { imageDataUrls } from './image-blocks'
 import { isTaskNotification, wakeTasksFromText } from './wake'
 import type { FrameContentBlock, FrameMessage, FrameOrigin, TranscriptFrame } from '../history/transcript-frame'
-import { parseInjectPrompt } from './inject-frame'
+import { parseInjectPrompt, peerFrom } from './inject-frame'
 import { parseNestPrompt, splitAttachedReport } from './nest-frame'
 import { parseCarryFrame, type CarryFrame } from './carry-frame'
 import { isCompactSummary } from './compact-note-frame'
@@ -130,7 +130,7 @@ function appPrompt(text: string): ClassifiedUserFrame | null {
   if (!frame) return null
   return classified('prompt', {
     text: frame.text,
-    from: { title: frame.name, project: frame.project ?? '' },
+    from: peerFrom(frame),
     ...(frame.title ? { title: frame.title } : {}),
     ...(frame.needsResponse !== undefined ? { needsResponse: frame.needsResponse } : {}),
     ...(frame.delivery ? { delivery: frame.delivery } : {}),

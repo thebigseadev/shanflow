@@ -1,68 +1,76 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { constants, existsSync, type Dirent } from 'fs'
-import { copyFile, mkdir, readdir, readFile, writeFile } from 'fs/promises'
+import type { Dirent } from 'fs'
+import { readdir, readFile } from 'fs/promises'
 import { join } from 'path'
-import type { MessageRecord } from './chat-store'
+import type { MessageRecord } from '../ports'
+import { SAVED_VALUE, type SavedValues } from '../ports/saved-values'
 import { logger } from '../platform/logger'
+import { savedValue } from './saved-value'
+import type { SqliteChatStore } from './sqlite/chat-store'
+import { messagePair, type MessagePair } from './sqlite/rows'
 
 const clog = logger('chat-store')
 
-const MARKER = '.legacy-imported'
 const DUAL_WRITE_SKEW_MS = 1000
+const MESSAGE_FILE = /^(\d{1,15})\.json$/
 
-export async function importLegacyChats(root: string, projectPaths: string[]): Promise<void> {
-  const marker = join(root, MARKER)
-  if (existsSync(marker)) return
+interface OldMessage {
+  sentAt: number
+  message: MessageRecord
+}
+
+export async function importLegacyChats(chat: SqliteChatStore, values: SavedValues, projectPaths: string[]): Promise<void> {
+  if (savedValue(values, SAVED_VALUE.legacyChatsImported)) return
   let clean = true
   for (const projectPath of new Set(projectPaths)) {
     const legacy = join(projectPath, '.cccoffee', 'chat')
-    for (const pair of (await entries(legacy)).filter((e) => e.isDirectory())) {
-      try {
-        await importPair(join(legacy, pair.name), join(root, pair.name))
-      } catch (err) {
-        clean = false
-        clog.warn('legacy chat import failed:', err, pair.name)
-      }
+    for (const { name } of await entries(legacy)) {
+      const [first, second, more] = name.split('__')
+      if (!first || !second || more !== undefined) continue
+      const old = await messagesIn(join(legacy, name))
+      clean = attempt(() => importPair(chat, messagePair(first, second), old)) && clean
     }
   }
-  if (!clean) return
+  if (clean) attempt(() => values.set(SAVED_VALUE.legacyChatsImported, true))
+}
+
+function attempt(work: () => void): boolean {
   try {
-    await mkdir(root, { recursive: true })
-    await writeFile(marker, new Date().toISOString())
+    work()
+    return true
   } catch (err) {
-    clog.warn('legacy chat import marker not written — the next boot re-runs the pass:', err)
+    clog.warn('legacy chat import failed; the next start runs it again:', err)
+    return false
   }
 }
 
-async function importPair(from: string, to: string): Promise<void> {
-  const kept = (await readRecords(to)).map((e) => e.record)
-  await mkdir(to, { recursive: true })
-  for (const { file, record } of await readRecords(from)) {
-    if (kept.some((k) => sameMessage(k, record))) continue
-    await copyFile(join(from, file), join(to, freeName(to, file)), constants.COPYFILE_EXCL)
-    kept.push(record)
+function importPair(chat: SqliteChatStore, pair: MessagePair, old: OldMessage[]): void {
+  const kept = chat.messagesOf(pair)
+  for (const { sentAt, message } of old) {
+    if (!kept.some((k) => sameMessage(k, message))) chat.keepMessage(pair, sentAt, message)
   }
 }
 
-async function readRecords(dir: string): Promise<{ file: string; record: MessageRecord }[]> {
-  const records: { file: string; record: MessageRecord }[] = []
-  for (const e of await entries(dir)) {
-    if (!e.isFile() || !e.name.endsWith('.json')) continue
-    const record = await readFile(join(dir, e.name), 'utf8')
-      .then((s) => JSON.parse(s) as MessageRecord)
-      .catch(() => null)
-    if (record) records.push({ file: e.name, record })
+async function messagesIn(folder: string): Promise<OldMessage[]> {
+  const found: OldMessage[] = []
+  for (const { name } of await entries(folder)) {
+    const sentAt = MESSAGE_FILE.exec(name)?.[1]
+    const message = sentAt && (await readMessage(join(folder, name)))
+    if (message) found.push({ sentAt: Number(sentAt), message })
   }
-  return records
+  return found
+}
+
+async function readMessage(path: string): Promise<MessageRecord | undefined> {
+  try {
+    const message = JSON.parse(await readFile(path, 'utf8')) as MessageRecord
+    return typeof message.text === 'string' ? message : undefined
+  } catch {
+    return undefined
+  }
 }
 
 const entries = (dir: string): Promise<Dirent[]> => readdir(dir, { withFileTypes: true }).catch(() => [])
-
-function freeName(dir: string, file: string): string {
-  let ts = parseInt(file, 10)
-  while (existsSync(join(dir, `${ts}.json`))) ts += 1
-  return `${ts}.json`
-}
 
 const sameMessage = (a: MessageRecord, b: MessageRecord): boolean =>
   a.from === b.from &&
