@@ -880,7 +880,7 @@
   "titlebar.history": "Lịch sử",
   "titlebar.hideSide": "Ẩn bảng bên",
   "titlebar.showSide": "Hiện bảng bên",
-  "usage.closedAgo": "đã đóng · {time} trước",
+  "usage.closedAgo": "đã đóng · {ago}",
   "usage.active": "{n} đang mở",
   "usage.closed": "{n} đã đóng",
   "usage.totalTokens": "Tổng số token",
@@ -967,7 +967,8 @@
   "requests.openSession": "Mở phiên: {name}",
   "requests.all": "{host, select, gitlab {Xem tất cả trên GitLab} other {Xem tất cả trên GitHub}}",
   "requests.none": "{host, select, gitlab {Chưa có merge request nào. Những merge request tạo trong các phiên của dự án này sẽ hiện ở đây.} other {Chưa có pull request nào. Những pull request tạo trong các phiên của dự án này sẽ hiện ở đây.}}",
-  "requests.noTool": "{host, select, gitlab {Trạng thái có thể đã cũ: chưa cài CLI của GitLab (glab).} other {Trạng thái có thể đã cũ: chưa cài CLI của GitHub (gh).}}",
-  "requests.signedOut": "{host, select, gitlab {Trạng thái có thể đã cũ: glab chưa đăng nhập.} other {Trạng thái có thể đã cũ: gh chưa đăng nhập.}}",
-  "requests.offline": "{host, select, gitlab {Trạng thái có thể đã cũ: không kết nối được GitLab.} other {Trạng thái có thể đã cũ: không kết nối được GitHub.}}"
+  "requests.noTool": "{host, select, gitlab {Chưa cài glab} other {Chưa cài gh}}",
+  "requests.getTool": "{host, select, gitlab {Cài glab} other {Cài gh}}",
+  "requests.signedOut": "{host, select, gitlab {glab chưa đăng nhập} other {gh chưa đăng nhập}}",
+  "requests.offline": "{host, select, gitlab {Không kết nối được GitLab} other {Không kết nối được GitHub}}"
 }

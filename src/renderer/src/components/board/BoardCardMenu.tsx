@@ -2,14 +2,14 @@
 import { useState, type ReactNode } from 'react'
 import type { Board, BoardActor, BoardItem } from '@shared/protocol'
 import { BOARD_USER } from '@shared/board/board-defaults'
-import { boardStagesForItem, boardTopicOf, nextBoardStage } from '@shared/board/board-read'
+import { boardTopicOf, nextBoardStage } from '@shared/board/board-read'
 import { useT } from '../../i18n'
 import { copyText } from '../lib/clipboard'
 import { RailMenu, RailSubMenu, type MenuPos } from '../sidebar/RailMenu'
-import { moveBoardCard } from './board-act'
 import { useBoard, useBoardHost, useProjectSessions } from './board-host'
 import { useBoardLayout } from './board-layout'
 import { BoardMenuInto } from './BoardMenuStep'
+import { BoardStageChoices } from './BoardStageChoices'
 import { BoardTopicMenu } from './BoardTopicMenu'
 import { BoardTypeChoices } from './BoardTypeChoices'
 
@@ -62,28 +62,6 @@ export function BoardStatusChoices({ item, pos, onClose }: Omit<BoardCardMenuPro
   )
 }
 
-function MoveMenu({ board, item, pos, onClose }: BoardCardMenuProps) {
-  const t = useT()
-  const s = useBoardHost().store.getState
-  return (
-    <RailSubMenu icon={null} label={t('board.cardMenu.moveTo')}>
-      {boardStagesForItem(board, item)
-        .filter((stage) => stage.id !== item.stageId)
-        .map((stage) => (
-          <button
-            key={stage.id}
-            onClick={() => {
-              onClose()
-              moveBoardCard(s(), board, item, { stageId: stage.id, at: pos })
-            }}
-          >
-            {stage.name}
-          </button>
-        ))}
-    </RailSubMenu>
-  )
-}
-
 function OpenItems({ board, item, pos, onClose, children }: BoardCardMenuProps & { children: ReactNode }) {
   const t = useT()
   const s = useBoardHost().store.getState
@@ -117,7 +95,9 @@ function OpenItems({ board, item, pos, onClose, children }: BoardCardMenuProps &
       <RailSubMenu icon={null} label={t('board.cardMenu.status')}>
         <BoardStatusChoices item={item} pos={pos} onClose={onClose} />
       </RailSubMenu>
-      <MoveMenu board={board} item={item} pos={pos} onClose={onClose} />
+      <RailSubMenu icon={null} label={t('board.cardMenu.moveTo')}>
+        <BoardStageChoices board={board} item={item} at={pos} onClose={onClose} />
+      </RailSubMenu>
       <button disabled={!nextBoardStage(board, item)} onClick={() => form('skip')}>
         {t('board.cardMenu.skip')}
       </button>
@@ -145,7 +125,7 @@ export function BoardCardMenu(props: BoardCardMenuProps) {
       {!open && <button onClick={run(() => openItem(item.number))}>{t('board.cardMenu.open')}</button>}
       {item.closed ? (
         <>
-          <button onClick={run(() => void s().actOnBoard({ op: 'reopen', itemNumber: item.number }))}>{t('board.done.reopen')}</button>
+          <button onClick={run(() => void s().actOnBoard({ op: 'set_stage', itemNumber: item.number, toStageId: item.stageId }))}>{t('board.done.reopen')}</button>
           {topicRow}
         </>
       ) : (

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { randomUUID } from 'crypto'
 import type { SmartRunGate, SmartRunResult, SmartRunType, SmartRunWorktree } from '@shared/protocol'
-import { atomicWriteSync, loadJsonFileSync } from '../platform/atomic-write'
+import type { SavedRows } from '../ports/saved-rows'
 import { gatesOf } from './risk'
 import { isRunType, typeOfContract } from './run-type'
 
@@ -68,22 +68,14 @@ function lastResultOf(last: Partial<SmartRunResult> | undefined, steps: string[]
 }
 
 export class SmartRunStore {
-  private runs: SmartRunRecord[]
+  private readonly runs: SmartRunRecord[]
 
-  public constructor(private readonly path: string) {
-    this.runs = this.load()
+  public constructor(private readonly rows: SavedRows<object>) {
+    this.runs = rows.all().map((row) => migrate(row as Record<string, unknown>))
   }
 
-  private load(): SmartRunRecord[] {
-    const loaded = loadJsonFileSync<unknown>(this.path)
-    if (loaded.present && Array.isArray(loaded.value)) {
-      return (loaded.value as Record<string, unknown>[]).map(migrate)
-    }
-    return []
-  }
-
-  private save(): void {
-    atomicWriteSync(this.path, JSON.stringify(this.runs, null, 2))
+  private save(run: SmartRunRecord): void {
+    this.rows.put(run.id, run)
   }
 
   public list(projectId: string): SmartRunRecord[] {
@@ -111,7 +103,7 @@ export class SmartRunStore {
       createdAt: Date.now()
     }
     this.runs.push(run)
-    this.save()
+    this.save(run)
     return run
   }
 
@@ -126,23 +118,23 @@ export class SmartRunStore {
     Object.assign(run, patch)
     run.gates = run.gates.filter((g) => run.steps.includes(g.step))
     run.allowed = run.allowed.filter((s) => run.steps.includes(s))
-    this.save()
+    this.save(run)
     return run
   }
 
   public copyTo(projectId: string, worktree: SmartRunWorktree): void {
     const mine = this.runs.filter((r) => r.projectId === projectId && !r.worktree)
-    if (!mine.length) return
     for (const { lastResult: _last, ...r } of mine) {
-      this.runs.push({ ...structuredClone(r), id: randomUUID(), worktree, createdAt: Date.now() })
+      const copy = { ...structuredClone(r), id: randomUUID(), worktree, createdAt: Date.now() }
+      this.runs.push(copy)
+      this.save(copy)
     }
-    this.save()
   }
 
   public delete(runId: string): void {
     const i = this.runs.findIndex((r) => r.id === runId)
     if (i < 0) return
     this.runs.splice(i, 1)
-    this.save()
+    this.rows.delete(runId)
   }
 }

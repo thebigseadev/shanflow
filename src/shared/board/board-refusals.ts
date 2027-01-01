@@ -8,7 +8,6 @@ const BOARD_REFUSAL_TEXT: Record<BoardRefusalReason, string> = {
   no_such_stage: 'The board has no such stage.',
   no_such_type: 'The board has no such item type.',
   closed: 'The item is closed: it is in the Done list.',
-  not_closed: 'The item is not closed.',
   needs_title: 'An item needs a title.',
   too_long: 'The text is over its limit. Nothing is cut, so shorten it.',
   too_many_outputs: 'A stage’s note holds at most 50 outputs.',

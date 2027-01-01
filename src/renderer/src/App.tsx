@@ -8,11 +8,10 @@ import { NewSession } from './components/NewSession'
 import { History } from './components/History'
 import { Thread } from './components/thread'
 import { ErrorBoundary } from './components/ErrorBoundary'
-import { CloseReach } from './components/dock/CloseReach'
-import { RightDock } from './components/RightDock'
+import { LeavingGuard } from './components/LeavingGuard'
+import { SidePanels } from './components/dock/SidePanels'
 import { BrowserHost } from './components/browser/BrowserHost'
 import { MagnifySheet } from './components/thread/prose/MagnifySheet'
-import { AsidesView } from './components/AsidesView'
 import { SelectionToolbar } from './components/SelectionToolbar'
 import { CommandPalette } from './components/CommandPalette'
 import { Glance } from './components/Glance'
@@ -99,29 +98,27 @@ export default function App() {
         {sidebarShown && <Sidebar />}
 
         <div className="main">
-          {view === 'firstrun' && <FirstRun />}
-          {view === 'new' && <NewSession />}
-          {view === 'history' && <History />}
-          <Suspense fallback={null}>
-            {view === 'dashboard' && <InsightsView />}
-            {view === 'usage' && <UsageDetail />}
-            {view === 'schedules' && <SchedulesView />}
-            {view === 'files' && <FilesView />}
-          </Suspense>
-          {view === 'session' && activeId && (
-            <ErrorBoundary key={activeId}>
-              <Thread sessionId={activeId} />
-            </ErrorBoundary>
-          )}
-          {view === 'session' && <MagnifySheet />}
-          {view === 'session' && <SelectionToolbar />}
+          <LeavingGuard of={`${view}|${activeId}`}>
+            {view === 'firstrun' && <FirstRun />}
+            {view === 'new' && <NewSession />}
+            {view === 'history' && <History />}
+            <Suspense fallback={null}>
+              {view === 'dashboard' && <InsightsView />}
+              {view === 'usage' && <UsageDetail />}
+              {view === 'schedules' && <SchedulesView />}
+              {view === 'files' && <FilesView />}
+            </Suspense>
+            {view === 'session' && activeId && (
+              <ErrorBoundary key={activeId}>
+                <Thread sessionId={activeId} />
+              </ErrorBoundary>
+            )}
+            {view === 'session' && <MagnifySheet />}
+            {view === 'session' && <SelectionToolbar />}
+          </LeavingGuard>
         </div>
 
-        <CloseReach>
-          {dockShown && <RightDock />}
-          {}
-          {view === 'session' && <AsidesView />}
-        </CloseReach>
+        <SidePanels />
       </div>
       <BrowserHost away={browserAway} />
       <Suspense fallback={null}>

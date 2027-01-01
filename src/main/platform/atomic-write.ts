@@ -68,7 +68,7 @@ async function fsyncDir(dir: string): Promise<void> {
   await handle.close().catch(() => {})
 }
 
-function fsyncDirBestEffort(dir: string): void {
+export function fsyncDirBestEffort(dir: string): void {
   let fd: number | undefined
   try {
     fd = openSync(dir, 'r')
@@ -92,6 +92,6 @@ export function loadJsonFileSync<T>(path: string): LoadedFile<T> {
   }
 }
 
-export function keepCorruptFileAside(path: string): void {
+function keepCorruptFileAside(path: string): void {
   renameSync(path, `${path}.corrupt-${Date.now()}`)
 }

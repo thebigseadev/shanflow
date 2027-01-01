@@ -56,7 +56,7 @@ export function usePinnedAt(
 }
 
 const TOP = ':scope > button, :scope > [role="group"] > button, :scope > .rail-sub > .rail-sub-trigger'
-const SUB = ':scope > button'
+const SUB = ':scope > button, :scope > [role="group"] > button'
 
 function useMenuRoles(ref: React.RefObject<HTMLDivElement | null>): void {
   useLayoutEffect(() => {
@@ -71,10 +71,12 @@ function useMenuRoles(ref: React.RefObject<HTMLDivElement | null>): void {
 }
 
 function useKeyboardOpen(ref: React.RefObject<HTMLDivElement | null>, on: boolean): void {
+  const [before] = useState(() => document.activeElement)
   useLayoutEffect(() => {
     if (!on) return
     const menu = ref.current!
-    const opener = document.activeElement as HTMLElement | null
+    const autofocused = menu.contains(document.activeElement)
+    const opener = (autofocused ? before : document.activeElement) as HTMLElement | null
     menuItems(menu, TOP)[0]?.focus()
     return () => {
       const now = document.activeElement

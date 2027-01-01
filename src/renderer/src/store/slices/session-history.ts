@@ -26,8 +26,21 @@ const log = trace('store')
 
 type ReadOpts = { all: true } | { tail: true }
 
+const reads = new Map<string, number>()
+
+export const readingHistory = (id: string): boolean => !!reads.get(id)
+
+function countRead(id: string, by: 1 | -1): void {
+  reads.set(id, (reads.get(id) ?? 0) + by)
+}
+
 async function fetchHistoryItems(sessionId: string, opts?: ReadOpts): Promise<HistoryRead> {
-  return historyRead(opts ? await api.getHistory(sessionId, opts) : await api.getHistory(sessionId))
+  countRead(sessionId, 1)
+  try {
+    return historyRead(opts ? await api.getHistory(sessionId, opts) : await api.getHistory(sessionId))
+  } finally {
+    countRead(sessionId, -1)
+  }
 }
 
 export async function fetchWorkflowAgentRun(sessionId: string, agentId: string): Promise<ThreadItem[]> {
@@ -151,7 +164,7 @@ async function seedHistory(set: StoreSet, get: StoreGet, id: string): Promise<vo
   await readHistory(set, id, (s, read) => {
     const prev = s.threads[id] ?? []
     return prev.some((it) => !isLiveOnly(it)) ? joinReopened(id)(s, read) : [...read.items, ...prev]
-  })
+  }, get().historyAll[id] ? { all: true } : undefined)
   await refreshSubAgents(set, get, id)
 }
 

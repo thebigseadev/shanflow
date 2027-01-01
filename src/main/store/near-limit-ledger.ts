@@ -14,6 +14,6 @@ export class NearLimitLedgerStore implements NearLimitLedger {
 
   public save(entries: readonly NearLimitWarned[]): void {
     this.persist.data.nearLimitWarned = [...entries]
-    this.persist.flush()
+    this.persist.saveValue('nearLimitWarned')
   }
 }

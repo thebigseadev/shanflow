@@ -1,8 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useState } from 'react'
 import type { SessionMapMessage } from '@shared/protocol'
-import type { MapPairKind } from '@shared/session-map/map-pairs'
-import { useT } from '../../../i18n'
 import { timeLabel } from '../../browser/menu/when'
 import { ByDay } from '../../messages/ByDay'
 import { SentMessage } from '../../thread/gates/SentMessage'
@@ -26,21 +24,9 @@ function PairMessage({ message: { fromId, fromTitle, at, text, title } }: { mess
   )
 }
 
-export function NoMessages({ kind }: { kind: MapPairKind }) {
-  const t = useT()
-  return (
-    <div className="smap-quiet">
-      <h3>{t('session-map.panel.noMessages')}</h3>
-      <p>{t(kind === 'new' ? 'session-map.panel.newWait' : 'session-map.panel.quiet')}</p>
-    </div>
-  )
-}
-
 export function PairMessages({ messages, expected }: { messages: readonly SessionMapMessage[] | null; expected: number }) {
-  const t = useT()
   return (
     <div className="smap-msgs">
-      <h3>{t('session-map.panel.messages')}</h3>
       {messages ? (
         <ByDay items={messages} at={(m) => m.at} draw={(m) => <PairMessage key={`${m.at} ${m.fromId}`} message={m} />} />
       ) : (

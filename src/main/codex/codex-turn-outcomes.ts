@@ -67,7 +67,7 @@ export class TurnOutcomes {
   public fail(message: string, failure: FailureKind = 'other', authReason?: AuthReason): TurnEnd {
     const { sessionId, turnId, normalizer } = this.host
     for (const e of interruptedCards(sessionId, cardsToSettle('failed', normalizer))) this.host.emit(e)
-    this.host.emit({ type: 'turn.error', sessionId, turnId, message, failure, authReason, ...anchored(this.anchorId) })
+    this.host.emit({ type: 'turn.error', sessionId, turnId, message, failure, authReason, unsaved: true, ...anchored(this.anchorId) })
     return { end: 'failed', message, authReason }
   }
 }

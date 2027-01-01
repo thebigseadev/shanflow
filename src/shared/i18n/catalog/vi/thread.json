@@ -285,6 +285,8 @@
   "nest.noLongerReports": "không còn báo cáo về đây",
   "nest.detachedFrom": "Đã tách khỏi {peer}",
   "nest.open": "Mở “{name}”",
+  "nest.archived": "(đã lưu trữ)",
+  "nest.deleted": "(đã xóa)",
   "schedule.mode": "Chế độ",
   "schedule.noBypass": "{agent} không thể bật chế độ Bypass",
   "schedule.createBypassTip": "Tác vụ do agent tạo không thể chạy ở chế độ Bypass",

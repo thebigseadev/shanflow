@@ -47,7 +47,7 @@ export class SessionMapService {
   }
 
   public isOn(projectId: string): boolean {
-    return this.openedThisRun.has(projectId) || this.document(projectId).boxes.length > 0
+    return this.openedThisRun.has(projectId) || (this.document(projectId).boxes.length > 0 && this.shown(projectId).boxes.length > 0)
   }
 
   public open(projectId: string): SessionMapOpened {

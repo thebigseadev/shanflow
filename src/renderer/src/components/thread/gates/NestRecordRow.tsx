@@ -1,12 +1,13 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ReactNode } from 'react'
-import type { NestRecord, SessionId } from '@shared/protocol'
+import type { NestRecord } from '@shared/protocol'
 import { formatClock } from '@shared/schedule-time'
-import { absoluteTime, useStore, type ThreadItem } from '../../../store'
+import { absoluteTime, type ThreadItem } from '../../../store'
 import { NestUp } from '../../icons'
 import { FactDot } from '../../lib/FactDot'
+import { SessionName } from '../SessionName'
 import { ScheduleNoteRow } from './ScheduleNoteRow'
-import { getT, useT } from '../../../i18n'
+import { getT } from '../../../i18n'
 import { richT } from '../../../i18n/rich'
 
 type NestRecordItem = Extract<ThreadItem, { role: 'nestRecord' }>
@@ -26,7 +27,7 @@ function recordLine(record: Exclude<NestRecord, { kind: 'schedule' }>): ReactNod
   const t = getT()
   if (record.kind === 'report-waits')
     return <span className="wait">{t('thread.nest.reportWaits', { count: record.count })}</span>
-  const peer = { peer: <PeerName id={record.peerId} title={record.peerTitle} /> }
+  const peer = { peer: <b><SessionName id={record.peerId} title={record.peerTitle} /></b> }
   const time = (
     <span data-tip={absoluteTime(record.at)}>
       <FactDot />
@@ -49,16 +50,4 @@ function recordLine(record: Exclude<NestRecord, { kind: 'schedule' }>): ReactNod
     case 'detached-from':
       return <>{richT(t, 'thread.nest.detachedFrom', peer)}{time}</>
   }
-}
-
-function PeerName({ id, title }: { id: SessionId; title: string }) {
-  const t = useT()
-  const live = useStore((s) => s.sessions.find((x) => x.id === id)?.title)
-  const openSession = useStore((s) => s.openSession)
-  if (live === undefined) return <b>{title}</b>
-  return (
-    <button type="button" className="nm" data-tip={t('thread.nest.open', { name: live })} onClick={() => void openSession(id)}>
-      <b>{live}</b>
-    </button>
-  )
 }

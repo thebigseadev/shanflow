@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { docZoom } from '../../../fontScale'
 import { PANEL_FLOOR_PX } from './mode'
 
@@ -43,7 +43,7 @@ export function DragEdge({ side = 'left', label, min = floor, max, width, set, l
   ariaRef.current = aria
   useEffect(() => ariaRef.current(), [])
   const endDrag = useRef<(() => void) | null>(null)
-  useEffect(() => () => endDrag.current?.(), [])
+  useLayoutEffect(() => () => endDrag.current?.(), [])
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>): void => {
     if (e.button !== 0) return
@@ -69,18 +69,16 @@ export function DragEdge({ side = 'left', label, min = floor, max, width, set, l
     }
     const end = (): void => {
       endDrag.current = null
-      if (live) {
-        live(null)
-        if (last !== start) set(last)
-      }
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', up)
       el.classList.remove('drag')
       document.body.classList.remove('edge-dragging', 'panel-dragging', 'edge-rows')
+      live?.(null)
     }
     const up = (): void => {
       end()
+      if (live && last !== start) set(last)
       aria()
     }
     endDrag.current = end

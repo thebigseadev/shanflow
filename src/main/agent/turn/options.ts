@@ -162,6 +162,7 @@ export function buildTurnOptions(params: StartTurnParams, deps: TurnOptionDeps):
       chromeExt,
       board,
       sessionMap,
+      mapAdvice: params.sessionMap === 'advised',
       disallowedTools: params.disallowedMcpTools,
       skills: params.skills,
       chrome: !!params.chrome,

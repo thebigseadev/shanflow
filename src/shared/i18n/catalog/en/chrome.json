@@ -880,7 +880,7 @@
   "titlebar.history": "History",
   "titlebar.hideSide": "Hide side panel",
   "titlebar.showSide": "Show side panel",
-  "usage.closedAgo": "closed · {time} ago",
+  "usage.closedAgo": "closed · {ago}",
   "usage.active": "{n} active",
   "usage.closed": "{n} closed",
   "usage.totalTokens": "Total tokens",
@@ -967,7 +967,8 @@
   "requests.openSession": "Open session: {name}",
   "requests.all": "{host, select, gitlab {See all on GitLab} other {See all on GitHub}}",
   "requests.none": "{host, select, gitlab {No merge requests yet. The ones created in this project’s sessions will show here.} other {No pull requests yet. The ones created in this project’s sessions will show here.}}",
-  "requests.noTool": "{host, select, gitlab {States may be out of date: GitLab’s CLI (glab) isn’t installed.} other {States may be out of date: GitHub’s CLI (gh) isn’t installed.}}",
-  "requests.signedOut": "{host, select, gitlab {States may be out of date: glab is signed out.} other {States may be out of date: gh is signed out.}}",
-  "requests.offline": "{host, select, gitlab {States may be out of date: can’t reach GitLab.} other {States may be out of date: can’t reach GitHub.}}"
+  "requests.noTool": "{host, select, gitlab {glab isn’t installed} other {gh isn’t installed}}",
+  "requests.getTool": "{host, select, gitlab {Get glab} other {Get gh}}",
+  "requests.signedOut": "{host, select, gitlab {glab is signed out} other {gh is signed out}}",
+  "requests.offline": "{host, select, gitlab {Can’t reach GitLab} other {Can’t reach GitHub}}"
 }

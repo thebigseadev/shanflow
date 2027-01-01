@@ -29,7 +29,8 @@ export async function openMcpSession(lease: McpLease, server: AppToolServer): Pr
   const mcp = new McpServer({ name: server.name, version: '1.0.0' })
   const refusals = refusalsOf(server)
   for (const def of server.tools.filter((t) => !lease.hides(t.name))) {
-    const config = { description: def.description, inputSchema: def.shape, annotations: def.annotations }
+    const description = (server.startOfDescription?.(lease.sessionId, def.name) ?? '') + def.description
+    const config = { description, inputSchema: def.shape, annotations: def.annotations }
     mcp.registerTool(def.name, config, async (args, extra) => {
       if (!lease.admits(extra._meta)) return refuse(refusals.child)
       if (!lease.attached()) return refuse(refusals.detached)

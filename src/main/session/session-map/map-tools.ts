@@ -14,6 +14,7 @@ export interface SessionMapToolDeps {
   sessions: Pick<SessionStore, 'getSession' | 'listSessions'>
   modeOf(sessionId: string): PermissionMode | undefined
   isReview(sessionId: string): boolean
+  onRead?(sessionId: string): void
 }
 
 const UNAVAILABLE = "The Session map isn't available right now."
@@ -39,6 +40,7 @@ class SessionMapTools {
     const { projectId } = caller
     const counts = await core.counts(projectId)
     const sessions = this.deps.sessions.listSessions()
+    this.deps.onRead?.(caller.id)
     return mapReadReply(core.get(projectId), counts, { sessions, projectId, targets: new MapTargets(sessions, caller) })
   }
 

@@ -58,7 +58,7 @@ export type SessionEvent =
   | (BaseEvent & { type: 'thinking.delta'; turnId: string; text: string; itemId?: string })
   | (BaseEvent & { type: 'api.retry'; attempt: number; maxRetries: number; delayMs: number; resetsAt?: number })
   | (BaseEvent & { type: 'api.requesting' })
-  | (BaseEvent & { type: 'turn.interrupted'; turnId: string; itemId?: string; checkpointUuid?: string })
+  | (BaseEvent & { type: 'turn.interrupted'; turnId: string; itemId?: string; checkpointUuid?: string; unsaved?: true })
   | (BaseEvent & { type: 'turn.unsend'; turnId: string; unsent: boolean })
   | (BaseEvent & { type: 'steer.folded'; clientMsgId: string; promptId?: string })
   | (BaseEvent & { type: 'steer.returned'; clientMsgId: string })
@@ -71,6 +71,7 @@ export type SessionEvent =
       codes?: string | undefined
       authReason?: AuthReason | undefined
       checkpointUuid?: string
+      unsaved?: true
       planLimit?: true
       itemId?: string
     })

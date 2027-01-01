@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { homedir } from 'os'
-import type { CreatedRequests, RequestState, RequestsUnread } from '@shared/protocol'
-import { DIAG_TIMEOUT_MS, runTool, toolEnv, type GitRun } from '../vcs/push/net-env'
+import type { CreatedRequests, RequestsHome, RequestState, RequestsUnread } from '@shared/protocol'
+import { hostToolEnv, type HostTool } from '../vcs/push/host-tool-env'
+import { DIAG_TIMEOUT_MS, runTool, type GitRun } from '../vcs/push/net-env'
 import { parseRequestUrl, type RequestAddress } from './created-links'
 
 export interface HostFacts {
@@ -16,7 +17,7 @@ export interface HostsRead {
   unread: CreatedRequests['unread']
 }
 
-type RunHostTool = (tool: 'gh' | 'glab', args: string[]) => Promise<GitRun>
+type RunHostTool = (tool: HostTool, args: string[]) => Promise<GitRun>
 
 interface WireRequest {
   title: string
@@ -37,7 +38,7 @@ type Reply = Record<string, unknown>
 const runHostTool: RunHostTool = async (tool, args) =>
   runTool(tool, args, {
     cwd: homedir(),
-    env: { ...(await toolEnv()), NO_COLOR: '1', GH_NO_UPDATE_NOTIFIER: '1' },
+    env: { ...(await hostToolEnv(tool)), GH_NO_UPDATE_NOTIFIER: '1' },
     timeoutMs: DIAG_TIMEOUT_MS
   })
 
@@ -76,13 +77,16 @@ function whyUnread(stderr: string): RequestsUnread {
   return /auth login|HTTP 401|401 Unauthorized|Bad credentials|Invalid token/i.test(stderr) ? 'signed-out' : 'offline'
 }
 
+const askHost = (run: RunHostTool, tool: HostTool, hostname: string, query: string): Promise<GitRun> =>
+  run(tool, ['api', 'graphql', '--hostname', hostname, '-f', `query=${query}`])
+
 async function readHost(asked: Asked[], run: RunHostTool, into: HostsRead): Promise<void> {
   const { host, hostname } = asked[0]!
   const { tool, query, pick } = HOSTS[host]
-  const result = await run(tool, ['api', 'graphql', '--hostname', hostname, '-f', `query=${query(asked)}`])
+  const result = await askHost(run, tool, hostname, query(asked))
   const reply = replyOf(result.stdout)
   if (!reply) {
-    into.unread[host] = whyUnread(result.stderr)
+    into.unread[hostname] = whyUnread(result.stderr)
     return
   }
   const rows = asked.map((_, i) => pick(reply[`r${i}`]))
@@ -95,7 +99,7 @@ async function readHost(asked: Asked[], run: RunHostTool, into: HostsRead): Prom
         branch: (w.headRefName ?? w.sourceBranch)!
       })
   })
-  into.unread[host] = host === 'gitlab' && !reply.me && rows.includes(null) ? 'signed-out' : undefined
+  into.unread[hostname] = host === 'gitlab' && !reply.me && rows.includes(null) ? 'signed-out' : undefined
 }
 
 export async function readHosts(urls: string[], run: RunHostTool = runHostTool): Promise<HostsRead> {
@@ -103,4 +107,17 @@ export async function readHosts(urls: string[], run: RunHostTool = runHostTool):
   const read: HostsRead = { facts: new Map(), unread: {} }
   for (const asked of byHost.values()) await readHost(asked, run, read)
   return read
+}
+
+const WHO = {
+  github: (_repo: string) => 'query{me:viewer{login}}',
+  gitlab: (repo: string) => `query{me:currentUser{username} repo:project(fullPath:${JSON.stringify(repo)}){id}}`
+}
+
+export async function signedOutOf({ host, url }: RequestsHome, run: RunHostTool = runHostTool): Promise<boolean> {
+  const { host: hostname, pathname } = new URL(url)
+  const repo = pathname.replace(/^\/|\/(?:-\/merge_requests|pulls)$/g, '')
+  const { stdout, stderr } = await askHost(run, HOSTS[host].tool, hostname, WHO[host](repo))
+  const reply = replyOf(stdout)
+  return reply ? !reply.me && !reply.repo : whyUnread(stderr) === 'signed-out'
 }

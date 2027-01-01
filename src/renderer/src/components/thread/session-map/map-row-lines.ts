@@ -13,7 +13,7 @@ export type MapRowLine =
   | { kind: 'not_made'; notMade: MapCallNotMade }
 
 const isOther = (change: MapCallChange): change is OtherChange => change.kind !== 'added'
-const isGuideline = (change: MapCallChange): change is MapGuidelineChange => 'words' in change
+export const isGuideline = (change: MapCallChange | MapRowLine): change is MapGuidelineChange => 'words' in change
 
 export function mapRowLines({ changes, notMade }: MapUpdateFacts): MapRowLine[] {
   const added = changes.flatMap((c) => (c.kind === 'added' ? [c.session] : []))
@@ -24,8 +24,28 @@ export function mapRowLines({ changes, notMade }: MapUpdateFacts): MapRowLine[] 
   ]
 }
 
-export const mapRowOpens = ({ changes, notMade }: MapUpdateFacts): boolean =>
-  changes.length > 1 || notMade.length > 0 || changes[0]?.kind === 'guideline_changed'
+export interface MapRowNote {
+  readonly said: 'before' | 'description' | 'removed'
+  readonly text: string
+}
+
+export function guidelineNotes(change: MapGuidelineChange): MapRowNote[] {
+  const { description: text } = change
+  const now: MapRowNote[] = text ? [{ said: 'description', text }] : []
+  if (change.kind !== 'guideline_changed') return now
+  const was = (old: string | undefined): MapRowNote[] => (old ? [{ said: 'before', text: old }] : [])
+  const removed: MapRowNote[] = !text && change.descriptionBefore ? [{ said: 'removed', text: '' }] : []
+  return [...was(change.before), ...now, ...removed, ...was(change.descriptionBefore)]
+}
+
+export function onlyGuideline({ changes: [only, ...rest], notMade }: MapUpdateFacts): MapGuidelineChange | undefined {
+  return only && !rest.length && !notMade.length && isGuideline(only) ? only : undefined
+}
+
+export function mapRowOpens(facts: MapUpdateFacts): boolean {
+  const only = onlyGuideline(facts)
+  return only ? guidelineNotes(only).length > 0 : facts.changes.length > 1 || facts.notMade.length > 0
+}
 
 const boxesOf = (change: MapCallChange): string[] => (isGuideline(change) ? [change.from.id, change.to.id] : [change.session.id])
 

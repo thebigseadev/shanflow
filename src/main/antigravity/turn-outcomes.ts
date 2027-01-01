@@ -12,6 +12,7 @@ export interface TerminalCtx {
   sessionId: string
   turnId: string
   anchor: string
+  promptSent: boolean
   workPrompt?: string | undefined
   model: ModelId
   durationMs: number
@@ -31,11 +32,12 @@ export class TurnChanges extends TurnChangeSet {
 export function terminalEvents(end: AgyTurnEnd, ctx: TerminalCtx): AgentEvent[] {
   const { sessionId, turnId, anchor } = ctx
   const checkpoint = { checkpointUuid: anchor }
+  const unsaved = ctx.promptSent ? {} : { unsaved: true as const }
   const terminal: AgentEvent =
     end.end === 'completed'
       ? { type: 'turn.completed', sessionId, turnId, ...checkpoint }
       : end.end === 'interrupted'
-        ? { type: 'turn.interrupted', sessionId, turnId, ...checkpoint }
+        ? { type: 'turn.interrupted', sessionId, turnId, ...checkpoint, ...unsaved }
         : {
             type: 'turn.error',
             sessionId,
@@ -45,6 +47,7 @@ export function terminalEvents(end: AgyTurnEnd, ctx: TerminalCtx): AgentEvent[] 
             authReason: end.copy.authReason,
             itemId: `${anchor}:error`,
             ...checkpoint,
+            ...unsaved,
             ...(end.copy.planLimit ? { planLimit: true as const } : {})
           }
   const { tokens } = spendOf(ctx.usage)

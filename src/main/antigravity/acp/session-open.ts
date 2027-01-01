@@ -21,6 +21,7 @@ export interface OpenRequest {
   where: McpWireOptions['where']
   settings: SessionSettings
   guidance?: string | undefined
+  mapAdvice?: string | undefined
   compactAt?: number | undefined
   compactDefault?: boolean | undefined
   signal?: AbortSignal | undefined
@@ -46,11 +47,12 @@ export const takesDirectories = (conn: Pick<AcpConnection, 'caps'>): boolean => 
 
 export function sessionParams(conn: Pick<AcpConnection, 'caps'>, profile: AgyProfile, req: OpenRequest): { params: NewSessionParams; skippedHttp: string[]; mcpCommands: string[] } {
   const { servers, skippedHttp } = toAcpMcpServers(req.specs, { http: profile.mcpHttp, where: req.where })
+  const append = [req.guidance, req.mapAdvice].filter(Boolean).join('\n\n')
   const params: NewSessionParams = {
     cwd: req.cwd,
     mcpServers: servers,
     ...(req.dirs.length && takesDirectories(conn) ? { additionalDirectories: req.dirs } : {}),
-    ...(req.guidance ? { _meta: { antigravity: { systemPrompt: { append: req.guidance } } } } : {})
+    ...(append ? { _meta: { antigravity: { systemPrompt: { append } } } } : {})
   }
   return { params, skippedHttp, mcpCommands: stdioCommands(servers) }
 }

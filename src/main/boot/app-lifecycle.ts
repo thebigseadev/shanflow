@@ -3,6 +3,7 @@ import { app, powerMonitor } from 'electron'
 import type { AgentEvent, QuitFacts } from '@shared/protocol'
 import { createWindow, reopenMainWindow } from '../windows/main-window'
 import { wireCrashMessage } from '../windows/crash-message'
+import { failedPage } from '../windows/failed-page'
 import { keepAppWindowsUnzoomed } from '../windows/window-shared'
 import { limitAppPages } from '../windows/page-requests'
 import { logger } from '../platform/logger'
@@ -36,7 +37,6 @@ export interface ShutdownTargets {
   stopLocalHistory(): void
   disposeTerminals(): void
   disposeSmartRuns(): void
-  flushTimelineGloss(): void
   shutdownProviders(): void
 }
 
@@ -108,6 +108,10 @@ export function registerAppLifecycle(deps: AppLifecycleDeps): AppLifecycle {
   app.on('second-instance', (_e, argv) => reopenMainWindow(`second launch ${argv.join(' ')}`))
 
   const opensSheet = (hasLiveWindow: boolean): boolean => {
+    if (failedPage.shown) {
+      log.info(`[${process.pid}] quit asked: proceed, the window couldn't be shown`)
+      return false
+    }
     const asked = deps.quitFacts()
     const facts = ending ? { ...asked, scheduled: undefined, scheduledNext: undefined } : asked
     const decision = decideQuit(facts, hasLiveWindow)
@@ -142,7 +146,6 @@ export function registerAppLifecycle(deps: AppLifecycleDeps): AppLifecycle {
     step('stopLocalHistory', () => t.stopLocalHistory())
     step('disposeTerminals', () => t.disposeTerminals())
     step('disposeSmartRuns', () => t.disposeSmartRuns())
-    step('flushTimelineGloss', () => t.flushTimelineGloss())
     step('shutdownProviders', () => t.shutdownProviders())
     const holds = [managerGone && 'the Codex app-server or a draft', usageSent && 'the last usage batch'].filter(Boolean)
     log.info(`[${process.pid}] will-quit: ${holds.length > 0 ? `holding for ${holds.join(' and ')}` : 'done'}`)

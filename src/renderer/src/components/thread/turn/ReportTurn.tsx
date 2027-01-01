@@ -5,11 +5,13 @@ import { ENGINE_NAME } from '@shared/codex'
 import { GIST_CUT } from '@shared/nesting'
 import { formatClock } from '@shared/schedule-time'
 import { absoluteTime, useStore, type ThreadItem } from '../../../store'
+import { sessionById } from '../../../store/session-index'
 import { ChevronRight, NestUp } from '../../icons'
 import { MarkdownText } from '../MarkdownText'
 import { weekdayClock } from '../../schedules/when-words'
 import { trace } from '../../lib/trace'
 import { FactDot } from '../../lib/FactDot'
+import { SessionName } from '../SessionName'
 import { FindingRow } from '../review/FindingRow'
 import { acceptTermsInClaudeCode } from '../SignInCard'
 import { getT, useT } from '../../../i18n'
@@ -43,12 +45,12 @@ export const ReportTurn = memo(function ReportTurn({ item }: { item: UserItem })
 
 function ReportLine({ row, at }: { row: ChildReportRow; at: number | undefined }) {
   const t = useT()
-  const listed = useStore((s) => s.sessions.some((x) => x.id === row.childId))
+  const live = useStore((s) => sessionById(s.sessions, row.childId)?.title)
   const openSession = useStore((s) => s.openSession)
   const [open, setOpen] = useState(false)
   const words = hasBody(row)
   const openChild = (): void => {
-    if (!listed) return
+    if (live === undefined) return
     log('report-open', { childId: row.childId })
     void openSession(row.childId)
   }
@@ -69,7 +71,7 @@ function ReportLine({ row, at }: { row: ChildReportRow; at: number | undefined }
       >
         <NestUp />
         <span className="act-target">
-          {richT(t, 'thread.report.reportedBack', { name: <span className="nm">{row.title}</span> })}
+          {richT(t, 'thread.report.reportedBack', { name: <span className="nm"><SessionName id={row.childId} title={row.title} /></span> })}
           {row.sent?.subject && <span className="rp-subj">{row.sent.subject}</span>}
         </span>
         <span className="act-status">
@@ -81,11 +83,11 @@ function ReportLine({ row, at }: { row: ChildReportRow; at: number | undefined }
               {formatClock(at)}
             </time>
           )}
-          {listed && (
+          {live !== undefined && (
             <button
               type="button"
               className="rp-open"
-              data-tip={t('thread.nest.open', { name: row.title })}
+              data-tip={t('thread.nest.open', { name: live })}
               onClick={(e) => {
                 e.stopPropagation()
                 openChild()

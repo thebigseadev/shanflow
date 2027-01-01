@@ -300,7 +300,6 @@
 }
 .rp-out .fix:focus-visible,
 .rp-open:focus-visible,
-.nest-rec .nm:focus-visible,
 .from-tag button:focus-visible {
   box-shadow: var(--ring);
 }
@@ -365,14 +364,22 @@
 .from-tag button:hover {
   color: var(--text);
 }
-.nest-rec .nm {
-  all: unset;
-  cursor: pointer;
+.from-tag.brief .sess-name {
+  color: var(--text-2);
 }
-.nest-rec .nm:hover b {
-  color: var(--text);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+.sess-gone {
+  flex: none;
+  white-space: pre;
+  color: var(--text-3);
+  font-weight: var(--fw-regular);
+}
+.sess-gone.deleted {
+  animation: sess-gone-wait 0.4s step-end backwards;
+}
+@keyframes sess-gone-wait {
+  from {
+    visibility: hidden;
+  }
 }
 
 .pill.locked,

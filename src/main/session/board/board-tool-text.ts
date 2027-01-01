@@ -28,7 +28,7 @@ function closedText(closed: BoardClosed): string {
   return closed.reason ? `Cancelled: ${quote(closed.reason)}` : 'Cancelled'
 }
 
-function whereText(board: Board, item: BoardItem): string {
+export function boardWhereText(board: Board, item: BoardItem): string {
   if (item.closed) return closedText(item.closed)
   const why = item.hold ? item.hold.reason : item.blockedReason
   return `${boardStageName(board, item.stageId)} · ${BOARD_STATUS_WORDS[boardItemState(board, item)]}${why ? `: ${quote(why)}` : ''}`
@@ -36,7 +36,7 @@ function whereText(board: Board, item: BoardItem): string {
 
 function stateParts(board: Board, item: BoardItem): string[] {
   const type = boardTypeOf(board, item)?.name ?? item.typeId
-  return [type, whereText(board, item), ...(item.holder ? [`held by ${boardActorName(item.holder)}`] : [])]
+  return [type, boardWhereText(board, item), ...(item.holder ? [`held by ${boardActorName(item.holder)}`] : [])]
 }
 
 export const boardStatusUnderHold = (board: Board, item: BoardItem): string =>

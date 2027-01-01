@@ -11,12 +11,12 @@ import {
   giveUpBoardItem,
   noteOnBoardItem,
   removeBoardOutputs,
-  reopenBoardItem,
   reorderBoardItem,
   setBoardItemStatus,
   takeBoardItem
 } from './board-items'
 import { approveBoardItem, replyOnBoardItem, sendBackBoardItem } from './board-review'
+import { markBoardItemDone, setBoardItemStage } from './board-set-stage'
 import { saveBoardStages, saveBoardTypes, switchBoard } from './board-setup'
 import { createBoardTopic, deleteBoardTopic, editBoardTopic, foldBoardRow, setBoardItemsTopic, showBoardList } from './board-topics'
 import { refuseBoard, type BoardApplyContext, type BoardRuling, type BoardStep } from './board-step'
@@ -31,6 +31,8 @@ const BOARD_COMMAND_RULES: BoardCommandRule = {
   edit: editBoardItem,
   reorder: reorderBoardItem,
   move: moveBoardItem,
+  set_stage: setBoardItemStage,
+  mark_done: markBoardItemDone,
   move_back: moveBoardItemBack,
   take: takeBoardItem,
   give_up: giveUpBoardItem,
@@ -48,7 +50,6 @@ const BOARD_COMMAND_RULES: BoardCommandRule = {
   approve: approveBoardItem,
   send_back: sendBackBoardItem,
   cancel: cancelBoardItem,
-  reopen: reopenBoardItem,
   delete: deleteBoardItem,
   create_topic: createBoardTopic,
   set_topic: setBoardItemsTopic,
@@ -62,10 +63,11 @@ const BOARD_COMMAND_RULES: BoardCommandRule = {
 }
 
 const USER_ONLY_OPS: ReadonlySet<BoardOp> = new Set<BoardOp>([
+  'set_stage',
+  'mark_done',
   'reply',
   'set_review',
   'cancel',
-  'reopen',
   'delete',
   'delete_topic',
   'fold_row',

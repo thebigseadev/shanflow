@@ -91,9 +91,21 @@ function listed(set: StoreSet, get: StoreGet, project: Project, via: UsageDimVal
 async function addFolders(set: StoreSet, get: StoreGet, via: UsageDimValue<'via'>, paths?: string[]): Promise<void> {
   const { projects, ask } = await api.addProject(paths)
   for (const project of projects) listed(set, get, project, via)
-  if (!ask) return
-  const yes = await get().askFolderTrust(ask)
-  for (const project of await api.answerFolderTrust(ask.id, yes)) listed(set, get, project, via)
+  const trusted = ask ? await api.answerFolderTrust(ask.id, await get().askFolderTrust(ask)) : []
+  for (const project of trusted) listed(set, get, project, via)
+  const last = trusted.at(-1) ?? projects.at(-1)
+  if (last) enterWorkspace(set, get, last.workspaceId)
+}
+
+function enterWorkspace(set: StoreSet, get: StoreGet, id: WorkspaceId): void {
+  const s = get()
+  if (id === s.activeWorkspaceId) return
+  const lastSessionByWorkspace =
+    s.view === 'session' && s.activeId
+      ? { ...s.lastSessionByWorkspace, [s.activeWorkspaceId]: s.activeId }
+      : s.lastSessionByWorkspace
+  set({ activeWorkspaceId: id, lastSessionByWorkspace })
+  void api.saveWorkspaceTabs({ openIds: s.workspaces.map((w) => w.id), activeId: id })
 }
 
 function dropProject(set: StoreSet, get: StoreGet, id: ProjectId): void {
@@ -196,12 +208,7 @@ export const createWorkspaceSlice: Slice<WorkspaceSlice> = (set, get, store) => 
   switchWorkspace(id, sessionId) {
     const s = get()
     if (id === s.activeWorkspaceId) return
-    const lastSessionByWorkspace =
-      s.view === 'session' && s.activeId
-        ? { ...s.lastSessionByWorkspace, [s.activeWorkspaceId]: s.activeId }
-        : s.lastSessionByWorkspace
-    set({ activeWorkspaceId: id, lastSessionByWorkspace })
-    void api.saveWorkspaceTabs({ openIds: s.workspaces.map((w) => w.id), activeId: id })
+    enterWorkspace(set, get, id)
 
     const remembered = sessionId ?? s.lastSessionByWorkspace[id]
     const session = remembered ? s.sessions.find((x) => x.id === remembered) : undefined

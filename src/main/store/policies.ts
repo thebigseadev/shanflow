@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { dropRows, ROW_KEY } from './row-keys'
 import type { Persistence } from './store'
 
 export interface PermissionPolicy {
@@ -28,7 +29,7 @@ export class PoliciesStore {
     )
     if (i >= 0) this.data.permissionPolicies[i] = policy
     else this.data.permissionPolicies.push(policy)
-    this.persist.flush()
+    this.persist.save('permissionPolicies', ROW_KEY.permissionPolicies(policy))
   }
 
   public listPolicies(projectPath: string): PermissionPolicy[] {
@@ -36,11 +37,6 @@ export class PoliciesStore {
   }
 
   public removePolicy(projectPath: string, toolName: string): void {
-    const i = this.data.permissionPolicies.findIndex(
-      (p) => p.projectPath === projectPath && p.toolName === toolName
-    )
-    if (i < 0) return
-    this.data.permissionPolicies.splice(i, 1)
-    this.persist.flush()
+    dropRows(this.persist, 'permissionPolicies', (p) => p.projectPath === projectPath && p.toolName === toolName)
   }
 }

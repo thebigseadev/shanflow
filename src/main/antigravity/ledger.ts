@@ -1,10 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { PromptImage } from '@shared/protocol'
-import { atomicWriteSync } from '../platform/atomic-write'
-import { logger } from '../platform/logger'
+import type { SessionRecords } from '../ports'
 import type { LedgerEntry, LedgerKind } from './item-ids'
 
 export interface LedgerFile {
@@ -13,17 +12,15 @@ export interface LedgerFile {
   cwd?: string | undefined
 }
 
-export const promptsFile = (saveDir: string, cid: string): string => join(saveDir, `${cid}.prompts.json`)
 export const mediaDir = (saveDir: string, cid: string): string => join(saveDir, `${cid}.media`)
 
 const EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' }
-const log = logger('antigravity/ledger')
 
 export class PromptLedger {
   private readonly pending: LedgerEntry[] = []
-  private file: LedgerFile | undefined
 
   public constructor(
+    private readonly records: SessionRecords,
     private readonly saveDir: string,
     public readonly cid: string
   ) {}
@@ -104,11 +101,6 @@ export class PromptLedger {
     })
   }
 
-  public delete(): void {
-    rmSync(promptsFile(this.saveDir, this.cid), { force: true })
-    this.file = { entries: [] }
-  }
-
   private copyImages(anchor: string, images: readonly PromptImage[]): string[] {
     const dir = mediaDir(this.saveDir, this.cid)
     mkdirSync(dir, { recursive: true })
@@ -120,48 +112,41 @@ export class PromptLedger {
   }
 
   private read(): LedgerFile {
-    if (this.file) return this.file
-    const path = promptsFile(this.saveDir, this.cid)
-    try {
-      this.file = existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as LedgerFile) : { entries: [] }
-    } catch (err) {
-      log.warn(`unreadable ledger ${this.cid} (starting empty): ${err instanceof Error ? err.message : String(err)}`)
-      this.file = { entries: [] }
-    }
-    return this.file
+    return (this.records.list('agy-prompts', this.cid).records.at(-1) as LedgerFile | undefined) ?? { entries: [] }
   }
 
   private write(file: LedgerFile): void {
-    mkdirSync(this.saveDir, { recursive: true })
-    atomicWriteSync(promptsFile(this.saveDir, this.cid), JSON.stringify(file))
+    this.records.replace('agy-prompts', this.cid, file)
   }
 }
 
 export class PromptLedgers {
   private readonly ledgers = new Map<string, PromptLedger>()
 
-  public constructor(private readonly saveDir: string) {}
+  public constructor(
+    private readonly records: SessionRecords,
+    private readonly saveDir: string
+  ) {}
 
   public of(cid: string): PromptLedger {
     let ledger = this.ledgers.get(cid)
     if (!ledger) {
-      ledger = new PromptLedger(this.saveDir, cid)
+      ledger = new PromptLedger(this.records, this.saveDir, cid)
       this.ledgers.set(cid, ledger)
     }
     return ledger
   }
 
-  public create(cid: string, file: LedgerFile): PromptLedger {
-    mkdirSync(this.saveDir, { recursive: true })
-    atomicWriteSync(promptsFile(this.saveDir, cid), JSON.stringify(file))
-    const ledger = new PromptLedger(this.saveDir, cid)
-    this.ledgers.set(cid, ledger)
-    return ledger
+  public create(cid: string, file: LedgerFile): void {
+    this.records.replace('agy-prompts', cid, file)
   }
 
   public delete(cid: string): void {
-    this.of(cid).delete()
+    this.records.delete('agy-prompts', cid)
     this.ledgers.delete(cid)
+  }
+
+  public deleteMedia(cid: string): void {
     rmSync(mediaDir(this.saveDir, cid), { recursive: true, force: true })
   }
 }

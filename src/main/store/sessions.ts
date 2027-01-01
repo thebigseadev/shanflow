@@ -16,9 +16,9 @@ export class SessionsStore {
   ) {}
 
   public stampUnstamped(): void {
-    const unstamped = this.data.sessions.filter((s) => STAMPED_OPTIONS.some((k) => s.options?.[k] === undefined))
+    const unstamped = this.data.sessions.filter((s) => knownEngine(s) && STAMPED_OPTIONS.some((k) => s.options?.[k] === undefined))
     for (const session of unstamped) this.stamp(session)
-    if (unstamped.length) this.persist.flush()
+    this.persist.save('sessions', ...unstamped.map((s) => s.id))
   }
 
   private stamp(session: Session): void {
@@ -60,58 +60,62 @@ export class SessionsStore {
       this.stamp(session)
       this.data.sessions.push(session)
     }
-    this.persist.flush()
+    this.persist.save('sessions', session.id)
   }
 
   public repointAgentSessionId(sessionId: string, agentSessionId: string): void {
     const session = this.data.sessions.find((s) => s.id === sessionId)
     if (!session || session.agentSessionId === agentSessionId) return
-    const old = session.agentSessionId
-    if (old && !this.data.hiddenAgentSessionIds.includes(old)) {
-      this.data.hiddenAgentSessionIds.push(old)
-    }
+    if (session.agentSessionId) this.hide(session.agentSessionId)
     session.agentSessionId = asAgentSessionId(agentSessionId)
-    this.persist.flush()
+    this.persist.save('sessions', sessionId)
   }
 
   public retireAgentSessionId(sessionId: string): void {
     const session = this.data.sessions.find((s) => s.id === sessionId)
     const old = session?.agentSessionId
     if (!session || !old) return
-    if (!this.data.hiddenAgentSessionIds.includes(old)) this.data.hiddenAgentSessionIds.push(old)
+    this.hide(old)
     delete session.agentSessionId
-    this.persist.flush()
+    this.persist.save('sessions', sessionId)
   }
 
   public deleteSession(id: string): void {
     const session = this.data.sessions.find((s) => s.id === id)
-    if (session?.agentSessionId && !this.data.hiddenAgentSessionIds.includes(session.agentSessionId)) {
-      this.data.hiddenAgentSessionIds.push(session.agentSessionId)
-    }
-    this.data.sessions = this.data.sessions.filter((s) => s.id !== id)
     this.sweepEphemeralEffort(id)
-    if (session) {
-      const project = this.data.projects.find((p) => p.id === session.projectId)
-      if (project?.sessionOrder?.includes(id)) {
-        project.sessionOrder = project.sessionOrder.filter((sid) => sid !== id)
-      }
-    }
-    this.persist.flush()
+    if (!session) return
+    if (session.agentSessionId) this.hide(session.agentSessionId)
+    this.data.sessions = this.data.sessions.filter((s) => s.id !== id)
+    this.persist.save('sessions', id)
+    this.dropFromOrder(session.projectId, id)
+  }
+
+  private hide(agentSessionId: string): void {
+    if (this.data.hiddenAgentSessionIds.includes(agentSessionId)) return
+    this.data.hiddenAgentSessionIds.push(agentSessionId)
+    this.persist.save('hiddenAgentSessionIds', agentSessionId)
+  }
+
+  private dropFromOrder(projectId: string, sessionId: string): void {
+    const project = this.data.projects.find((p) => p.id === projectId)
+    if (!project?.sessionOrder?.includes(sessionId)) return
+    project.sessionOrder = project.sessionOrder.filter((id) => id !== sessionId)
+    this.persist.save('projects', projectId)
   }
 
   public moveSession(sessionId: string, targetProjectId: string): { from: Session; to: Project } | undefined {
     const session = this.data.sessions.find((s) => s.id === sessionId)
     const target = this.data.projects.find((p) => p.id === targetProjectId)
     if (!session || !target || session.projectId === targetProjectId) return undefined
-    const fromProject = this.data.projects.find((p) => p.id === session.projectId)
-    if (fromProject?.sessionOrder?.includes(sessionId)) {
-      fromProject.sessionOrder = fromProject.sessionOrder.filter((id) => id !== sessionId)
+    this.dropFromOrder(session.projectId, sessionId)
+    if (target.sessionOrder) {
+      target.sessionOrder = [...target.sessionOrder, sessionId]
+      this.persist.save('projects', target.id)
     }
-    if (target.sessionOrder) target.sessionOrder = [...target.sessionOrder, sessionId]
     session.projectId = target.id
     session.projectPath = target.path
     delete session.groupId
-    this.persist.flush()
+    this.persist.save('sessions', sessionId)
     return { from: session, to: target }
   }
 
@@ -125,7 +129,7 @@ export class SessionsStore {
     const project = this.data.projects.find((p) => p.id === projectId)
     if (!project) return undefined
     project.sessionOrder = orderedIds
-    this.persist.flush()
+    this.persist.save('projects', projectId)
     return project
   }
 
@@ -134,7 +138,7 @@ export class SessionsStore {
     if (!session) return
     if (targets.length) session.trustedSendTargets = [...targets]
     else delete session.trustedSendTargets
-    this.persist.flush()
+    this.persist.save('sessions', sessionId)
   }
 
   public pinSession(sessionId: string, pinned: boolean): void {
@@ -142,12 +146,12 @@ export class SessionsStore {
     if (!session || session.archived || session.parentId) return
     if (pinned) session.pinRank ??= nextPinRank(this.data.sessions)
     else delete session.pinRank
-    this.persist.flush()
+    this.persist.save('sessions', sessionId)
   }
 
   public savePinOrder(sessionIds: SessionId[]): void {
     const ranks = ranksInOrder(this.data.sessions, sessionIds)
     for (const s of this.data.sessions) if (ranks.has(s.id)) s.pinRank = ranks.get(s.id)
-    this.persist.flush()
+    this.persist.save('sessions', ...ranks.keys())
   }
 }

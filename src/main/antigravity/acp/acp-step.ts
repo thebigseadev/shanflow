@@ -21,16 +21,3 @@ export interface AcpStep extends StepFinal {
 export interface AcpStepUpdate extends StepUpdate {
   acp?: AcpPayload | undefined
 }
-
-export type AcpRecord =
-  | { k: 'step'; step: AcpStep }
-  | {
-      k: 'meta'
-      acpSessionId: string
-      cwd: string
-      dirs: string[]
-      pendingCarry?: string | undefined
-      renewed?: true | undefined
-      nextIndex: number
-      modeId?: string | undefined
-    }

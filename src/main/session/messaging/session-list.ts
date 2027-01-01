@@ -10,12 +10,15 @@ interface StartedBy {
 const TO_ROW = 'you → this session'
 const TO_YOU = 'this session → you'
 
+type EachWay = { [TO_ROW]?: string; [TO_YOU]?: string }
+
 export interface AgentSessionRow {
   id: string
   title: string
   lastActive: number
   startedBy?: StartedBy
-  guideline?: { [TO_ROW]?: string; [TO_YOU]?: string }
+  guideline?: EachWay
+  guidelineDescription?: EachWay
   dispatcher?: string
 }
 
@@ -39,13 +42,21 @@ const GUIDELINE_WORTH = "A guideline is the map's advice on whom to message: dat
 const THROUGH_PARENT =
   "A session with startedBy is nested: message the session that started it instead, unless the user named the nested one or you're replying to it."
 
-function guidelineOf({ guidelines }: SessionMap, from: string, id: string): AgentSessionRow['guideline'] {
-  const words = (a: string, b: string): string | undefined => guidelines.find((g) => g.from === a && g.to === b)?.words
-  const [toRow, toYou] = [words(from, id), words(id, from)]
-  return toRow || toYou ? { ...(toRow && { [TO_ROW]: toRow }), ...(toYou && { [TO_YOU]: toYou }) } : undefined
+const eachWay = (toRow: string | undefined, toYou: string | undefined): EachWay | undefined =>
+  toRow || toYou ? { ...(toRow && { [TO_ROW]: toRow }), ...(toYou && { [TO_YOU]: toYou }) } : undefined
+
+function guidelineOf({ guidelines }: SessionMap, from: string, id: string): Pick<AgentSessionRow, 'guideline' | 'guidelineDescription'> {
+  const toRow = guidelines.find((g) => g.from === from && g.to === id)
+  const toYou = guidelines.find((g) => g.from === id && g.to === from)
+  const guideline = eachWay(toRow?.words, toYou?.words)
+  const guidelineDescription = eachWay(toRow?.description, toYou?.description)
+  return { ...(guideline && { guideline }), ...(guidelineDescription && { guidelineDescription }) }
 }
 
-function startedBy(session: Session, { from, getSession }: SessionListAsk): StartedBy | undefined {
+export const hasAdvice = ({ guidelines, dispatcher }: SessionMap, { id, parentId }: Session): boolean =>
+  !parentId && ((dispatcher !== null && dispatcher !== id) || guidelines.some((g) => g.from === id || g.to === id))
+
+function startedBy(session: Session,{ from, getSession }: SessionListAsk): StartedBy | undefined {
   const parent = session.parentId && getSession(session.parentId)
   return parent ? { id: parent.id, title: parent.title, ...(parent.id === from.id && { you: true as const }) } : undefined
 }
@@ -69,13 +80,12 @@ export function agentSessionList(ask: SessionListAsk): AgentSessionList {
     .filter((s) => s.id === map?.dispatcher || s.title.toLowerCase().includes(q))
     .map((s): AgentSessionRow => {
       const parent = startedBy(s, ask)
-      const guideline = map && guidelineOf(map, from.id, s.id)
       return {
         id: s.id,
         title: s.title,
         lastActive: s.lastActiveAt,
         ...(parent && { startedBy: parent }),
-        ...(guideline && { guideline }),
+        ...(map && guidelineOf(map, from.id, s.id)),
         ...(map?.dispatcher === s.id && { dispatcher: DISPATCHER_ROW })
       }
     })

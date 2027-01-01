@@ -22,7 +22,7 @@ import { attachedTurn, type AttachedTurn } from './run-attached'
 import { clearConversation, compactHost, listenerHost, liveHost, steerHost, type RunParts } from './run-hosts'
 import { runListener } from './run-listener'
 import { newLive, newNormalizer, openSession, runCid, sayRenewed, turnClock, unaskedMark } from './run-open'
-import { AcpPrompts, IMAGES_LEFT_OUT } from './run-prompts'
+import { AcpPrompts, IMAGES_LEFT_OUT, stallMsOf } from './run-prompts'
 import { RunTitle } from './run-title'
 import type { AcpSession } from './sessions'
 import { AcpSteering } from './steering'
@@ -86,7 +86,7 @@ export class AcpRun implements AgentRun {
     this.ledger = deps.ledgers.of(this.cid)
     this.window = deps.records.latestUsage(this.cid)?.contextWindow ?? 0
     this.normalizer = newNormalizer({ deps, params, turnId: this.turnId, ledger: this.ledger, cid: () => this.cid })
-    this.prompts = new AcpPrompts({ isEnded: () => this.ended, running: () => !this.ending && !this.abort.signal.aborted, mark: (p) => this.clock.mark(p), end: (e, r) => this.end(e, r), endFailed: (err) => this.endFailed(err), notice: (t, about) => this.notice(t, about), passing: (e) => isPassing(spokenEnd(e, this.live?.pipeline)), retrying: (delayMs) => this.emit({ type: 'api.retry', sessionId: params.sessionId, attempt: 1, maxRetries: 1, delayMs }), stallMs: deps.stallMs, retryMs: deps.retryMs, cancelWaitMs: deps.timings?.cancelGraceMs })
+    this.prompts = new AcpPrompts({ isEnded: () => this.ended, running: () => !this.ending && !this.abort.signal.aborted, mark: (p) => this.clock.mark(p), end: (e, r) => this.end(e, r), endFailed: (err) => this.endFailed(err), notice: (t, about) => this.notice(t, about), passing: (e) => this.kind !== 'compact' && isPassing(spokenEnd(e, this.live?.pipeline)), retrying: (delayMs) => this.emit({ type: 'api.retry', sessionId: params.sessionId, attempt: 1, maxRetries: 1, delayMs }), stallMs: stallMsOf(this.kind, deps.stallMs), retryMs: deps.retryMs, cancelWaitMs: deps.timings?.cancelGraceMs })
     this.compaction = new AcpCompaction(compactHost(this.parts()), this.kind === 'compact')
     this.changes = new TurnChanges(params.cwd)
     const steerable = this.kind === 'turn' && !params.attach && deps.profile.steer.reply !== 'rejected'
@@ -208,7 +208,7 @@ export class AcpRun implements AgentRun {
       this.window = update.size
       this.deps.windows.learn(this.deps.settings(this.params).model, update.size)
       this.compaction.usage(update.used)
-      for (const e of this.normalizer.usageUpdate(update.used, update.size)) this.emit(e)
+      if (this.kind !== 'compact') for (const e of this.normalizer.usageUpdate(update.used, update.size)) this.emit(e)
     } else if (isCompactionUpdate(update)) this.compaction.accept(update)
     else if (update.sessionUpdate === 'session_info_update') this.title.heard(update.title)
     else this.deps.side?.(update, { sessionId: this.params.sessionId, cid: () => this.cid, emit: (e) => this.emit(e) })
@@ -226,7 +226,7 @@ export class AcpRun implements AgentRun {
     if (this.params.attach && !this.live) this.deps.sessions.current(this.params.sessionId)?.stray?.reject()
     const end = spokenEnd(reported, this.live?.pipeline)
     this.steering?.close()
-    this.compaction.finish(end.end === 'completed')
+    this.compaction.finish(end.end === 'completed', 'copy' in end ? end.copy.message : undefined)
     this.live?.pipeline.finish(end.end === 'completed' ? 'done' : end.end === 'interrupted' ? 'stopped' : 'canceled')
     for (const e of this.normalizer.settle()) this.emit(e)
     closeTurn(this.closeFacts(), end, result, (e) => this.emit(e))

@@ -38,12 +38,14 @@ export function copyConversation(d: CopyDeps, { from, next }: { from: string; ne
   const cwd = source.cwd() || cut.meta?.cwd || ''
   const earlier = source.earlier()
   const entries = cut.entries.map(({ renewed: _mark, ...entry }) => entry)
-  d.ledgers.create(next, { entries, cwd, ...(earlier.length ? { earlier: [...earlier] } : {}) })
-  for (const step of cut.steps) d.record.step(next, rebased(d.saveDir(), from, next, step))
-  d.record.meta(next, { acpSessionId: '', cwd, dirs: cut.meta?.dirs ?? [], pendingCarry: carry, nextIndex: (cut.steps.at(-1)?.index ?? -1) + 1 })
+  const steps = cut.steps.map((step) => rebased(d.saveDir(), from, next, step))
   const kept = new Set(cut.entries.map((e) => e.anchor))
-  for (const r of d.records.read(from)) if (kept.has(r.anchor)) d.records.append(next, r)
   copyMedia(d.saveDir(), from, next, kept)
+  d.record.together(() => {
+    d.ledgers.create(next, { entries, cwd, ...(earlier.length ? { earlier: [...earlier] } : {}) })
+    d.record.seed(next, steps, { acpSessionId: '', cwd, dirs: cut.meta?.dirs ?? [], pendingCarry: carry, nextIndex: (cut.steps.at(-1)?.index ?? -1) + 1 })
+    d.records.copy(from, next, kept)
+  })
 }
 
 function rebased(saveDir: string, from: string, next: string, step: AcpStep): AcpStep {

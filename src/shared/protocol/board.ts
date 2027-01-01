@@ -65,9 +65,11 @@ export interface BoardTypeSkip {
   type: string
 }
 
+export type BoardMoveSkip = { to: 'stage'; stage: string } | { to: 'done' }
+
 export interface BoardStageRecord {
   outputs: BoardOutput[]
-  skipped?: { reason: string; by: BoardActor; byType?: BoardTypeSkip | undefined } | undefined
+  skipped?: { reason: string; by: BoardActor; byType?: BoardTypeSkip | undefined; byMove?: BoardMoveSkip | undefined } | undefined
   review?: boolean | undefined
   finishedBy?: BoardActor | undefined
   finishedAt?: number | undefined
@@ -175,6 +177,8 @@ export type BoardCommand =
   | { op: 'edit'; itemNumber: number; title?: string | undefined; description?: string | undefined; typeId?: string | undefined }
   | { op: 'reorder'; itemNumber: number; beforeNumber?: number | undefined }
   | { op: 'move'; itemNumber: number; toStageId: string; outputs?: BoardOutputDraft[] | undefined }
+  | { op: 'set_stage'; itemNumber: number; toStageId: string }
+  | { op: 'mark_done'; itemNumber: number }
   | { op: 'move_back'; itemNumber: number; toStageId: string; reason: string }
   | { op: 'take'; itemNumber: number }
   | { op: 'give_up'; itemNumber: number }
@@ -192,7 +196,6 @@ export type BoardCommand =
   | { op: 'approve'; itemNumber: number; comment?: string | undefined }
   | { op: 'send_back'; itemNumber: number; comment: string }
   | { op: 'cancel'; itemNumber: number; reason: string }
-  | { op: 'reopen'; itemNumber: number }
   | { op: 'delete'; itemNumber: number }
   | { op: 'create_topic'; name: string; description: string; symbol?: BoardTopicSymbol | undefined }
   | { op: 'set_topic'; itemNumbers: number[]; topicId: string | null }
@@ -217,7 +220,6 @@ export type BoardRefusalReason =
   | 'no_such_stage'
   | 'no_such_type'
   | 'closed'
-  | 'not_closed'
   | 'needs_title'
   | 'too_long'
   | 'too_many_outputs'

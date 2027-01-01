@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { atomicWriteSync, loadJsonFileSync } from '../platform/atomic-write'
+import { SAVED_VALUE, type SavedValues } from '../ports/saved-values'
+import { savedValue } from './saved-value'
 
 interface LookedBack {
   rules: number
@@ -7,14 +8,14 @@ interface LookedBack {
 }
 
 export class LookedBackStore {
-  public constructor(private readonly file: string) {}
+  public constructor(private readonly values: SavedValues) {}
 
   public load(): LookedBack {
-    const loaded = loadJsonFileSync<LookedBack>(this.file)
-    return loaded.present && Array.isArray(loaded.value?.sessions) ? loaded.value : { rules: 0, sessions: [] }
+    const saved = savedValue(this.values, SAVED_VALUE.requestsLookedBack) as LookedBack | undefined
+    return Array.isArray(saved?.sessions) ? saved : { rules: 0, sessions: [] }
   }
 
   public save(ledger: LookedBack): void {
-    atomicWriteSync(this.file, JSON.stringify(ledger))
+    this.values.set(SAVED_VALUE.requestsLookedBack, ledger)
   }
 }

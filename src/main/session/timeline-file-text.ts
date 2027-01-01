@@ -15,10 +15,14 @@ export async function fileAtPoint(
   const projectId = ports.sessionStore.getSession(sessionId)?.projectId
   const project = projectId && ports.projectStore.getProject(projectId)
   if (!project) return null
-  const locate = (by: string, file: string): string => {
+  const roots = new Map<string, string>()
+  const rootOf = (by: string): string => {
     const session = ports.sessionStore.getSession(by)
-    return resolve(session ? ownRoot(session) : project.path, file)
+    const root = session ? ownRoot(session) : project.path
+    roots.set(by, root)
+    return root
   }
+  const locate = (by: string, file: string): string => resolve(roots.get(by) ?? rootOf(by), file)
   const points = ports.timeline.list(projectId)
   const from = points.findIndex((p) => p.pointId === pointId)
   if (from < 0) return null

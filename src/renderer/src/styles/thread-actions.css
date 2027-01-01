@@ -837,6 +837,22 @@ html[data-theme='light'] .tool-ic.web {
   color: var(--text);
   text-decoration: underline;
 }
+.act-openable.sess-name:hover {
+  color: inherit;
+}
+.act-target :is(.sess-name, .sess-lost) {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+}
+.act-target .sess-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.act-target .sess-lost {
+  display: inline-flex;
+}
 
 .diff-acts {
   display: flex;

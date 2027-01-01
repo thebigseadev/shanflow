@@ -3,7 +3,7 @@ import { basename } from 'node:path'
 import { parseAttachedFilesMarker, pastedPaths, unnamedFiles } from '@shared/attachments'
 import { splitSentText } from '@shared/page-notes'
 import type { HistoryItem, QuestionAnswer } from '@shared/protocol'
-import { parseInjectPrompt } from './inject-frame'
+import { parseInjectPrompt, peerFrom } from './inject-frame'
 import { isApprovalPrompt } from './approval-frame'
 import { reportItemId } from './item-ids'
 import { parseNestPrompt, splitAttachedReport } from './nest-frame'
@@ -41,7 +41,7 @@ export function userItem(text: string, images: readonly string[], at: { at?: num
     return {
       ...base,
       text: peer.text,
-      from: { title: peer.name, project: peer.project ?? '' },
+      from: peerFrom(peer),
       ...(peer.title ? { title: peer.title } : {}),
       ...(peer.needsResponse !== undefined ? { needsResponse: peer.needsResponse } : {}),
       ...(peer.delivery ? { delivery: peer.delivery } : {}),

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useStore, formatTokens, relTime, cacheHitPct } from '../store'
+import { useStore, formatTokens, relAgo, cacheHitPct } from '../store'
 import { sessionStatus } from '../store/session-status'
 import type { UsageCaps, UsageFilters, UsageProjectRollup, UsageSessionRow } from '@shared/protocol'
 import { FilterMenu, WINDOW_LABEL } from './insights/filters'
@@ -13,7 +13,8 @@ function SessionRow({ row, caps }: { row: UsageSessionRow; caps: UsageCaps }): R
   const status = useStore((s) => (row.sessionId ? sessionStatus(s, row.sessionId) : undefined))
   const dot = dotClass(status ?? 'idle')
   const t = useT()
-  const recency = t(row.archived ? 'chrome.usage.closedAgo' : 'chrome.time.ago', { time: relTime(row.lastActiveAt) })
+  const ago = relAgo(row.lastActiveAt)
+  const recency = row.archived ? t('chrome.usage.closedAgo', { ago }) : ago
   return (
     <div className={`dt-row${row.archived ? ' muted' : ''}`}>
       <span className="c-name">

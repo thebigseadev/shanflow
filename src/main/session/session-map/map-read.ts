@@ -15,7 +15,7 @@ export function mapReadReply(map: SessionMap, counts: SessionMapCounts, project:
   return mapReadText({
     you: targets.you,
     sessions: busiestFirst(ids, totals).map((id) => ({ session: targets.named(id), messages: totals.session(id), dispatcher: id === map.dispatcher })),
-    guidelines: map.guidelines.map(({ from, to, words }) => ({ from: targets.named(from), to: targets.named(to), words })),
+    guidelines: map.guidelines.map(({ from, to, words, description }) => ({ from: targets.named(from), to: targets.named(to), words, description })),
     pairs: ids
       .flatMap((a, i) => ids.slice(i + 1).map((b) => ({ a: targets.named(a), b: targets.named(b), aToB: totals.sent(a, b), bToA: totals.sent(b, a) })))
       .filter(({ aToB, bToA }) => aToB + bToA > 0)

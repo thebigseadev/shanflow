@@ -132,7 +132,7 @@ export class MessageDelivery {
   }
 
   private startTurn(sessionId: string, msg: InjectedMessage, prompt: string, images: PromptImage[] | undefined): Carried {
-    this.loop.onPeerDelivered(sessionId, msg.hopsSinceUser, false)
+    this.loop.onPeerDelivered(sessionId, msg.hopsSinceUser, false, msg.fromId)
     this.host.runTurn(sessionId, prompt, {}, images)
     this.host.mirrorPrompt(sessionId, prompt, [msg.sendId])
     return { as: 'started' }
@@ -212,7 +212,7 @@ export class MessageDelivery {
     })
     const prompt = this.promptFor(sessionId, msg, delivery)
     if (steering) {
-      this.loop.onPeerDelivered(sessionId, msg.hopsSinceUser, true)
+      this.loop.onPeerDelivered(sessionId, msg.hopsSinceUser, true, msg.fromId)
       this.origins.record(sessionId, clientMsgId, { kind: 'inbound', msg })
       try {
         await this.host.pushSteer(steering, { sessionId, prompt, images, clientMsgId })

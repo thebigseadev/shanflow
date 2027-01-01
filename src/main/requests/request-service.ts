@@ -75,7 +75,7 @@ export class RequestService {
         known.add(url)
         return row ? [{ ...row, createdAt: at, since: at }] : []
       })
-      const real = (r: StoredRequest, { facts, unread }: HostsRead): boolean => facts.has(r.url) || !!unread[r.host]
+      const real = (r: StoredRequest, { facts, unread }: HostsRead): boolean => facts.has(r.url) || !!unread[parseRequestUrl(r.url).hostname]
       if (rows.length) await this.readInto(rows.map((r) => r.url), rows, real)
     })
   }

@@ -113,10 +113,11 @@ export class AgyImports {
     const entries = importedEntries(steps)
     const carry = summary?.elsewhere ? renderHandoff(historyFromSteps(steps, { cwd, entries, records: [] }))?.text : undefined
     const session = summary?.elsewhere ? { acpSessionId: '', pendingCarry: carry } : { acpSessionId: agyId }
-    if (summary?.elsewhere) this.deps.own.add(agyId)
-    this.deps.record.meta(cid, { ...session, cwd, dirs: [], nextIndex: steps.length })
-    for (const step of steps) this.deps.record.step(cid, step)
-    this.deps.ledgers.of(cid).adopt(entries, cwd)
+    this.deps.record.together(() => {
+      this.deps.record.seed(cid, steps, { ...session, cwd, dirs: [], nextIndex: steps.length })
+      this.deps.ledgers.of(cid).adopt(entries, cwd)
+    })
+    this.deps.own.add(agyId)
   }
 
   public source(cid: string): SourceConversation | undefined {

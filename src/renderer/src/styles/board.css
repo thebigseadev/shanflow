@@ -881,6 +881,7 @@ div.bd-ghead > .bd-g {
 }
 .bd-mlabel {
   padding: 4px 8px;
+  white-space: nowrap;
   color: var(--text-2);
 }
 .bd-mnum {

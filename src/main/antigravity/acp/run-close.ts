@@ -48,11 +48,12 @@ function terminalCtx(f: CloseFacts, usage: TerminalCtx['usage']): TerminalCtx {
     sessionId: params.sessionId,
     turnId: f.turnId,
     anchor: f.anchor,
+    promptSent: f.startedAt !== undefined,
     workPrompt: normalizer.foldedPrompt,
     model: ranModel(f),
     durationMs: f.startedAt === undefined ? 0 : Date.now() - f.startedAt,
     usage,
-    contextTokens: normalizer.lastContextTokens ?? usage?.prompt,
+    contextTokens: f.compaction.contextAfter(normalizer.lastContextTokens ?? usage?.prompt),
     contextWindow: f.window,
     autoCompactAt: agyFireAt(f.window, params.compactAt, deps.profile.autoCompactRatio),
     sessionTokens: deps.spent(params.sessionId, f.cid, usage?.total ?? 0)

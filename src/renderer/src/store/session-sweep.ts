@@ -10,7 +10,7 @@ export function without<T>(rec: Record<string, T>, sid: string): Record<string, 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && Object.getPrototypeOf(v) === Object.prototype
 
-function dropWhere<T>(rec: Record<string, T>, gone: (k: string) => boolean): Record<string, T> {
+export function dropWhere<T>(rec: Record<string, T>, gone: (k: string) => boolean): Record<string, T> {
   const all = Object.entries(rec)
   const kept = all.filter(([k]) => !gone(k))
   return kept.length === all.length ? rec : Object.fromEntries(kept)

@@ -98,7 +98,7 @@ function approveInReview(step: BoardStep, item: BoardItem, action: string, comme
   return { ...applied, reviewEnded: { ...reviewFacts(step, item), verdict: 'approved', comment, nextStageName } }
 }
 
-function reviewFacts(step: BoardStep, item: BoardItem): Omit<BoardReviewEnded, 'verdict'> {
+export function reviewFacts(step: BoardStep, item: BoardItem): Omit<BoardReviewEnded, 'verdict'> {
   return {
     itemNumber: item.number,
     itemTitle: item.title,

@@ -28,7 +28,8 @@ export class MapUpdate {
   public constructor(private readonly targets: MapTargets, args: MapUpdateArgs) {
     for (const name of args.add ?? []) this.one('add', name, (box) => this.add.push(box))
     for (const pair of args.remove_guidelines ?? []) this.pair('remove_guideline', pair, (boxes) => this.commands.push({ op: 'unguide', ...boxes }))
-    for (const { words, ...pair } of args.guidelines ?? []) this.pair('guideline', pair, (boxes) => this.commands.push({ op: 'guide', ...boxes, words }))
+    for (const { title, description, ...pair } of args.guidelines ?? [])
+      this.pair('guideline', pair, (boxes) => this.commands.push({ op: 'guide', ...boxes, words: title, description }))
     for (const name of args.take_off ?? []) this.one('take_off', name, (sessionId) => this.commands.push({ op: 'take_off', sessionId }))
     this.mark(args.dispatcher)
   }
@@ -92,8 +93,13 @@ export class MapUpdate {
     return [
       ...diff.added.map((id) => ({ kind: 'added' as const, session: named(id) })),
       ...(marked ? [{ kind: now ? ('marked' as const) : ('unmarked' as const), session: named(marked) }] : []),
-      ...diff.guided.map((g) => ({ kind: 'guideline_added' as const, ...said(g) })),
-      ...diff.reworded.map((r) => ({ kind: 'guideline_changed' as const, ...said(r.guideline), before: r.before })),
+      ...diff.guided.map((g) => ({ kind: 'guideline_added' as const, ...said(g), description: g.description })),
+      ...diff.reworded.map(({ guideline: now, before: old }) => ({
+        kind: 'guideline_changed' as const,
+        ...said(now),
+        ...(old.words !== now.words && { before: old.words }),
+        ...(old.description !== now.description && { description: now.description, descriptionBefore: old.description })
+      })),
       ...diff.unguided.map((g) => ({ kind: 'guideline_removed' as const, ...said(g) })),
       ...diff.takenOff.map((id) => ({
         kind: 'taken_off' as const,

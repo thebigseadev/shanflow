@@ -91,10 +91,10 @@ export class AntigravityEngine implements ExternalEnginePort, CrossAgentRunner {
     const table = deps.processTable ?? psProcessTable
     const platformName = deps.platformName ?? process.platform
     const clientInfo = { name: 'shanflow', version: deps.appVersion }
-    const own: AgyOwnSessions = new AgyOwnSessions(join(dir, 'agy-own-sessions.json'), () => record.sessionIds())
-    const record = new AcpRecordStore(saveDir, (id) => own.add(id))
+    const own = new AgyOwnSessions(deps.savedValues)
+    const record = new AcpRecordStore(deps.sessionRecords, (id) => own.add(id))
     const cache = new HistoryCache()
-    this.ledgers = new PromptLedgers(saveDir())
+    this.ledgers = new PromptLedgers(deps.sessionRecords, saveDir())
     const home = deps.env.HOME ?? homedir()
     const dataDir = (): string => agyDataDir(home, deps.env, this.devOverrides)
     const ownKey = (): AgyOwnKey => agyOwnKey(deps.env, dataDir())
@@ -104,7 +104,7 @@ export class AntigravityEngine implements ExternalEnginePort, CrossAgentRunner {
     this.mcpConfig = new AgyMcpConfig(dataDir)
     this.palette = new AcpPalette((cwd, quick) => this.plugins.skills(cwd, quick), globalSkills)
     const imports = new AgyImports({ dataDir, summaries: new AgySummaries(dataDir), own, record, ledgers: this.ledgers })
-    this.records = new TurnRecords(saveDir)
+    this.records = new TurnRecords(deps.sessionRecords)
     this.appTools = new AgyAppTools(deps.appTools)
     this.updater = new AgyUpdater({ spawn: (argv) => this.inProbeDir(argv), idleMs: over.updateIdleMs, updated: () => void this.signIn.check('restart') })
     this.signIn = new AcpAuth({

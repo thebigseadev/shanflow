@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { SendOutcome } from '@shared/protocol'
+import type { FamilyRelation, SendOutcome, Session } from '@shared/protocol'
+import { FAMILY_NOTE, idNote, TRUSTED_NOTE } from '../../message-card'
 
 export function outcomeSaid(outcome: SendOutcome, name: string, paused: boolean, why?: string): string {
   switch (outcome) {
@@ -17,3 +18,9 @@ export function outcomeSaid(outcome: SendOutcome, name: string, paused: boolean,
         : `Queued for "${name}" — it's busy; will deliver when its current turn finishes.`
   }
 }
+
+const skipNote = (auto: boolean, relation: FamilyRelation | undefined): string =>
+  !auto ? '' : relation ? FAMILY_NOTE[relation] : TRUSTED_NOTE
+
+export const sendNotes = (send: { byName: boolean; target: Session }, auto: boolean, relation: FamilyRelation | undefined): string =>
+  (send.byName ? idNote(send.target.id) : '') + skipNote(auto, relation)

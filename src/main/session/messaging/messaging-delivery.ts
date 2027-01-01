@@ -20,6 +20,7 @@ import { UnifiedQueue } from './message-queue'
 import { InboxTracker } from './inbox-tracker'
 import { ConversationReader } from './conversation-reader'
 import { SendResolver } from './send-resolver'
+import { GuidelineNotes } from './guideline-notes'
 import { PeerLoopGuard } from './peer-loop-guard'
 import { MessageDelivery } from './message-delivery'
 import { ReportDelivery } from './report-delivery'
@@ -36,6 +37,7 @@ type MessageHubPorts = Pick<Ports, 'sessionStore' | 'chatStore' | 'answeredQuest
   EngineUnavailablePorts
 
 export class MessageHub {
+  public readonly guidelines: GuidelineNotes
   private readonly queue: UnifiedQueue
   private readonly delivery: MessageDelivery
   private readonly inbox: InboxTracker
@@ -88,6 +90,7 @@ export class MessageHub {
     this.boardReviews = new BoardReviewDelivery(waking)
     this.inbox = new InboxTracker(emit)
     this.conversations = new ConversationReader(ports)
+    this.guidelines = new GuidelineNotes({ host, loop: this.loop, sessions: ports.sessionStore, rowsFor: (id) => this.sends.sessionsFor(id).rows })
     this.sends = new SendResolver({
       ports,
       messaging,
@@ -95,6 +98,7 @@ export class MessageHub {
       emit,
       queue: this.queue,
       loop: this.loop,
+      guidelines: this.guidelines,
       bumpInbox: (targetId, fromId) => this.inbox.bump(targetId, fromId),
       unavailable,
       wake: (targetId, msg, why) => this.delivery.wake(targetId, msg, why),
@@ -155,6 +159,7 @@ export class MessageHub {
     this.inbox.drop(sessionId)
     this.queue.dropSession(sessionId)
     this.loop.dropSession(sessionId)
+    this.guidelines.forget(sessionId)
     this.delivery.dropSession(sessionId)
   }
 

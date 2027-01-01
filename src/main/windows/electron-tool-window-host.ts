@@ -4,6 +4,7 @@ import { app, BrowserWindow, type Input, type WebContents, type WebPreferences }
 import { CHANNELS, type ToolPush, type ToolWindowTool } from '@shared/protocol'
 import type { ToolWindowEnd, ToolWindowFocus, ToolWindowFrame, ToolWindowHandle, ToolWindowHost, ToolWindowOpenRequest } from '../ports'
 import { getMainWindow } from './main-window'
+import { logPanelWindow } from './renderer-log'
 import { blockReloadAccelerators, isDev, openLinksExternally, revealWindow, sharedWindowOptions } from './window-shared'
 import { TOOL_WINDOW_MIN } from './tool-window-size'
 import { openingFrame } from './opening-frame'
@@ -70,6 +71,7 @@ export class ElectronToolWindowHost implements ToolWindowHost {
     blockReloadAccelerators(win.webContents, own.blockedKey)
     own.wire?.(win.webContents)
     openLinksExternally(win.webContents)
+    logPanelWindow(win.webContents)
     win.once('ready-to-show', () => revealWindow(win))
     let frame: ToolWindowFrame = win.getBounds()
     win.on('close', () => {

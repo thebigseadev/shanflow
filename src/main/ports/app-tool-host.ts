@@ -31,6 +31,7 @@ export interface AppToolServer {
   tools: readonly AppToolDef[]
   refusals?: AppToolRefusals
   waitsOnUser?(originSessionId: string): boolean
+  startOfDescription?(originSessionId: string, tool: string): string
   call(
     originSessionId: string,
     tool: string,

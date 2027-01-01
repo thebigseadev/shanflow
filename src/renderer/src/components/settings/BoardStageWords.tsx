@@ -1,16 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { FormEvent, KeyboardEvent } from 'react'
+import type { KeyboardEvent } from 'react'
 import type { BoardStage } from '@shared/protocol'
 import { BOARD_STAGE_WORDS_MAX } from '@shared/board/board-setup'
 import { useT } from '../../i18n'
 import { isComposing } from '../lib/keyboard'
-
-function keepOneParagraph({ currentTarget: field }: FormEvent<HTMLTextAreaElement>): void {
-  if (!field.value.includes('\n')) return
-  const cursor = field.selectionEnd
-  field.value = field.value.replaceAll('\n', ' ')
-  field.setSelectionRange(cursor, cursor)
-}
+import { keepOneParagraph } from '../lib/one-paragraph'
 
 export interface BoardStageWordsProps {
   stage: BoardStage

@@ -1,0 +1,137 @@
+list_sessions:
+  version: 1
+  variables: []
+  template: |-
+    List other sessions you can message (this project, plus any projects linked to it) to find a target. Returns candidates with id, title, lastActive and, for a nested session, startedBy: the session that started it. Fuzzy-match the title yourself, then call send_message_to_session with its id.
+
+list_sessions.query:
+  version: 1
+  variables: []
+  template: |-
+    Optional fuzzy filter over session titles
+
+send_message_to_session:
+  version: 1
+  variables: []
+  template: |-
+    Message ANOTHER session — in this project, or in a project linked to it (to notify, hand off to, or ask it something). Call this ONCE with the full message text — there are no files to write; we record it durably and deliver it directly to the recipient. The user confirms each send unless they trust that session; a session you started, or the one that started you, needs no confirm. `target` is the other session's id, or its name (if the name matches several sessions or none, the user picks). Related points usually fit in one message, and a reply that only acknowledges isn't needed. If another session started you, message only that one, unless the user or your brief asks you to message another or you're replying. For work another session's nested session is doing, message the session that started it, unless the user names the nested one.
+
+send_message_to_session.target:
+  version: 1
+  variables: []
+  template: |-
+    The target session's id when you have it (from list_sessions or an incoming message), else its name (this project or a linked one)
+
+send_message_to_session.message:
+  version: 1
+  variables: []
+  template: |-
+    The full message text to deliver
+
+send_message_to_session.title:
+  version: 1
+  variables: []
+  template: |-
+    A short headline (3-8 words) both sessions see as the message title, e.g. "Schema migration landed", in the user's language
+
+send_message_to_session.needs_response:
+  version: 1
+  variables: []
+  template: |-
+    true when you're waiting on their answer or result — they're asked to reply when done. false when it's for their information and no reply is needed. Leave it out if neither fits.
+
+send_message_to_session.delivery:
+  version: 1
+  variables: []
+  template: |-
+    If the session is working: steer joins its running turn; queue waits until that turn ends and starts a new one. Steer when the message changes what it's doing right now (a correction, "stop that and do this", an answer it's waiting on); queue new work and anything that can wait. If unsure, queue. Leave it out to steer into a session you started and queue everything else.
+
+start_session:
+  version: 1
+  variables: []
+  template: |-
+    Start a nested session for a task of its own while you stay with the user (when: see "Nested sessions" in your instructions). A nested session is a real, separate session; the user can open it, talk to it and stop it. It runs on this session's engine unless the user named another, or one of its models, for that task (a skill, memory, rules, CLAUDE.md, AGENTS.md or GEMINI.md that applies to the work counts). Asking for a session, a review or a second opinion isn't asking for another engine; if they ask for different engines without naming them, you pick. Each call shows the user a card with your title and brief and waits for their answer, per task: Start (with the engine, model and folder they confirm), Do it here (the result gives you the brief to do in this session), or Cancel. In Bypass mode only a `suggested` task shows the card: the others start at once, with at most 4 of your nested sessions running at a time. Pass several independent tasks in one call to offer them together. A started session works on its own and reports back to you here each time its turn ends, so don't wait for it, poll it or ask it to report. The brief is all it gets: it starts with none of this conversation. A nested session can't start nested sessions of its own. The result says, per task, whether it started (with its session id), that you should do it here (with its brief), or that it wasn't started and why.
+
+start_session.tasks:
+  version: 1
+  variables: []
+  template: |-
+    One task per nested session; several are offered together on one card
+
+start_session.title:
+  version: 1
+  variables: []
+  template: |-
+    A short name for the task (3-8 words, under 60 characters), e.g. "Review the login redirect fix", in the user's language. Shown on the card and as the session's name.
+
+start_session.kind:
+  version: 1
+  variables: []
+  template: |-
+    review: check changes without editing anything. It runs read-only in this folder and is pointed at `review_target` (the uncommitted changes unless you set it). Its permission mode is fixed, whatever this session's is: it shows as Read-only, or as Ask on Antigravity, and neither you nor the user can change it. task: anything else, including read-only research or analysis (say in the brief if it must not change files).
+
+start_session.brief:
+  version: 1
+  variables: []
+  template: |-
+    The brief, all the new session gets, in the user's language: the task, the files or area, what done looks like, and the goals, decisions and constraints so far that it needs, in your own words for someone who hasn't seen this conversation. Give file paths from the repo root, never absolute: the user may give the session a worktree of its own. Put paths and code identifiers in backticks.
+
+start_session.engine:
+  version: 1
+  variables: []
+  template: |-
+    Only when the user named an engine, or one of its models, for this task, or asked for different engines without naming them. Leave it out to use this session's own.
+
+start_session.model:
+  version: 1
+  variables: []
+  template: |-
+    A model id for that engine, only if a specific one matters, e.g. a cheaper one for mechanical or read-only work. Leave it out to use this session's model (same engine) or that engine's default.
+
+start_session.effort:
+  version: 1
+  variables: []
+  template: |-
+    Reasoning effort. Leave it out to use this session's effort (same engine) or that engine's default.
+
+start_session.review_target:
+  version: 1
+  variables: []
+  template: |-
+    For a review: what to look at. Leave it out for the uncommitted changes.
+
+start_session.review_target.kind:
+  version: 1
+  variables: []
+  template: |-
+    uncommitted: the uncommitted changes in this folder (the default). base_branch: this branch's commits since it left `branch`. commit: the single commit `sha`.
+
+start_session.review_target.branch:
+  version: 1
+  variables: []
+  template: |-
+    For base_branch: the branch to compare against, e.g. "main"
+
+start_session.review_target.sha:
+  version: 1
+  variables: []
+  template: |-
+    For commit: the commit hash (7-40 hex characters)
+
+start_session.suggested:
+  version: 1
+  variables: []
+  template: |-
+    true for a task you offer on your own, such as a follow-up nobody asked for: it waits on the card in every mode. A task the user told you to do, or a step of a plan they approved, is never suggested.
+
+start_session.worktree:
+  version: 1
+  variables: []
+  template: |-
+    Tasks only: true gives the session a new git worktree, a folder and branch of its own. You judge, task by task, without waiting to be asked; if the user says which they want, that decides it. A worktree fits several features or fixes built in parallel, work to commit, review or merge on its own, and edits, builds or tests that could disturb work here or in another session. This folder (the default, also for several sessions) fits read-only work, work that needs the uncommitted changes here, and changes nobody else's work would touch: a small one, separate files, or a single writer while you aren't editing. If both seem to fit, go by whether the sessions could get in each other's way. A worktree starts from this folder's last commit without the uncommitted changes, needs its dependencies installed, and leaves a branch to merge.
+
+start_session.worktree_name:
+  version: 1
+  variables: []
+  template: |-
+    With a worktree: a short name for its folder and its branch (`wt/<name>`), in lowercase letters, digits and hyphens, e.g. "login-redirect". A name alone asks for no worktree. The result gives the final name: one already taken gets a number added. Leave it out to name it after the title.

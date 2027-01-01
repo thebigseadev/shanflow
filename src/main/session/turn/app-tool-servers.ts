@@ -101,7 +101,8 @@ export function appToolServers(
   const computer = computerServer(seams, ports, { titleOf, engineOf, modeOf, isReview })
   const chrome = chromeServer(seams, ports, config, { titleOf, modeOf })
   const board = seams.board && boardToolServer({ core: seams.board, waits, sessions: ports.sessionStore })
-  const sessionMap = seams.sessionMap && sessionMapToolServer({ core: seams.sessionMap, sessions: ports.sessionStore, modeOf, isReview })
+  const onRead = (id: string): void => seams.messaging.guidelines?.saw(id)
+  const sessionMap = seams.sessionMap && sessionMapToolServer({ core: seams.sessionMap, sessions: ports.sessionStore, modeOf, isReview, onRead })
   return [bus, ...[browser, terminals, diagram, computer, chrome, board, sessionMap].filter((server): server is AppToolServer => !!server)]
 }
 

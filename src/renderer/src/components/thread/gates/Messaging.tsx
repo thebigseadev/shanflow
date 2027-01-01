@@ -3,11 +3,12 @@ import { useEffect, useState } from 'react'
 import type { FamilyRelation, SendOutcome } from '@shared/protocol'
 import { formatClock } from '@shared/schedule-time'
 import type { ThreadItem } from '../../../store'
-import { absoluteTime, useStore } from '../../../store'
+import { absoluteTime } from '../../../store'
 import { SentPlane } from '../../icons'
 import { copyText } from '../../lib/clipboard'
 import { FactDot } from '../../lib/FactDot'
 import { hasReceipt } from '../undrawn'
+import { SessionName } from '../SessionName'
 import { DcHead, DcRecord, DecisionCard, withInlineCode } from './DecisionCard'
 import { SentMessage } from './SentMessage'
 import { useT } from '../../../i18n'
@@ -19,6 +20,7 @@ type ActionItem = Extract<ThreadItem, { role: 'action' }>
 type BlockedItem = Extract<ThreadItem, { role: 'blocked' }>
 
 interface Receipt {
+  targetId?: string | undefined
   targetTitle: string
   title?: string | undefined
   outcome: SendOutcome
@@ -33,15 +35,18 @@ export function SentRow({ item }: { item: SentItem }) {
   return <SentRecord receipt={item} />
 }
 
+const SESSION_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+
 export function SendReceipt({ item }: { item: ActionItem }) {
   const { card, send, sent } = item
   const recipient = card.recipient ?? card.subtitle
-  const named = useStore((s) => s.sessions.find((x) => x.id === recipient)?.title)
   if (!hasReceipt(item)) return null
+  const to = send ?? sent
   return (
     <SentRecord
       receipt={{
-        targetTitle: send?.targetTitle ?? named ?? recipient,
+        targetId: to?.targetId ?? (SESSION_ID.test(recipient) ? recipient : undefined),
+        targetTitle: to?.targetTitle ?? recipient,
         title: card.headline,
         outcome: send?.outcome ?? sent?.outcome ?? (card.resultLabel === 'queued' ? 'queued' : 'started'),
         at: send?.at ?? sent?.at,
@@ -93,13 +98,13 @@ function OutcomeWord({ outcome }: { outcome: SendOutcome }) {
   )
 }
 
-export function SentStandIn({ targetTitle, title, body }: Pick<Receipt, 'targetTitle' | 'title' | 'body'>) {
-  return <SentRecord receipt={{ targetTitle, title, body, outcome: 'started' }} standIn />
+export function SentStandIn({ targetId, targetTitle, title, body }: Pick<Receipt, 'targetId' | 'targetTitle' | 'title' | 'body'>) {
+  return <SentRecord receipt={{ targetId, targetTitle, title, body, outcome: 'started' }} standIn />
 }
 
 function SentRecord({ receipt, standIn }: { receipt: Receipt; standIn?: boolean }) {
   const t = useT()
-  const { targetTitle, title, outcome, at, declined, trusted, relation, body } = receipt
+  const { targetId, targetTitle, title, outcome, at, declined, trusted, relation, body } = receipt
   const key = openKey(targetTitle, title)
   const [open, setOpen] = useState(() => openedOnSend.has(key))
   useEffect(() => {
@@ -110,7 +115,9 @@ function SentRecord({ receipt, standIn }: { receipt: Receipt; standIn?: boolean 
       <div className="act-h">
         <SentPlane />
         <span className="act-verb">{t('thread.sent.sentTo')}</span>
-        <span className="act-target obj">{targetTitle}</span>
+        <span className="act-target obj">
+          <SessionName id={targetId} title={targetTitle} />
+        </span>
         <span className="act-status">
           <RouteWord trusted={trusted} relation={relation} />
           {declined ? (

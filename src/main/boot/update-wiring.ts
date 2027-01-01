@@ -1,7 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { app, net } from "electron";
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import type { AgentEvent, UpdateSheetView, UpdateState } from "@shared/protocol";
 import type { MachineIdentity } from "../ports";
 import type { UsageCounter } from "../ports/usage-counter";
@@ -27,6 +25,7 @@ export interface AppUpdates {
 }
 
 export interface UpdateHooks {
+  skipped: SkippedVersion;
   automatic(): boolean;
   onManifest?: (manifest: unknown) => void;
 }
@@ -36,20 +35,6 @@ const platformUpdater = (): Updater =>
     ? electronWinUpdater(__UPDATE_FEED_URL__, __UPDATE_PUBLIC_KEY__)
     : electronMacUpdater(__UPDATE_FEED_URL__, __UPDATE_PUBLIC_KEY__);
 
-function skippedVersionFile(): SkippedVersion {
-  const file = join(app.getPath("userData"), "update-skipped.txt");
-  return {
-    get: () => {
-      try {
-        return readFileSync(file, "utf8").trim() || null;
-      } catch {
-        return null;
-      }
-    },
-    set: (version) => writeFileSync(file, version),
-  };
-}
-
 export function wireUpdates(
   machine: MachineIdentity,
   emit: (event: AgentEvent) => void,
@@ -57,7 +42,7 @@ export function wireUpdates(
   hooks: UpdateHooks,
 ): AppUpdates {
   const channel = appChannel();
-  let selfUpdate = new SelfUpdate(null, app.getVersion(), () => undefined, { skipped: { get: () => null, set: () => undefined }, usage, automatic: hooks.automatic });
+  let selfUpdate = new SelfUpdate(null, app.getVersion(), () => undefined, { skipped: hooks.skipped, usage, automatic: hooks.automatic });
   const config = {
     apiUrl: __API_URL__,
     appVersion: app.getVersion(),
@@ -72,7 +57,7 @@ export function wireUpdates(
   if (channel !== "dev")
     void app.whenReady().then(() => {
       const updater = updatesItself(process.platform, channel) ? platformUpdater() : null;
-      selfUpdate = new SelfUpdate(updater, config.appVersion, (state) => emit({ type: "update.state", state }), { skipped: skippedVersionFile(), usage, automatic: hooks.automatic });
+      selfUpdate = new SelfUpdate(updater, config.appVersion, (state) => emit({ type: "update.state", state }), { skipped: hooks.skipped, usage, automatic: hooks.automatic });
       check.start();
       const manifest = `${__UPDATE_FEED_URL__.replace(/\/*$/, "/")}release.json`;
       new UrgentWatch({ manifestUrl: manifest, running: config.appVersion, fetch: ports.fetch, onManifest: hooks.onManifest }, check).start();

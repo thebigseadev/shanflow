@@ -8,12 +8,13 @@ interface MapCallGuideline {
   from: MapCallSession
   to: MapCallSession
   words: string
+  description?: string | undefined
 }
 
 export type MapCallChange =
   | { kind: 'added' | 'marked' | 'unmarked'; session: MapCallSession }
   | ({ kind: 'guideline_added' | 'guideline_removed' } & MapCallGuideline)
-  | ({ kind: 'guideline_changed'; before: string } & MapCallGuideline)
+  | ({ kind: 'guideline_changed'; before?: string | undefined; descriptionBefore?: string | undefined } & MapCallGuideline)
   | { kind: 'taken_off'; session: MapCallSession; guidelines: number; dispatcher: boolean }
 
 export type MapCallAsk = 'add' | 'take_off' | 'guideline' | 'remove_guideline' | 'dispatcher'
@@ -54,13 +55,16 @@ const ASK_WORDS: Record<MapCallAsk, string> = {
 }
 
 const REASON_WORDS = {
-  too_long: 'its words are over 60 characters',
-  needs_words: 'it needs a few words',
+  too_long: 'its title is over 60 characters',
+  needs_words: 'it needs a title',
+  description_too_long: 'its description is over 200 characters',
   same_session: 'both share one box on the map',
   nested: "a nested session can't be the dispatcher",
   no_guideline: "there's no such guideline",
   not_on_map: "it isn't on the map"
 } as const
+
+const EARLIER_REASON_WORDS = { too_long: 'its words are over 60 characters', needs_words: 'it needs a few words' } as const
 
 const QUOTED = String.raw`"(?:[^"\\]|\\.)*"`
 const SESSION = String.raw`${QUOTED} \([^\s()]+\)`
@@ -75,7 +79,19 @@ function sessionOf(text: string): MapCallSession {
   return { id: text.slice(at + 2, -1), name: unquote(text.slice(0, at)) }
 }
 
-const pairText = (g: MapCallGuideline): string => `${named(g.from)} → ${named(g.to)}: ${quote(g.words)}`
+const titleText = (g: MapCallGuideline): string => `${named(g.from)} → ${named(g.to)}: ${quote(g.words)}`
+const pairText = (g: MapCallGuideline): string => `${titleText(g)}${g.description ? `, description: ${quote(g.description)}` : ''}`
+
+function changedText(change: Extract<MapCallChange, { kind: 'guideline_changed' }>): string {
+  const { before, description, descriptionBefore } = change
+  const said = [
+    titleText(change),
+    before && `before: ${quote(before)}`,
+    description ? `description: ${quote(description)}` : descriptionBefore && 'description removed',
+    descriptionBefore && `description before: ${quote(descriptionBefore)}`
+  ]
+  return said.filter(Boolean).join(', ')
+}
 
 function changeText(change: MapCallChange): string {
   switch (change.kind) {
@@ -88,9 +104,9 @@ function changeText(change: MapCallChange): string {
     case 'guideline_added':
       return `Added a guideline: ${pairText(change)}`
     case 'guideline_changed':
-      return `Changed a guideline: ${pairText(change)}, before: ${quote(change.before)}`
+      return `Changed a guideline: ${changedText(change)}`
     case 'guideline_removed':
-      return `Removed a guideline: ${pairText(change)}`
+      return `Removed a guideline: ${titleText(change)}`
     case 'taken_off': {
       const guidelines = change.guidelines ? `, with ${plural(change.guidelines, 'guideline')}` : ''
       return `Took off ${named(change.session)}${guidelines}${change.dispatcher ? ', the dispatcher' : ''}`
@@ -128,7 +144,8 @@ export function mapReadText({ you, sessions, guidelines, pairs, offMap }: MapRea
 
 const READ_RE = /^The Session map: (\d+) sessions?, (\d+) guidelines?\. /
 const ONE_RE = new RegExp(`^(Added|Marked|Unmarked) (${SESSION})(?: as the dispatcher)?$`)
-const PAIR_RE = new RegExp(`^(Added|Changed|Removed) a guideline: (${SESSION}) → (${SESSION}): (${QUOTED})(?:, before: (${QUOTED}))?$`)
+const DESCRIBED = `(?:, description: (${QUOTED})|, description removed)?(?:, description before: (${QUOTED}))?`
+const PAIR_RE = new RegExp(`^(Added|Changed|Removed) a guideline: (${SESSION}) → (${SESSION}): (${QUOTED})(?:, before: (${QUOTED}))?${DESCRIBED}$`)
 const OFF_RE = new RegExp(`^Took off (${SESSION})(?:, with (\\d+) guidelines?)?(, the dispatcher)?$`)
 const NOT_RE = new RegExp(`^Not made: (${Object.values(ASK_WORDS).join('|')}) (${QUOTED}(?: → ${QUOTED})?): (.+)$`, 's')
 
@@ -142,9 +159,10 @@ function changeOf(line: string): MapCallChange | undefined {
   if (off) return { kind: 'taken_off', session: sessionOf(off[1]!), guidelines: Number(off[2] ?? 0), dispatcher: !!off[3] }
   const pair = PAIR_RE.exec(line)
   if (!pair) return undefined
-  const guideline = { from: sessionOf(pair[2]!), to: sessionOf(pair[3]!), words: unquote(pair[4]!) }
-  if (pair[5]) return { kind: 'guideline_changed', ...guideline, before: unquote(pair[5]) }
-  return { kind: PAIR_KIND[pair[1] as keyof typeof PAIR_KIND], ...guideline }
+  const [before, description, descriptionBefore] = pair.slice(5).map((said?: string) => said && unquote(said))
+  const guideline = { from: sessionOf(pair[2]!), to: sessionOf(pair[3]!), words: unquote(pair[4]!), ...(description && { description }) }
+  if (pair[1] !== 'Changed') return { kind: PAIR_KIND[pair[1] as keyof typeof PAIR_KIND], ...guideline }
+  return { kind: 'guideline_changed', ...guideline, ...(before && { before }), ...(descriptionBefore && { descriptionBefore }) }
 }
 
 const keyOf = <K extends string>(words: Record<K, string>, text: string): K | undefined => (Object.keys(words) as K[]).find((key) => words[key] === text)
@@ -154,7 +172,7 @@ function notMadeOf(line: string): MapCallNotMade | undefined {
   const change = m && keyOf(ASK_WORDS, m[1]!)
   if (!change) return undefined
   const [names, why] = [quotedIn(m[2]!), m[3]!]
-  const reason = keyOf(REASON_WORDS, why)
+  const reason = keyOf(REASON_WORDS, why) ?? keyOf(EARLIER_REASON_WORDS, why)
   if (reason) return { change, names, reason, close: [] }
   const close = (why.match(new RegExp(SESSION, 'g')) ?? []).map(sessionOf)
   return { change, names, reason: 'unknown_session', asked: quotedIn(why)[0] ?? '', close }

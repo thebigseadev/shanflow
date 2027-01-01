@@ -5,10 +5,13 @@ import { getT } from '../i18n'
 
 const log = trace('app')
 
-export class ErrorBoundary extends Component<
-  { children: ReactNode; onReset?: () => void },
-  { error: Error | null }
-> {
+interface Props {
+  children: ReactNode
+  of?: string | null | undefined
+  frame?: ((message: ReactNode) => ReactNode) | undefined
+}
+
+export class ErrorBoundary extends Component<Props, { error: Error | null }> {
   public override state: { error: Error | null } = { error: null }
 
   public static getDerivedStateFromError(error: Error) {
@@ -20,18 +23,21 @@ export class ErrorBoundary extends Component<
     log.error('render-fault', error?.message ?? String(error))
   }
 
-  private reset = () => {
-    this.props.onReset?.()
-    this.setState({ error: null })
+  public override componentDidUpdate(before: Props) {
+    if (this.state.error && before.of !== this.props.of) this.setState({ error: null })
   }
 
   public override render() {
-    if (!this.state.error) return this.props.children
-    return (
+    const { children, frame } = this.props
+    if (!this.state.error) return children
+    const message = (
       <div className="render-fault">
         <p>{getT()('chrome.error.view')}</p>
-        <button onClick={this.reset}>{getT()('chrome.error.tryAgain')}</button>
+        <button className="btn" onClick={() => this.setState({ error: null })}>
+          {getT()('chrome.error.tryAgain')}
+        </button>
       </div>
     )
+    return frame ? frame(message) : message
   }
 }

@@ -186,6 +186,7 @@ html[data-theme='light'] .inbox {
   margin-bottom: 6px;
 }
 .from-tag svg {
+  flex: none;
   width: 12px;
   height: 12px;
 }
@@ -393,6 +394,8 @@ html[data-theme='light'] .from-msg .user-bubble,
 }
 .s-dot.idle {
   background: none;
+}
+.s-dot:is(.idle, .halt, .done, .ok, .error) {
   border: 0;
 }
 .s-item:not(:hover, :focus-visible, .menu-on) > .s-dot.idle,

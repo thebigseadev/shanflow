@@ -29,7 +29,7 @@ export function SendConfirm({ item }: { item: ConfirmItem }) {
   const [trust, setTrust] = useState(false)
   const [open, setOpen] = useState(false)
   const pending = item.status === 'pending'
-  if (item.status === 'sent') return <SentStandIn targetTitle={item.targetTitle} title={item.title} body={item.body} />
+  if (item.status === 'sent') return <SentStandIn targetId={item.targetId} targetTitle={item.targetTitle} title={item.title} body={item.body} />
 
   if (!pending)
     return (

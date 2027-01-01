@@ -33,8 +33,13 @@ function macLauncher(userData: string): Launcher {
 function windowsLauncher(userData: string): Launcher {
   const dir = hostDir(userData)
   const entry = join(dir, 'host.bat')
-  const bat = '@echo off\r\npowershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0host.ps1"\r\n'
   const pipeName = channelPath(userData, 'win32').replace(/^\\\\\.\\pipe\\/, '')
+  const bat = [
+    '@echo off',
+    `if exist \\\\?\\pipe\\* if not exist \\\\?\\pipe\\${pipeName} exit /b`,
+    'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0host.ps1"',
+    ''
+  ].join('\r\n')
   const ps1 = [
     "$ErrorActionPreference = 'Stop'",
     `$pipe = New-Object System.IO.Pipes.NamedPipeClientStream('.', ${psQuote(pipeName)}, [System.IO.Pipes.PipeDirection]::InOut, [System.IO.Pipes.PipeOptions]::Asynchronous)`,

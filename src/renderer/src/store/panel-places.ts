@@ -122,6 +122,11 @@ function readDock(projectId: ProjectId): Place | null {
   }
 }
 
+const saveDock = (projectId: ProjectId, docked: { collapsed: boolean; facet?: PanelFacet }): void =>
+  localStorage.setItem(`dockState.${projectId}`, JSON.stringify(docked))
+
+export const forgetDocked = (projectId: ProjectId): void => saveDock(projectId, { collapsed: true })
+
 let opened = 0
 
 class PanelPlaces {
@@ -159,8 +164,7 @@ class PanelPlaces {
   private setProject(projectId: ProjectId, place: Place | null): void {
     this.projects.set(projectId, place)
     if (!this.saved) return
-    const docked = place?.panel?.at === 'dock' ? { collapsed: false, facet: place.panel.tool } : { collapsed: true }
-    localStorage.setItem(`dockState.${projectId}`, JSON.stringify(docked))
+    saveDock(projectId, place?.panel?.at === 'dock' ? { collapsed: false, facet: place.panel.tool } : { collapsed: true })
   }
 }
 

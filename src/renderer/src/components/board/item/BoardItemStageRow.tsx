@@ -43,8 +43,9 @@ function Finished({ record: { finishedBy, finishedAt, asked, approvedBy }, now }
   )
 }
 
-function Skipped({ skipped: { reason, byType } }: { skipped: NonNullable<BoardStageRecord['skipped']> }) {
+function Skipped({ skipped: { reason, byType, byMove } }: { skipped: NonNullable<BoardStageRecord['skipped']> }) {
   const t = useT()
+  if (byMove) return <p>{byMove.to === 'done' ? t('board-item.stage.youDone') : t('board-item.stage.youMoved', { stage: byMove.stage })}</p>
   if (!byType) return <p>{reason}</p>
   const key = byType.change === 'to' ? 'changedTo' : boardTypeArticle(byType.type) === 'an' ? 'wasAn' : 'wasA'
   return <p>{t(`board-item.stage.${key}`, { type: byType.type })}</p>

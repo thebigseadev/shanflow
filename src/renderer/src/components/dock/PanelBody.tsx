@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useStore } from '../../store'
+import type { PanelFacet } from '../../store/surface-types'
 import { BgTasksSurface } from '../agents/BgTasksSurface'
 import { TerminalSurface } from './terminal/TerminalSurface'
 import { FacetPanel } from './FacetPanel'
@@ -10,11 +11,10 @@ import { AsidesDock } from '../AsidesView'
 import { BoardPanel } from '../board/BoardPanel'
 import { SessionMapPanel } from '../session-map/SessionMapPanel'
 import { MessagesPanel } from '../messages/MessagesPanel'
+import { PanelGuard } from './PanelGuard'
 import { ToolEdge } from '../lib/placement/ToolEdge'
 import { dockTool } from '../../dockTool'
 import { dockLiveTargets } from '../../dockGeometry'
-
-const OTHER_FACETS: ReadonlySet<string> = new Set(['files', 'browser', 'details', 'asides', 'terminal', 'board', 'sessionMap', 'messages'])
 
 const dockPane = (): HTMLElement | null => document.querySelector('.dock-right > .panel')
 
@@ -23,35 +23,28 @@ function DockEdge(): React.JSX.Element {
   return <ToolEdge className="panel-resizer" tool={tool} slot="dock" pane={dockPane} targets={dockLiveTargets} />
 }
 
+const DOCKED: Record<PanelFacet, () => React.JSX.Element> = {
+  changes: () => <FacetPanel />,
+  tasks: () => <BgTasksSurface />,
+  files: () => <FilesPane placement="dock" />,
+  browser: () => <BrowserSurface placement="dock" />,
+  details: () => <DetailsSurface placement="dock" />,
+  asides: () => <AsidesDock />,
+  board: () => <BoardPanel placement="dock" />,
+  sessionMap: () => <SessionMapPanel placement="dock" />,
+  messages: () => <MessagesPanel placement="dock" />,
+  terminal: () => <TerminalSurface placement="dock" />
+}
+
 export function PanelBody({ reviewDocked, tasksFacet }: { reviewDocked: boolean; tasksFacet: boolean }): React.JSX.Element {
   const panelFacet = useStore((s) => s.panelFacet)
-  const changes = reviewDocked || (!tasksFacet && !OTHER_FACETS.has(panelFacet))
-  const content =
-    changes ? (
-      <FacetPanel />
-    ) : tasksFacet ? (
-      <BgTasksSurface />
-    ) : panelFacet === 'files' ? (
-      <FilesPane placement="dock" />
-    ) : panelFacet === 'browser' ? (
-      <BrowserSurface placement="dock" />
-    ) : panelFacet === 'details' ? (
-      <DetailsSurface placement="dock" />
-    ) : panelFacet === 'asides' ? (
-      <AsidesDock />
-    ) : panelFacet === 'board' ? (
-      <BoardPanel placement="dock" />
-    ) : panelFacet === 'sessionMap' ? (
-      <SessionMapPanel placement="dock" />
-    ) : panelFacet === 'messages' ? (
-      <MessagesPanel placement="dock" />
-    ) : (
-      <TerminalSurface placement="dock" />
-    )
+  const tool = reviewDocked ? 'changes' : tasksFacet ? 'tasks' : panelFacet
   return (
     <>
       <DockEdge />
-      {content}
+      <PanelGuard tool={tool} at="dock">
+        {DOCKED[tool]()}
+      </PanelGuard>
     </>
   )
 }
